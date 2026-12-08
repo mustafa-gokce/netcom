@@ -248,6 +248,7 @@ add_library(${PROJECT_NAME}_core_lib
     core/include/Settings.h core/src/Settings.cpp
     core/include/Definitions.h core/src/Definitions.cpp
 
+    core/include/Clock.h core/src/Clock.cpp
     core/include/Utils.h core/src/Utils.cpp
     core/include/Endpoint.h core/src/Endpoint.cpp
 )
