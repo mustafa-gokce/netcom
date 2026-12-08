@@ -3,3 +3,4 @@
 # example teaches (MSGPACK_DEFINE and the other MSGPACK_* macros, adaptor specialisations, as<T>() and convert() with
 # the try and catch they need, FetchContent in the consumer project that fetches netcom); each such example says on
 # screen why the library does it differently.
+examples/22_msgpack_pack.cpp R-250 CountingStream shows that any class with a write(const char *, size_t) member is a stream of the packer
