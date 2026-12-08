@@ -27,6 +27,20 @@
 using namespace std::chrono_literals;
 using namespace netcom;
 
+namespace {
+
+/*
+ * Listen from the thread of its own application and get the exit code.
+ */
+[[nodiscard]] int listenInThread(CliApplication::CliApplication &cliApplication,
+                                 const CliApplication::ListenOptions &listenOptions)
+{
+    // the sockets of the listener belong to this thread
+    return cliApplication.runListen(listenOptions);
+}
+
+} // namespace
+
 class TestCliApplication
 {
 public:
@@ -268,6 +282,168 @@ TEST_CASE_METHOD(TestCliApplication,
 }
 
 TEST_CASE_METHOD(TestCliApplication,
+                 "Send pub and listen sub deliver every publication",
+                 "[CliApplication][testPublishSubscribe]")
+{
+    // the listener connects first and waits for three publications
+    const std::string endpoint = getFreeEndpoint();
+    CliApplication::CliApplication listener(*context, hostClock);
+    CliApplication::ListenOptions listenOptions;
+    listenOptions.socketType = Definitions::SocketType::SUB;
+    listenOptions.endpoint = endpoint;
+    listenOptions.limitCount = 3;
+    listenOptions.seconds = 20;
+    std::future<int> listenResult = std::async(std::launch::async,
+                                               listenInThread,
+                                               std::ref(listener),
+                                               std::cref(listenOptions));
+
+    // the sender waits for the first subscription and then publishes
+    REQUIRE(runCommand({"send", "pub", endpoint, "hello", "--count", "3", "--wait", "5000"})
+            == CommonSettings::SUCCEEDED_EXIT_CODE);
+    REQUIRE(listenResult.wait_for(Settings::TEST_WAIT_TIMEOUT_MSEC) == std::future_status::ready);
+    REQUIRE(listenResult.get() == CommonSettings::SUCCEEDED_EXIT_CODE);
+
+    // the sender started its publisher and counted its subscription
+    const std::vector<std::string> &sendLines = cliApplication->getOutputLines();
+    REQUIRE(sendLines.at(0) == "Started Publisher on " + endpoint);
+    REQUIRE(sendLines.at(1) == "sent 3 publications of cli to 1 subscriptions");
+
+    // the listener received all three in order, none was missed
+    REQUIRE(listener.getReceivedCount() == static_cast<uint64_t>(3));
+    REQUIRE(listener.getMissedCount() == static_cast<uint64_t>(0));
+    const std::vector<std::string> &lines = listener.getOutputLines();
+    REQUIRE(lines.at(0) == "Started Subscriber on " + endpoint);
+    REQUIRE(
+        lines.at(1).compare(0,
+                            std::string("topic=cli version=1 type=HEARTBEAT request=1 sent=").size(),
+                            "topic=cli version=1 type=HEARTBEAT request=1 sent=")
+        == 0);
+    REQUIRE(lines.at(2) == "  array 2");
+    REQUIRE(lines.at(3) == "    str 5 \"hello\"");
+    REQUIRE(lines.at(4) == "    uint 1");
+    REQUIRE(getLineStartsWith(lines, "topic=cli version=1 type=HEARTBEAT request=3 sent="));
+    REQUIRE(lines.back() == "received 3, missed 0");
+}
+
+TEST_CASE_METHOD(TestCliApplication,
+                 "Send pub with a topic reaches only the matching prefix",
+                 "[CliApplication][testTopicPrefix]")
+{
+    // the listener subscribes to the prefix of the topic
+    const std::string endpoint = getFreeEndpoint();
+    CliApplication::CliApplication listener(*context, hostClock);
+    CliApplication::ListenOptions listenOptions;
+    listenOptions.socketType = Definitions::SocketType::SUB;
+    listenOptions.endpoint = endpoint;
+    listenOptions.prefix = "site1.";
+    listenOptions.limitCount = 1;
+    listenOptions.seconds = 20;
+    std::future<int> listenResult = std::async(std::launch::async,
+                                               listenInThread,
+                                               std::ref(listener),
+                                               std::cref(listenOptions));
+
+    // the sender publishes to the matching topic, one more topic would be dropped
+    REQUIRE(
+        runCommand(
+            {"send", "pub", endpoint, "temperature", "--topic", "site1.sensor", "--wait", "5000"})
+        == CommonSettings::SUCCEEDED_EXIT_CODE);
+    REQUIRE(listenResult.wait_for(Settings::TEST_WAIT_TIMEOUT_MSEC) == std::future_status::ready);
+    REQUIRE(listenResult.get() == CommonSettings::SUCCEEDED_EXIT_CODE);
+    REQUIRE(getLineStartsWith(listener.getOutputLines(),
+                              "topic=site1.sensor version=1 type=HEARTBEAT"));
+}
+
+TEST_CASE_METHOD(TestCliApplication,
+                 "Send pub without a subscriber sends nothing and fails",
+                 "[CliApplication][testNoSubscriber]")
+{
+    // wait a short time for a subscription that does not come
+    const std::string endpoint = getFreeEndpoint();
+    REQUIRE(runCommand({"send", "pub", endpoint, "hello", "--wait", "100"})
+            == CommonSettings::FAILED_EXIT_CODE);
+    REQUIRE(cliApplication->getOutputLines().size() == static_cast<size_t>(1));
+    REQUIRE(cliApplication->getOutputLines().at(0) == "Started Publisher on " + endpoint);
+}
+
+TEST_CASE_METHOD(TestCliApplication,
+                 "Send push and listen pull deliver the messages",
+                 "[CliApplication][testPushPull]")
+{
+    // the listener binds first and waits for three messages
+    const std::string endpoint = getFreeEndpoint();
+    CliApplication::CliApplication listener(*context, hostClock);
+    CliApplication::ListenOptions listenOptions;
+    listenOptions.socketType = Definitions::SocketType::PULL;
+    listenOptions.endpoint = endpoint;
+    listenOptions.limitCount = 3;
+    listenOptions.seconds = 20;
+    std::future<int> listenResult = std::async(std::launch::async,
+                                               listenInThread,
+                                               std::ref(listener),
+                                               std::cref(listenOptions));
+
+    // the sender connects and queues the messages
+    REQUIRE(runCommand({"send", "push", endpoint, "job", "--count", "3"})
+            == CommonSettings::SUCCEEDED_EXIT_CODE);
+    REQUIRE(cliApplication->getOutputLines().back() == "sent 3 messages to " + endpoint);
+    REQUIRE(listenResult.wait_for(Settings::TEST_WAIT_TIMEOUT_MSEC) == std::future_status::ready);
+    REQUIRE(listenResult.get() == CommonSettings::SUCCEEDED_EXIT_CODE);
+
+    // the listener received them with their counters as request ids
+    REQUIRE(listener.getReceivedCount() == static_cast<uint64_t>(3));
+    const std::vector<std::string> &lines = listener.getOutputLines();
+    REQUIRE(lines.at(0) == "Started Puller on " + endpoint);
+    REQUIRE(getLineStartsWith(lines, "version=1 type=HEARTBEAT request=1 sent="));
+    REQUIRE(getLineStartsWith(lines, "version=1 type=HEARTBEAT request=3 sent="));
+}
+
+TEST_CASE_METHOD(TestCliApplication,
+                 "Listen and send refuse endpoints that cannot be used",
+                 "[CliApplication][testBadEndpoints]")
+{
+    // an endpoint without a transport can not be connected or bound
+    REQUIRE(runCommand({"listen", "sub", "bogus"}) == CommonSettings::FAILED_EXIT_CODE);
+    REQUIRE(runCommand({"listen", "pull", "bogus"}) == CommonSettings::FAILED_EXIT_CODE);
+    REQUIRE(runCommand({"send", "pub", "bogus", "text"}) == CommonSettings::FAILED_EXIT_CODE);
+    REQUIRE(runCommand({"send", "push", "bogus", "text"}) == CommonSettings::FAILED_EXIT_CODE);
+}
+
+TEST_CASE_METHOD(TestCliApplication,
+                 "Run functions refuse a type or a command that netcom_cli does not use",
+                 "[CliApplication][testRefusedTypes]")
+{
+    // send takes a publisher or a pusher only
+    CliApplication::SendOptions sendOptions;
+    sendOptions.socketType = Definitions::SocketType::REQ;
+    sendOptions.endpoint = "tcp://127.0.0.1:1";
+    sendOptions.text = "text";
+    REQUIRE(cliApplication->runSend(sendOptions) == CommonSettings::INVALID_COMMAND_LINE_EXIT_CODE);
+
+    // listen takes a subscriber or a puller only
+    CliApplication::ListenOptions listenOptions;
+    listenOptions.socketType = Definitions::SocketType::PUB;
+    listenOptions.endpoint = "tcp://127.0.0.1:1";
+    REQUIRE(cliApplication->runListen(listenOptions)
+            == CommonSettings::INVALID_COMMAND_LINE_EXIT_CODE);
+    REQUIRE(cliApplication->getOutputLines().empty());
+}
+
+TEST_CASE_METHOD(TestCliApplication,
+                 "Socket type words of the command line take any case",
+                 "[CliApplication][testTypeCase]")
+{
+    // an upper case type names the same socket type, a type of another kind is refused
+    REQUIRE(runCommand({"send", "PUSH", "bogus", "text"}) == CommonSettings::FAILED_EXIT_CODE);
+    REQUIRE(runCommand({"listen", "Sub", "bogus"}) == CommonSettings::FAILED_EXIT_CODE);
+    REQUIRE(runCommand({"send", "xpub", "tcp://127.0.0.1:1", "text"})
+            == CommonSettings::INVALID_COMMAND_LINE_EXIT_CODE);
+    REQUIRE(runCommand({"listen", "xsub", "tcp://127.0.0.1:1"})
+            == CommonSettings::INVALID_COMMAND_LINE_EXIT_CODE);
+}
+
+TEST_CASE_METHOD(TestCliApplication,
                  "Command types convert to the words of the command line",
                  "[CliApplication][fromCommandType]")
 {
@@ -275,6 +451,8 @@ TEST_CASE_METHOD(TestCliApplication,
     REQUIRE(CliApplication::fromCommandType(CliApplication::CommandType::UNKNOWN) == "unknown");
     REQUIRE(CliApplication::fromCommandType(CliApplication::CommandType::CAPABILITIES)
             == "capabilities");
+    REQUIRE(CliApplication::fromCommandType(CliApplication::CommandType::SEND) == "send");
+    REQUIRE(CliApplication::fromCommandType(CliApplication::CommandType::LISTEN) == "listen");
     REQUIRE(CliApplication::fromCommandType(CliApplication::CommandType::DUMP) == "dump");
 }
 
@@ -285,6 +463,8 @@ TEST_CASE_METHOD(TestCliApplication,
     // convert every word in order
     REQUIRE(CliApplication::toCommandType("capabilities")
             == CliApplication::CommandType::CAPABILITIES);
+    REQUIRE(CliApplication::toCommandType("send") == CliApplication::CommandType::SEND);
+    REQUIRE(CliApplication::toCommandType("listen") == CliApplication::CommandType::LISTEN);
     REQUIRE(CliApplication::toCommandType("dump") == CliApplication::CommandType::DUMP);
 
     // junk and other cases give the unknown command
@@ -299,6 +479,11 @@ TEST_CASE_METHOD(TestCliApplication,
 {
     // convert every option type in order
     REQUIRE(CliApplication::fromOptionType(CliApplication::OptionType::UNKNOWN) == "--unknown");
+    REQUIRE(CliApplication::fromOptionType(CliApplication::OptionType::TOPIC) == "--topic");
+    REQUIRE(CliApplication::fromOptionType(CliApplication::OptionType::COUNT) == "--count");
+    REQUIRE(CliApplication::fromOptionType(CliApplication::OptionType::WAIT) == "--wait");
+    REQUIRE(CliApplication::fromOptionType(CliApplication::OptionType::LIMIT) == "--limit");
+    REQUIRE(CliApplication::fromOptionType(CliApplication::OptionType::SECONDS) == "--seconds");
     REQUIRE(CliApplication::fromOptionType(CliApplication::OptionType::ENVELOPE) == "--envelope");
 }
 
@@ -307,6 +492,11 @@ TEST_CASE_METHOD(TestCliApplication,
                  "[CliApplication][toOptionType]")
 {
     // convert every option name in order
+    REQUIRE(CliApplication::toOptionType("--topic") == CliApplication::OptionType::TOPIC);
+    REQUIRE(CliApplication::toOptionType("--count") == CliApplication::OptionType::COUNT);
+    REQUIRE(CliApplication::toOptionType("--wait") == CliApplication::OptionType::WAIT);
+    REQUIRE(CliApplication::toOptionType("--limit") == CliApplication::OptionType::LIMIT);
+    REQUIRE(CliApplication::toOptionType("--seconds") == CliApplication::OptionType::SECONDS);
     REQUIRE(CliApplication::toOptionType("--envelope") == CliApplication::OptionType::ENVELOPE);
 
     // junk and names without the dashes give the unknown option
@@ -320,8 +510,13 @@ TEST_CASE_METHOD(TestCliApplication,
                  "[CliApplication][testOptionTable]")
 {
     // every option of netcom_cli reads back through its type
-    static const std::vector<CliApplication::OptionType> optionTypes = {
-        CliApplication::OptionType::ENVELOPE};
+    static const std::vector<CliApplication::OptionType> optionTypes
+        = {CliApplication::OptionType::TOPIC,
+           CliApplication::OptionType::COUNT,
+           CliApplication::OptionType::WAIT,
+           CliApplication::OptionType::LIMIT,
+           CliApplication::OptionType::SECONDS,
+           CliApplication::OptionType::ENVELOPE};
     const std::string usageText = commandLine.getUsageText();
     std::for_each(optionTypes.cbegin(),
                   optionTypes.cend(),
