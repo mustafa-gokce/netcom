@@ -203,6 +203,17 @@ target_link_libraries(${PROJECT_NAME}_core_lib PRIVATE
     ${PROJECT_NAME}_settings
 )
 
+# create the common library
+if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
+    # create common library of the programs, the examples and the tests
+    add_library(${PROJECT_NAME}_common_lib
+        apps/common/include/CommonSettings.h apps/common/src/CommonSettings.cpp
+    )
+    target_link_libraries(${PROJECT_NAME}_common_lib PRIVATE
+        ${PROJECT_NAME}_settings
+    )
+endif()
+
 # enable the warnings and the optimizers of the main project
 if (NETCOM_IS_MAIN_PROJECT)
     # compiler flag add macro
