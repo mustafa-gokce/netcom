@@ -170,3 +170,78 @@ fail the gate. A new class comes with its test by a rule of the project, a floor
 directories are printed too, but they have no floor: the
 gate holds the library only. The lines of a platform that a job cannot run (a Windows-only branch
 measured on Linux) are not a reason to lower a floor: such a branch does not exist in the library.
+
+## Port table
+
+Every number below is a default. The rules for the tests and the programs:
+
+1. **No fixed TCP port in a test.** The tests bind the addresses of thread rule 9, and the scripts under
+   `tests/e2e/` bind wildcard ports such as `tcp://127.0.0.1:*` and read the bound endpoint back. Where a script must
+   know a port number before the bind, the system picks it for a bind that is closed again and the number is bound a
+   second time, so another process can take the port in between. A case that needs an endpoint where nobody listens
+   connects to `tcp://127.0.0.1:1` or to a port that was given back.
+2. **The wildcard is always possible.** Every program of the table "Programs" that listens also accepts
+   `tcp://127.0.0.1:*` for its endpoints and prints the endpoint that it bound in the line
+   `Started <Class> on <endpoint>`, which the scripts parse.
+3. **A default port is unique** in the tables below, so the demos of the lectures run side by side on one computer.
+4. **Every server and service has a control endpoint** (`STATUS`, `STATISTICS`, `STOP`). Scripts stop programs
+   through it, because on Windows no other process can send `SIGTERM`. Clients and tools have none.
+
+### Examples
+
+The examples run in one process and end by themselves. Most use `inproc` or a wildcard TCP port, so they have no
+number to remember.
+
+| Example | Endpoints |
+|---|---|
+| 01_hello_c_api | `tcp://127.0.0.1:*` |
+| 02_hello_cppzmq | `tcp://127.0.0.1:*` |
+| 03_context_lifecycle | `inproc`, and a connect to `tcp://127.0.0.1:1` where nobody listens |
+| 04_messages_buffers | `inproc` |
+| 05_transports | `inproc`, `ipc` where the platform has it, `tcp://127.0.0.1:*`, `tcp://localhost:*` and, with the option ipv6, `tcp://[::1]:*` |
+| 06_multipart_envelopes | `inproc` |
+| 07_req_rep | `inproc` |
+| 08_dealer_router | `inproc` |
+| 09_pub_sub | `inproc` |
+| 10_xpub_sync_start | `inproc` |
+| 11_pipeline | `tcp://127.0.0.1:*` |
+| 12_pair_threads | `inproc` |
+| 13_threaded_server | `tcp://127.0.0.1:*` front, `inproc` back |
+| 14_stream_http | `tcp://127.0.0.1:*`, port 8080 in the mode `serve` for a web client such as curl |
+| 15_backpressure | `inproc` |
+| 16_heartbeats | `tcp://127.0.0.1:*`, the mode `server` takes `--port` |
+| 17_poll_and_timers | `inproc` |
+| 18_reactor | `inproc` |
+| 19_monitor | `tcp://127.0.0.1:*`, and a connect to the endpoint of the command line, for example `tcp://127.0.0.1:1` |
+| 20_msgpack_scalars | none |
+| 21_msgpack_containers | none |
+| 22_msgpack_pack | `inproc` |
+| 23_msgpack_unpack | none |
+| 24_msgpack_stream_visitor | none |
+| 25_msgpack_define | none |
+| 26_msgpack_std_adaptors | none |
+| 27_msgpack_custom_adaptor | none |
+| 28_msgpack_dynamic | none |
+| 29_message_journal | none, a file |
+| 30_request_client | `inproc` |
+| 31_router_server | `inproc` |
+| 32_pub_sub_proxy | `inproc` |
+| 33_heartbeat_control | control endpoint `tcp://127.0.0.1:5590`, `--endpoint` changes it |
+
+### Programs
+
+All endpoints are on `127.0.0.1`. A client connects to the endpoint of its server and listens on nothing, so it has no
+control endpoint. The column "Data" lists what the program binds, a program that only connects names the endpoint it
+connects to in the column "Connects to".
+
+| Program | Data | Control | Connects to | Offset |
+|---|---|---|---|---|
+| netcom_cli | none | none | the endpoint of its argument, the demos of the lectures use 5556 | none |
+
+Every default port above lies in one of these ranges, so a new program picks a free number inside its range:
+
+| Range | Use |
+|---|---|
+| 5556 | demos of `netcom_cli` |
+| 5590 | control endpoint of example 33 |
+| 8080 | web client demo of example 14 |
