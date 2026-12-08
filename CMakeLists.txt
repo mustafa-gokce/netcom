@@ -433,6 +433,7 @@ if (NETCOM_IS_MAIN_PROJECT AND CMAKE_CXX_FLAGS MATCHES "fuzzer-no-link")
     add_fuzzer(message_reader MessageReader)
     add_fuzzer(envelope Envelope)
     add_fuzzer(message_inspector MessageInspector)
+    add_fuzzer(message_stream_reader MessageStreamReader)
 endif()
 
 # create test executable for auto tests
