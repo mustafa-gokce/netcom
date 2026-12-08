@@ -307,6 +307,7 @@ if (NETCOM_BUILD_BINARIES)
     # create the ZeroMQ example executables
     add_example(01_hello_c_api)
     add_example(02_hello_cppzmq)
+    add_example(03_context_lifecycle)
 endif()
 
 # function to create a program executable from apps/FOLDER/programs/netcom_NAME.cpp and extra libraries
