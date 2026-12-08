@@ -97,4 +97,5 @@ An unknown option or argument, such as `build/netcom_example_08_dealer_router --
 ## Where this is used
 
 - `tests/test_ApiDealerRouter.cpp`: requests in flight, `EHOSTUNREACH`, handover and the probe message as tests.
+- `message/src/Envelope.cpp`: the request id that matches an answer to its request in a real protocol.
 - Lectures: L016 (this example), L044 (the router server) and L058 onward (the case studies).
