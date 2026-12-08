@@ -39,6 +39,7 @@ code 64. The runners check both answers of every example.
 | 14_stream_http | L019 |  | STREAM HTTP | A STREAM socket that answers a raw TCP client with an HTTP reply | [guide](14_stream_http.md), [source](14_stream_http.cpp) |
 | 15_backpressure | L023 |  | Backpressure | High-water marks, a non-blocking send that returns WOULD_BLOCK and the conflate option | [guide](15_backpressure.md), [source](15_backpressure.cpp) |
 | 16_heartbeats | L024 |  | Heartbeats | ZMTP heartbeats, the handshake timeout and a dead peer found without application traffic | [guide](16_heartbeats.md), [source](16_heartbeats.cpp) |
+| 17_poll_and_timers | L025 |  | Poll and Timers | zmq_poll over two sockets, zmq::timers and a clean stop on Ctrl-C | [guide](17_poll_and_timers.md), [source](17_poll_and_timers.cpp) |
 
 ## Building the examples
 1. Open a terminal, on Windows PowerShell 7 with MinGW and Ninja on the path as README.md shows in the section "Building the project".
