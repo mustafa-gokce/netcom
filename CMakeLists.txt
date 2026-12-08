@@ -356,6 +356,7 @@ if (NETCOM_BUILD_TESTS)
     add_executable(${PROJECT_NAME}_test
         tests/test_main.cpp
         tests/TestSupport.h tests/TestSupport.cpp
+        tests/MockClock.h
         tests/test_Capability.cpp
         tests/test_Settings.cpp
         tests/test_Definitions.cpp
