@@ -281,7 +281,7 @@ add_library(${PROJECT_NAME}_message_lib
     message/include/Envelope.h message/src/Envelope.cpp
     message/include/ControlMessages.h message/src/ControlMessages.cpp
 
-    message/include/MessageJournal.h
+    message/include/MessageJournal.h message/src/MessageJournal.cpp
     message/include/MessageStreamReader.h message/src/MessageStreamReader.cpp
 )
 target_link_libraries(${PROJECT_NAME}_message_lib PRIVATE
