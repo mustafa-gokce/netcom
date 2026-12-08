@@ -42,7 +42,7 @@ Find `// keep three rounds in lock step`. In every round the request socket send
 
 ## Step 4: Read the end
 
-Find `// close both sockets before the context is terminated`. `zmq_close()` is called for both sockets and `zmq_ctx_term()` for the context. The order matters: `zmq_ctx_term()` waits until every socket of the context is closed.
+Find `// close both sockets before the context is terminated`. `zmq_close()` is called for both sockets and `zmq_ctx_term()` for the context. The order matters: `zmq_ctx_term()` waits until every socket of the context is closed. Example 03 shows the hang of the default linger, and its "Try it yourself" the hang of a wrong order.
 
 ## Step 5: Run the program
 
