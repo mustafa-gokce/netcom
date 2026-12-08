@@ -6,7 +6,7 @@ Status: stable (tested), deprecated (named by its lecture and not used by netcom
 
 ## Format families
 
-Every family of the MessagePack specification, with the expected bytes inline and the golden files of `tests/test_data/format/`. The scalar families are shown byte by byte by example 20, the containers by example 21.
+Every family of the MessagePack specification, with the expected bytes inline and the golden files of `tests/test_data/format/` (written by `tools/msgpack_reference.py`). The scalar families are shown byte by byte by example 20, the containers by example 21.
 
 | Item | Status | Test tag | Lecture | Example |
 |------|--------|----------|---------|---------|
@@ -54,3 +54,4 @@ Every family of the MessagePack specification, with the expected bytes inline an
 | map key types, key order and duplicate keys | stable | `[ApiMessagePackFormat]` | L031 | 21 |
 | never used byte (0xC1) | stable | `[ApiMessagePackFormat]` | L031 | 21 |
 | truncated input and trailing bytes | stable | `[ApiMessagePackFormat]` | L031 | - |
+| golden files written by the Python reference | stable | `[ApiMessagePackFormat]` | L032 | - |
