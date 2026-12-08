@@ -163,6 +163,7 @@ Each later module gets its first row in the lecture of its first class, by the c
 | core | 85 % | L028 | the `test_<Class>` file of each class and the tests of the modules above |
 | message | 93 % | L038 | the `test_<Class>` file of each class, `test_MessageCompatibility` with its golden files and example 29 |
 | transport | 90 % | L028 | the `test_<Class>` file of each class, `test_Delivery`, `test_FlowControl`, `test_SleepFree` and examples 18 and 19 |
+| security | 85 % | L046 | the `test_<Class>` file of each class |
 | patterns | 93 % | L043 | the `test_<Class>` file of each class |
 
 The floors are a little below the numbers that the script printed on the day of the row, so a small refactoring does not
