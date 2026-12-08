@@ -208,3 +208,47 @@ The streaming unpacker and the parse visitor, tested in `tests/test_ApiMessagePa
 | `msgpack::null_visitor::visit_ext` | stable | `[ApiMessagePackStream]` | L035 | 24 |
 | `msgpack::detail::create_object_visitor` | stable | `[ApiMessagePackStream]` | L035 | - |
 | `msgpack::parser` | deprecated | - | L035 | - |
+
+## Declaring types and the standard adaptors
+
+The idioms of the lectures L036 and L037. The library writes its codecs by hand, these macros and adaptors are taught in examples that check their own round trips, so a row names an example instead of a test tag (`tools/run_examples.sh` is their test).
+
+| Item | Status | Test tag | Lecture | Example |
+|------|--------|----------|---------|---------|
+| `MSGPACK_DEFINE` | stable | example 25 | L036 | 25 |
+| `MSGPACK_DEFINE_ARRAY` | stable | example 25 | L036 | 25 |
+| `MSGPACK_DEFINE_MAP` | stable | example 25 | L036 | 25 |
+| `MSGPACK_NVP` | stable | example 25 | L036 | 25 |
+| `MSGPACK_BASE` | stable | example 25 | L036 | 25 |
+| `MSGPACK_ADD_ENUM` | stable | example 25 | L036 | 25 |
+| `std::string` | stable | example 26 | L036 | 26 |
+| `std::vector` | stable | example 26 | L036 | 26 |
+| `std::array` | stable | example 26 | L036 | 26 |
+| `std::list` | stable | example 26 | L036 | 26 |
+| `std::forward_list` | stable | example 26 | L036 | 26 |
+| `std::deque` | stable | example 26 | L036 | 26 |
+| `std::map` | stable | example 26 | L036 | 26 |
+| `std::multimap` | stable | example 26 | L036 | 26 |
+| `std::set` | stable | example 26 | L036 | 26 |
+| `std::multiset` | stable | example 26 | L036 | 26 |
+| `std::pair` | stable | example 26 | L036 | 26 |
+| `std::tuple` | stable | example 26 | L036 | 26 |
+| `std::complex` | stable | example 26 | L036 | 26 |
+| `std::optional` | stable | example 26 | L036 | 26 |
+| `std::unique_ptr` | stable | example 26 | L036 | 26 |
+| `std::shared_ptr` | stable | example 26 | L036 | 26 |
+| `std::reference_wrapper` | stable | example 26 | L036 | 26 |
+| `std::string_view` | stable | example 26 | L036 | 26 |
+| byte vectors std::vector<char>, std::vector<uint8_t> and std::vector<std::byte> as bin | stable | example 26 | L036 | 26 |
+| `msgpack::type::ext` | stable | example 26 | L036 | 26 |
+| `std::chrono::system_clock::time_point` | stable | example 26 | L036 | 26 |
+| `MSGPACK_USE_STD_VARIANT_ADAPTOR` | stable | example 26 | L036 | 26 |
+| `std::variant` | stable | example 26 | L036 | 26 |
+| `std::unordered_map` | stable | example 26 | L036 | 26 |
+| `std::unordered_set` | stable | example 26 | L036 | 26 |
+| `std::unordered_multimap` | stable | example 26 | L036 | 26 |
+| `std::wstring` | deprecated | - | L036 | - |
+| `std::span` | deprecated | - | L036 | - |
+| `msgpack::type::array_ref` | deprecated | - | L036 | - |
+| `msgpack::type::tuple` | deprecated | - | L036 | - |
+| `msgpack::type::variant` | deprecated | - | L036 | - |
