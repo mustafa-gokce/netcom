@@ -330,6 +330,53 @@ TEST_CASE_METHOD(TestDefinitions,
 }
 
 TEST_CASE_METHOD(TestDefinitions,
+                 "Request status type can be converted to string",
+                 "[Definitions][fromRequestStatusType]")
+{
+    // check every value by its name
+    REQUIRE(Definitions::fromRequestStatusType(Definitions::RequestStatusType::UNKNOWN)
+            == "UNKNOWN");
+    REQUIRE(Definitions::fromRequestStatusType(Definitions::RequestStatusType::ANSWERED)
+            == "ANSWERED");
+    REQUIRE(Definitions::fromRequestStatusType(Definitions::RequestStatusType::TIMED_OUT)
+            == "TIMED_OUT");
+    REQUIRE(Definitions::fromRequestStatusType(Definitions::RequestStatusType::EXHAUSTED)
+            == "EXHAUSTED");
+    REQUIRE(Definitions::fromRequestStatusType(Definitions::RequestStatusType::REJECTED)
+            == "REJECTED");
+    REQUIRE(Definitions::fromRequestStatusType(Definitions::RequestStatusType::CANCELLED)
+            == "CANCELLED");
+
+    // check a value outside the enum
+    REQUIRE(Definitions::fromRequestStatusType(static_cast<Definitions::RequestStatusType>(0xFF))
+            == "UNKNOWN");
+}
+
+TEST_CASE_METHOD(TestDefinitions,
+                 "Request status type can be converted from string",
+                 "[Definitions][toRequestStatusType]")
+{
+    // check every name
+    REQUIRE(Definitions::toRequestStatusType("UNKNOWN") == Definitions::RequestStatusType::UNKNOWN);
+    REQUIRE(Definitions::toRequestStatusType("ANSWERED")
+            == Definitions::RequestStatusType::ANSWERED);
+    REQUIRE(Definitions::toRequestStatusType("TIMED_OUT")
+            == Definitions::RequestStatusType::TIMED_OUT);
+    REQUIRE(Definitions::toRequestStatusType("EXHAUSTED")
+            == Definitions::RequestStatusType::EXHAUSTED);
+    REQUIRE(Definitions::toRequestStatusType("REJECTED")
+            == Definitions::RequestStatusType::REJECTED);
+    REQUIRE(Definitions::toRequestStatusType("CANCELLED")
+            == Definitions::RequestStatusType::CANCELLED);
+
+    // check texts that name no value
+    REQUIRE(Definitions::toRequestStatusType("") == Definitions::RequestStatusType::UNKNOWN);
+    REQUIRE(Definitions::toRequestStatusType("answered") == Definitions::RequestStatusType::UNKNOWN);
+    REQUIRE(Definitions::toRequestStatusType("ANSWERED ")
+            == Definitions::RequestStatusType::UNKNOWN);
+}
+
+TEST_CASE_METHOD(TestDefinitions,
                  "Socket event type can be converted to integer",
                  "[Definitions][fromSocketEventType]")
 {
