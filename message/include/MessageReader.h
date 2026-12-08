@@ -92,6 +92,7 @@ class MessageReader final
 {
 public:
     /*
+     * The boundary of msgpack-c, the only place besides MessageStreamReader that catches its exceptions.
      * It checks the size before it touches a byte, inspects the bytes and unpacks them with the limits.
      * It copies strings, binaries and extensions into its zone, so the object outlives the received frame.
      * The zone lives as long as the reader, close() frees all of its memory but the first chunk.
