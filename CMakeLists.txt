@@ -311,6 +311,7 @@ if (NETCOM_BUILD_BINARIES)
     add_example(02_hello_cppzmq)
     add_example(03_context_lifecycle)
     add_example(04_messages_buffers)
+    add_example(05_transports)
 endif()
 
 # function to create a program executable from apps/FOLDER/programs/netcom_NAME.cpp and extra libraries
