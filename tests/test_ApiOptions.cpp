@@ -117,6 +117,9 @@ public:
         options.push_back({"ZMQ_TCP_KEEPALIVE_CNT", ZMQ_TCP_KEEPALIVE_CNT, -1});
         options.push_back({"ZMQ_TCP_KEEPALIVE_IDLE", ZMQ_TCP_KEEPALIVE_IDLE, -1});
         options.push_back({"ZMQ_TCP_KEEPALIVE_INTVL", ZMQ_TCP_KEEPALIVE_INTVL, -1});
+        options.push_back({"ZMQ_RECONNECT_IVL",
+                           ZMQ_RECONNECT_IVL,
+                           static_cast<int>(Settings::RECONNECT_PERIOD_MSEC.count())});
         options.push_back({"ZMQ_RECONNECT_IVL_MAX", ZMQ_RECONNECT_IVL_MAX, 0});
         options.push_back({"ZMQ_HEARTBEAT_IVL", ZMQ_HEARTBEAT_IVL, 0});
         options.push_back({"ZMQ_HEARTBEAT_TIMEOUT", ZMQ_HEARTBEAT_TIMEOUT, -1});
@@ -158,6 +161,9 @@ public:
         options.push_back({"ZMQ_TCP_MAXRT", ZMQ_TCP_MAXRT, 5000});
         options.push_back({"ZMQ_TCP_KEEPALIVE", ZMQ_TCP_KEEPALIVE, 1});
         options.push_back({"ZMQ_RECONNECT_IVL", ZMQ_RECONNECT_IVL, 50});
+        options.push_back({"ZMQ_RECONNECT_IVL_MAX",
+                           ZMQ_RECONNECT_IVL_MAX,
+                           static_cast<int>(Settings::RECONNECT_MAXIMUM_PERIOD_MSEC.count())});
         options.push_back({"ZMQ_INVERT_MATCHING", ZMQ_INVERT_MATCHING, 1});
         options.push_back({"ZMQ_USE_FD", ZMQ_USE_FD, -1});
 
