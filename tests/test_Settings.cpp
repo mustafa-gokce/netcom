@@ -41,6 +41,20 @@ TEST_CASE_METHOD(TestSettings,
 }
 
 TEST_CASE_METHOD(TestSettings,
+                 "Message limits leave room for the envelope",
+                 "[Settings][testEnvelopeRoom]")
+{
+    // check that an envelope array and its largest field fit into one frame
+    REQUIRE(Settings::MaximumArraySize >= Definitions::ENVELOPE_FIELD_COUNT);
+    REQUIRE(Settings::MaximumBinarySize < Settings::MaximumMessageSize);
+    REQUIRE(Settings::MaximumStringSize < Settings::MaximumBinarySize);
+    REQUIRE(Settings::MaximumExtensionSize < Settings::MaximumBinarySize);
+
+    // check that a message holds the routing frames of a router and the envelope
+    REQUIRE(Settings::MaximumFrameCount >= static_cast<size_t>(4));
+}
+
+TEST_CASE_METHOD(TestSettings,
                  "Message limits are the normal or the small set",
                  "[Settings][testLimitSet]")
 {
