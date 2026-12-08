@@ -760,6 +760,11 @@ Definitions::SocketStatusType Socket::applyOptions(const SocketOptions::SocketOp
         this->socket->set(zmq::sockopt::maxmsgsize,
                           static_cast<int64_t>(socketOptions.maximumMessageSize));
         this->socket->set(zmq::sockopt::ipv6, socketOptions.ipv6);
+
+        // options of a socket type only when they are on, the other types may refuse them or ignore them
+        if (socketOptions.routerMandatory) {
+            this->socket->set(zmq::sockopt::router_mandatory, true);
+        }
     }
 
     // option can not be applied, the socket type does not know it or libzmq refuses the value
