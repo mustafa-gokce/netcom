@@ -382,6 +382,9 @@ if (NETCOM_BUILD_BINARIES)
     add_example(26_msgpack_std_adaptors)
     add_example(27_msgpack_custom_adaptor)
     add_example(28_msgpack_dynamic)
+
+    # create the example executables of the netcom libraries
+    add_example(29_message_journal)
 endif()
 
 # function to create a program executable from apps/FOLDER/programs/netcom_NAME.cpp and extra libraries
