@@ -270,6 +270,15 @@ target_link_libraries(${PROJECT_NAME}_core_lib PRIVATE
     ${PROJECT_NAME}_settings
 )
 
+# create message library
+add_library(${PROJECT_NAME}_message_lib
+    message/include/MessageInspector.h
+)
+target_link_libraries(${PROJECT_NAME}_message_lib PRIVATE
+    ${PROJECT_NAME}_settings
+    ${PROJECT_NAME}_core_lib
+)
+
 # create transport library
 add_library(${PROJECT_NAME}_transport_lib
     transport/include/Capability.h transport/src/Capability.cpp
@@ -289,12 +298,14 @@ add_library(${PROJECT_NAME}_transport_lib
 target_link_libraries(${PROJECT_NAME}_transport_lib PRIVATE
     ${PROJECT_NAME}_settings
     ${PROJECT_NAME}_core_lib
+    ${PROJECT_NAME}_message_lib
 )
 
 # create interface library of the module libraries
 add_library(${PROJECT_NAME}_modules INTERFACE)
 target_link_libraries(${PROJECT_NAME}_modules INTERFACE
     ${PROJECT_NAME}_core_lib
+    ${PROJECT_NAME}_message_lib
     ${PROJECT_NAME}_transport_lib
 )
 
