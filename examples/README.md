@@ -29,6 +29,7 @@ code 64. The runners check both answers of every example.
 | 04_messages_buffers | L012 |  | Messages and Buffers | message_t, send and receive results, zero-copy with a free function and the netcom Socket boundary | [guide](04_messages_buffers.md), [source](04_messages_buffers.cpp) |
 | 05_transports | L013 |  | Transports | inproc, ipc where the platform has it and tcp with a wildcard port that the system picks | [guide](05_transports.md), [source](05_transports.cpp) |
 | 06_multipart_envelopes | L014 |  | Multipart Envelopes | Frames of one message, routing id frames and the empty delimiter of a REQ envelope | [guide](06_multipart_envelopes.md), [source](06_multipart_envelopes.cpp) |
+| 07_req_rep | L015 |  | REQ and REP | The lock-step state machine, the EFSM of a second send and the timeout recovery | [guide](07_req_rep.md), [source](07_req_rep.cpp) |
 
 ## Building the examples
 1. Open a terminal, on Windows PowerShell 7 with MinGW and Ninja on the path as README.md shows in the section "Building the project".
