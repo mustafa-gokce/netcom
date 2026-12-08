@@ -361,6 +361,22 @@ The broker passes a request to a worker with credit, in the order of the request
 response that the client can not receive is counted as unroutable. A request that the worker did not get comes back as
 an error response `BUSY` to the client, and the credit of that worker stays used up.
 
+### 8.5 Control
+
+A program with a control endpoint answers `CONTROL_REQUEST` envelopes with `CONTROL_RESPONSE` envelopes on a `REP`
+socket. The `ControlClient` is a `DEALER` that sends what a `REQ` would send, so it can give up a request that times
+out without the lock step of `REQ`.
+
+| Direction | Frames | Meaning |
+|-----------|--------|---------|
+| client to server | empty frame, envelope | The `REP` socket strips the empty delimiter and hands the envelope to the server |
+| server to client | empty frame, envelope | The `CONTROL_RESPONSE`, or an `ERROR_RESPONSE` |
+
+A `REP` socket that does not answer stalls, so the server answers every request: a request of another frame count or
+an envelope that can not be decoded with an error response whose request id is `0`, another message type with
+`UNSUPPORTED_MESSAGE_TYPE`, an unknown command with `MALFORMED_PAYLOAD` and a request that its handler leaves without
+a response with `BUSY`. `STOP` is answered before the program stops.
+
 ## 9. Not part of version 1
 
 - Authentication and encryption of messages. CURVE and ZAP protect the connection, a message authentication code over
