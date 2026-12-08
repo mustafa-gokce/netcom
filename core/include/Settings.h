@@ -13,7 +13,8 @@ constexpr size_t MaximumMessageSize = MAXIMUM_MESSAGE_SIZE; // bytes of one fram
 
 constexpr std::string_view LOOPBACK_ADDRESS = "127.0.0.1"; // address of this computer
 
-constexpr int IO_THREAD_COUNT = 1; // I/O threads of a context
+constexpr int IO_THREAD_COUNT = 1;         // I/O threads of a context
+constexpr int MAXIMUM_SOCKET_COUNT = 1023; // sockets of a context
 
 constexpr std::chrono::milliseconds SOCKET_LINGER_TIMEOUT_MSEC = 1000ms; // wait for unsent output
 constexpr std::chrono::milliseconds REQUEST_TIMEOUT_MSEC = 2500ms;       // wait for a reply
