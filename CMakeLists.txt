@@ -275,6 +275,8 @@ add_library(${PROJECT_NAME}_message_lib
     message/include/MessageInspector.h
     message/include/MessageWriter.h message/src/MessageWriter.cpp
     message/include/MessageReader.h message/src/MessageReader.cpp
+
+    message/include/ControlMessages.h message/src/ControlMessages.cpp
 )
 target_link_libraries(${PROJECT_NAME}_message_lib PRIVATE
     ${PROJECT_NAME}_settings
