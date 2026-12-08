@@ -8,7 +8,7 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 
 | Item | Status | Test tag | Lecture | Example |
 |------|--------|----------|---------|---------|
-| `EADDRINUSE` | stable | `[ApiUtilities]` | L010 | - |
+| `EADDRINUSE` | stable | `[ApiUtilities]` | L010 | 03 |
 | `EADDRNOTAVAIL` | stable | `[ApiUtilities]` | L010 | - |
 | `EAFNOSUPPORT` | stable | `[ApiUtilities]` | L010 | - |
 | `ECONNABORTED` | stable | `[ApiUtilities]` | L010 | - |
@@ -28,7 +28,7 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 | `ENOTSOCK` | stable | `[ApiUtilities]` | L010 | - |
 | `ENOTSUP` | stable | `[ApiUtilities]` | L010 | - |
 | `EPROTONOSUPPORT` | stable | `[ApiUtilities]` | L010 | 02 |
-| `ETERM` | stable | `[ApiUtilities]` | L010 | - |
+| `ETERM` | stable | `[ApiUtilities]` | L010 | 03 |
 | `ETIMEDOUT` | stable | `[ApiUtilities]` | L010 | - |
 | `ZMQ_HAS_CAPABILITIES` | stable | `[ApiUtilities]` | L010 | - |
 | `ZMQ_MAKE_VERSION` | stable | `[ApiUtilities]` | L010 | - |
@@ -68,6 +68,32 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 
 | Item | Status | Test tag | Lecture | Example |
 |------|--------|----------|---------|---------|
+| `ZMQ_BLOCKY` | stable | `[ApiContext]` | L011 | 03 |
+| `ZMQ_IO_THREADS` | stable | `[ApiContext]` | L011 | 03 |
+| `ZMQ_IO_THREADS_DFLT` | stable | `[ApiContext]` | L011 | 03 |
+| `ZMQ_MAX_MSGSZ` | stable | `[ApiContext]` | L011 | 03 |
+| `ZMQ_MAX_SOCKETS` | stable | `[ApiContext]` | L011 | 03 |
+| `ZMQ_MAX_SOCKETS_DFLT` | stable | `[ApiContext]` | L011 | 03 |
+| `ZMQ_MSG_T_SIZE` | stable | `[ApiContext]` | L011 | 03 |
+| `ZMQ_SOCKET_LIMIT` | stable | `[ApiContext]` | L011 | 03 |
+| `ZMQ_THREAD_AFFINITY_CPU_ADD` | stable | `[ApiContext]` | L011 | 03 |
+| `ZMQ_THREAD_AFFINITY_CPU_REMOVE` | stable | `[ApiContext]` | L011 | 03 |
+| `ZMQ_THREAD_NAME_PREFIX` | stable | `[ApiContext]` | L011 | 03 |
+| `ZMQ_THREAD_PRIORITY` | stable | `[ApiContext]` | L011 | 03 |
+| `ZMQ_THREAD_PRIORITY_DFLT` | stable | `[ApiContext]` | L011 | 03 |
+| `ZMQ_THREAD_SCHED_POLICY` | stable | `[ApiContext]` | L011 | 03 |
+| `ZMQ_THREAD_SCHED_POLICY_DFLT` | stable | `[ApiContext]` | L011 | 03 |
+| `zmq_close` | stable | `[ApiContext]` | L011 | 03 |
+| `zmq_ctx_get` | stable | `[ApiContext]` | L011 | 03 |
+| `zmq_ctx_new` | stable | `[ApiContext]` | L011 | 03 |
+| `zmq_ctx_set` | stable | `[ApiContext]` | L011 | 03 |
+| `zmq_ctx_shutdown` | stable | `[ApiContext]` | L011 | 03 |
+| `zmq_ctx_term` | stable | `[ApiContext]` | L011 | 03 |
+| `zmq_socket` | stable | `[ApiContext]` | L011 | 03 |
+| `context_t` | stable | `[ApiContext]` | L011 | 03 |
+| `ctxopt` | stable | `[ApiContext]` | L011 | 03 |
+| `socket_t` | stable | `[ApiContext]` | L011 | 03 |
+| `socket_type` | stable | `[ApiContext]` | L011 | 03 |
 
 ## Messages and buffers
 
