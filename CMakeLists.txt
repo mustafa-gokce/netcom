@@ -341,6 +341,7 @@ if (NETCOM_BUILD_BINARIES)
     # create the msgpack-c example executables
     add_example(20_msgpack_scalars)
     add_example(21_msgpack_containers)
+    add_example(22_msgpack_pack)
 endif()
 
 # function to create a program executable from apps/FOLDER/programs/netcom_NAME.cpp and extra libraries
