@@ -1,0 +1,580 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: '0 21 * * *'
+  workflow_dispatch:
+    inputs:
+      history-tags:
+        description: 'Section tags for the history job as a JSON list, for example ["S003","S004"]; empty skips the job'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+  checks: write
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  CMAKE_GENERATOR: Ninja
+  CCACHE_MAXSIZE: 500M
+
+jobs:
+  linux-gcc7:
+    name: linux (gcc 7)
+    runs-on: ubuntu-24.04
+    container: ubuntu:20.04
+    timeout-minutes: 60
+    steps:
+      - name: Install GCC 7, CMake 3.16, Ninja, gdb, ccache, git and Python 3
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends g++-7 gcc-7 cmake ninja-build gdb ccache git ca-certificates python3
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Key the compiler cache by the dependency pins
+        id: dependencies
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          echo "CCACHE_DIR=$GITHUB_WORKSPACE/.ccache" >> "$GITHUB_ENV"
+          echo "pins=$(git ls-tree HEAD dep/ | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - name: Restore the compiler cache
+        uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: ccache-linux-gcc7-${{ steps.dependencies.outputs.pins }}
+      - name: Check the compiler and CMake floors
+        run: |
+          g++-7 --version
+          cmake --version
+          cmake --version | head -n 1 | grep -x 'cmake version 3.16.3'
+      - name: Build Debug
+        run: |
+          cmake -S . -B build-debug -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=gcc-7 -DCMAKE_CXX_COMPILER=g++-7 \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          cmake --build build-debug
+      - name: Unit tests under the debugger
+        run: |
+          gdb --batch -ex 'set pagination off' -ex 'set disable-randomization off' -ex run -ex bt -ex "quit \$_exitcode" \
+            --args ./build-debug/netcom_test --order decl \
+            --reporter "JUnit::out=$PWD/test_results_junit.xml" \
+            --reporter "xml::out=$PWD/test_results.xml" \
+            --reporter console
+      - name: Capabilities of the linked libraries
+        run: build-debug/netcom_test '[Capability]' --order decl --reporter console
+      - name: Show the help of the programs
+        run: |
+          count=0
+          for program in build-debug/netcom_*; do
+            case "$(basename "$program")" in
+              netcom_test | netcom_example_* | netcom_fuzz_*) continue ;;
+            esac
+            if [ -f "$program" ] && [ -x "$program" ]; then
+              "$program" --help
+              count=$((count + 1))
+            fi
+          done
+          echo "programs with help: $count"
+      - name: End to end smoke of every script
+        run: |
+          shopt -s nullglob
+          scripts=(tests/e2e/*_test.sh)
+          for script in "${scripts[@]}"; do
+            echo "== $script"
+            "$script" build-debug
+          done
+          echo "end to end scripts passed: ${#scripts[@]}"
+      - name: Build Release
+        run: |
+          cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=gcc-7 \
+            -DCMAKE_CXX_COMPILER=g++-7 -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          cmake --build build-release
+      - name: Publish test results
+        if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: mikepenz/action-junit-report@v6
+        with:
+          report_paths: test_results_junit.xml
+          check_name: unit tests (gcc 7)
+
+  linux:
+    name: linux (${{ matrix.compiler }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - compiler: gcc
+            cc: gcc
+            cxx: g++
+            cxx-flags: ''
+          - compiler: clang
+            cc: clang-18
+            cxx: clang++-18
+            cxx-flags: '-Wno-unknown-warning-option'
+    env:
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cxx }}
+      CXXFLAGS: ${{ matrix.cxx-flags }}
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y ninja-build gdb ccache
+      - name: Key the compiler cache by the dependency pins
+        id: dependencies
+        run: |
+          echo "CCACHE_DIR=$GITHUB_WORKSPACE/.ccache" >> "$GITHUB_ENV"
+          echo "pins=$(git ls-tree HEAD dep/ | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - name: Restore the compiler cache
+        uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: ccache-linux-${{ matrix.compiler }}-${{ steps.dependencies.outputs.pins }}
+      - name: Build Debug
+        run: |
+          ${{ matrix.cxx }} --version
+          cmake -S . -B build-debug -G Ninja -DCMAKE_BUILD_TYPE=Debug
+          cmake --build build-debug
+      - name: Show the help of the programs
+        run: |
+          count=0
+          for program in build-debug/netcom_*; do
+            case "$(basename "$program")" in
+              netcom_test | netcom_example_* | netcom_fuzz_*) continue ;;
+            esac
+            if [ -f "$program" ] && [ -x "$program" ]; then
+              "$program" --help
+              count=$((count + 1))
+            fi
+          done
+          echo "programs with help: $count"
+      - name: Unit tests under the debugger
+        run: |
+          gdb --batch -ex 'set pagination off' -ex run -ex bt -ex "quit \$_exitcode" \
+            --args ./build-debug/netcom_test --order decl \
+            --reporter "JUnit::out=$PWD/test_results_junit.xml" \
+            --reporter "xml::out=$PWD/test_results.xml" \
+            --reporter console
+      - name: Capabilities of the linked libraries
+        run: build-debug/netcom_test '[Capability]' --order decl --reporter console
+      - name: End to end smoke of every script
+        run: |
+          shopt -s nullglob
+          scripts=(tests/e2e/*_test.sh)
+          for script in "${scripts[@]}"; do
+            echo "== $script"
+            "$script" build-debug
+          done
+          echo "end to end scripts passed: ${#scripts[@]}"
+      - name: Build Release
+        run: |
+          cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-release
+      - name: Archive executables and test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: netcom-${{ matrix.compiler }}-build-${{ github.run_number }}
+          path: |
+            build-release/netcom_*
+            !build-release/netcom_test
+            test_results_junit.xml
+            test_results.xml
+          if-no-files-found: ignore
+      - name: Publish test results
+        if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: mikepenz/action-junit-report@v6
+        with:
+          report_paths: test_results_junit.xml
+          check_name: unit tests (${{ matrix.compiler }})
+
+  windows:
+    name: windows (mingw 7.3)
+    runs-on: windows-2025
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Install MinGW 7.3.0 and Ninja without Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '5.12.12'
+          host: windows
+          target: desktop
+          arch: win64_mingw73
+          no-qt-binaries: true
+          tools: 'tools_mingw,qt.tools.win64_mingw730 tools_ninja,qt.tools.ninja'
+          add-tools-to-path: true
+          cache: true
+      - name: Build Debug
+        run: |
+          # report the compiler errors as annotations, so they show on the run page
+          $bin = "$env:IQTA_TOOLS/mingw730_64/bin"
+          & "$bin/g++.exe" --version
+          cmake --version
+          cmake -S . -B build-debug -G Ninja -DCMAKE_BUILD_TYPE=Debug "-DCMAKE_C_COMPILER=$bin/gcc.exe" "-DCMAKE_CXX_COMPILER=$bin/g++.exe" 2>&1 | Tee-Object -Variable output
+          if ($LASTEXITCODE -eq 0) {
+            cmake --build build-debug 2>&1 | Tee-Object -Variable output
+          }
+          if ($LASTEXITCODE -ne 0) {
+            $output | Select-String -Pattern 'error|Error|FAILED' | Select-Object -First 30 | ForEach-Object { Write-Output "::error::$_" }
+            exit 1
+          }
+          & "$bin/objdump.exe" -p build-debug/netcom_test.exe | Select-String 'DLL Name'
+      - name: Show the help of the programs without MinGW on the path
+        run: |
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $programs = @(Get-ChildItem build-debug -Filter 'netcom_*.exe' | Where-Object { $_.BaseName -notmatch '^netcom_(test|example_.*|fuzz_.*)$' })
+          foreach ($program in $programs) {
+            & $program.FullName --help
+            if ($LASTEXITCODE -ne 0) {
+              Write-Output "::error::$($program.Name) --help exited with $LASTEXITCODE"
+              exit 1
+            }
+          }
+          Write-Output "programs with help: $($programs.Count)"
+      - name: Unit tests without MinGW on the path
+        run: |
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          build-debug/netcom_test.exe --order decl `
+            --reporter "JUnit::out=$PWD/test_results_junit.xml" `
+            --reporter "xml::out=$PWD/test_results.xml" `
+            --reporter console
+          if ($LASTEXITCODE -ne 0) {
+            Write-Output "::error::netcom_test.exe exited with $LASTEXITCODE"
+            exit 1
+          }
+      - name: Capabilities of the linked libraries
+        run: |
+          build-debug/netcom_test.exe '[Capability]' --order decl --reporter console
+          if ($LASTEXITCODE -ne 0) {
+            Write-Output "::error::the capabilities of the build differ from the platform table"
+            exit 1
+          }
+      - uses: actions/setup-python@v7
+        with:
+          # put this Python ahead of the one that MinGW 7.3.0 brings for its debugger
+          python-version: '3.12'
+      - name: End to end smoke of every PowerShell twin
+        run: |
+          $scripts = @()
+          if (Test-Path tests/e2e) {
+            $scripts = @(Get-ChildItem tests/e2e -Filter '*_test.ps1' | Sort-Object Name)
+          }
+          foreach ($script in $scripts) {
+            Write-Output "== $($script.Name)"
+            pwsh -NoProfile -File $script.FullName build-debug 2>&1 | Tee-Object -Variable output
+            if ($LASTEXITCODE -ne 0) {
+              $output | Select-Object -Last 30 | ForEach-Object { Write-Output "::error::$_" }
+              exit 1
+            }
+          }
+          Write-Output "end to end scripts passed: $($scripts.Count)"
+      - name: libsodium self tests with MinGW 7.3.0
+        run: |
+          $bin = "$env:IQTA_TOOLS/mingw730_64/bin"
+          cmake -S dep/libsodium-cmake -B build-sodium -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_C_COMPILER=$bin/gcc.exe" -DSODIUM_DISABLE_TESTS=OFF
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          cmake --build build-sodium
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          ctest --test-dir build-sodium --output-on-failure
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Build Release
+        run: |
+          $bin = "$env:IQTA_TOOLS/mingw730_64/bin"
+          cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_C_COMPILER=$bin/gcc.exe" "-DCMAKE_CXX_COMPILER=$bin/g++.exe" 2>&1 | Tee-Object -Variable output
+          if ($LASTEXITCODE -eq 0) {
+            cmake --build build-release 2>&1 | Tee-Object -Variable output
+          }
+          if ($LASTEXITCODE -ne 0) {
+            $output | Select-String -Pattern 'error|Error|FAILED' | Select-Object -First 30 | ForEach-Object { Write-Output "::error::$_" }
+            exit 1
+          }
+      - name: Archive executables and test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: netcom-windows-build-${{ github.run_number }}
+          path: |
+            build-release/netcom_*.exe
+            !build-release/netcom_test.exe
+            test_results_junit.xml
+            test_results.xml
+          if-no-files-found: ignore
+      - name: Publish test results
+        if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: mikepenz/action-junit-report@v6
+        with:
+          report_paths: test_results_junit.xml
+          check_name: unit tests (windows)
+
+  sanitizers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CC: clang-18
+      CXX: clang++-18
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Install tools
+        run: |
+          sudo apt-get update && sudo apt-get install -y ninja-build ccache
+          # sanitizer programs can crash at start on 32 bits of mmap randomisation, keep the 28 of the runner images
+          sudo sysctl vm.mmap_rnd_bits=28
+      - name: Key the compiler cache by the dependency pins
+        id: dependencies
+        run: |
+          echo "CCACHE_DIR=$GITHUB_WORKSPACE/.ccache" >> "$GITHUB_ENV"
+          echo "pins=$(git ls-tree HEAD dep/ | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - name: Restore the compiler cache
+        uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: ccache-sanitizers-${{ steps.dependencies.outputs.pins }}
+      - name: Unit tests with AddressSanitizer and UndefinedBehaviorSanitizer
+        run: tools/run_sanitizer_test.sh --build-dir build-sanitizers
+      - name: End to end smoke of every script with AddressSanitizer and UndefinedBehaviorSanitizer
+        run: |
+          shopt -s nullglob
+          scripts=(tests/e2e/*_test.sh)
+          for script in "${scripts[@]}"; do
+            echo "== $script"
+            "$script" build-sanitizers
+          done
+          echo "end to end scripts passed: ${#scripts[@]}"
+
+  thread-sanitizer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CC: clang-18
+      CXX: clang++-18
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Install tools
+        run: |
+          sudo apt-get update && sudo apt-get install -y ninja-build ccache
+          # sanitizer programs can crash at start on 32 bits of mmap randomisation, keep the 28 of the runner images
+          sudo sysctl vm.mmap_rnd_bits=28
+      - name: Key the compiler cache by the dependency pins
+        id: dependencies
+        run: |
+          echo "CCACHE_DIR=$GITHUB_WORKSPACE/.ccache" >> "$GITHUB_ENV"
+          echo "pins=$(git ls-tree HEAD dep/ | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - name: Restore the compiler cache
+        uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: ccache-thread-sanitizer-${{ steps.dependencies.outputs.pins }}
+      - name: Unit tests three times with ThreadSanitizer
+        run: tools/run_thread_sanitizer_test.sh --build-dir build-thread-sanitizer --repeat 3
+
+  static-analysis:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y ninja-build clang-format clang-tidy
+      - name: Restore cppcheck 2.22.0
+        uses: actions/cache@v6
+        with:
+          path: ~/cppcheck-2.22.0
+          key: cppcheck-2.22.0-${{ runner.os }}
+      - name: Install cppcheck 2.22.0
+        run: tools/analysis/install_cppcheck.sh --prefix "$HOME/cppcheck-2.22.0"
+      - name: Configure with a compile database
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DNETCOM_BUILD_TESTS=OFF
+      - name: Layout, comments, idioms, include graph, cppcheck and clang-tidy
+        run: |
+          # report the findings as annotations, so they show on the run page
+          set +e
+          CPPCHECK="$HOME/cppcheck-2.22.0/bin/cppcheck" tools/run_static_analysis.sh build 2>&1 | tee analysis.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            sed "s#^$GITHUB_WORKSPACE/##" analysis.log | grep -E '^[^ :]+:[0-9]+:' | head -50 \
+              | sed -E 's/^([^:]+):([0-9]+):(.*)$/::error file=\1,line=\2::\3/'
+          fi
+          exit "$status"
+
+  tools:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Compare the version numbers
+        run: |
+          if [ ! -e tools/check_versions.py ]; then
+            echo "skipped: tools/check_versions.py does not exist yet"
+            exit 0
+          fi
+          python3 tools/check_versions.py
+      - name: Check that every submodule sits at its pin
+        run: |
+          if [ ! -e tools/check_submodules.py ]; then
+            echo "skipped: tools/check_submodules.py does not exist yet"
+            exit 0
+          fi
+          python3 tools/check_submodules.py --strict
+      - name: Show the help of every tool
+        run: |
+          shopt -s nullglob
+          for script in tools/*.sh tools/analysis/*.sh fuzz/*.sh tests/e2e/*.sh; do
+            echo "== $script"
+            "$script" --help
+          done
+          for script in tools/*.py tools/analysis/*.py fuzz/*.py tests/e2e/*.py tools/interop/*.py; do
+            echo "== $script"
+            python3 "$script" --help
+          done
+          for script in tools/*.ps1 tests/e2e/*.ps1; do
+            echo "== $script"
+            pwsh -NoProfile -File "$script" --help
+          done
+      - name: Parse every PowerShell script
+        shell: pwsh
+        run: |
+          $failures = 0
+          $files = @(Get-ChildItem -Path tools, tests, fuzz, examples -Recurse -Filter '*.ps1' -ErrorAction SilentlyContinue)
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$tokens, [ref]$errors) | Out-Null
+            foreach ($parseError in $errors) {
+              $path = Resolve-Path -Relative $file.FullName
+              Write-Output "::error file=$path,line=$($parseError.Extent.StartLineNumber)::$($parseError.Message)"
+              $failures += 1
+            }
+          }
+          Write-Output "PowerShell scripts parsed: $($files.Count), errors: $failures"
+          if ($failures -ne 0) { exit 1 }
+      - name: Check the shell scripts with shellcheck
+        run: |
+          shopt -s nullglob
+          scripts=(tools/*.sh tools/analysis/*.sh fuzz/*.sh tests/e2e/*.sh)
+          shellcheck --version
+          shellcheck "${scripts[@]}"
+          echo "shell scripts checked: ${#scripts[@]}"
+      - name: Python self tests
+        run: |
+          shopt -s nullglob
+          for script in tools/*.py tools/analysis/*.py tests/e2e/*.py fuzz/*.py; do
+            if python3 "$script" --help | grep -q -- '--self-test'; then
+              echo "== $script"
+              python3 "$script" --self-test
+            fi
+          done
+
+  history:
+    name: history (${{ matrix.platform }}, ${{ matrix.tag }})
+    if: github.event_name == 'workflow_dispatch' && inputs.history-tags != ''
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.container }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ['linux gcc 7', 'windows mingw 7.3']
+        tag: ${{ fromJSON(inputs.history-tags || '[]') }}
+        include:
+          - platform: 'linux gcc 7'
+            runner: ubuntu-24.04
+            container: 'ubuntu:20.04'
+          - platform: 'windows mingw 7.3'
+            runner: windows-2025
+            container: ''
+    steps:
+      - name: Install GCC 7, CMake 3.16, Ninja, git and Python 3
+        if: runner.os == 'Linux'
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends g++-7 gcc-7 cmake ninja-build git ca-certificates python3
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.tag }}
+          fetch-depth: 0
+          submodules: recursive
+      - name: Skip a section tag with the tree of the previous one
+        id: section
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          tag='${{ matrix.tag }}'
+          skip=false
+          if [[ "$tag" =~ ^S([0-9]+)$ ]]; then
+            previous="$(printf 'S%03d' $((10#${BASH_REMATCH[1]} - 1)))"
+            if git rev-parse -q --verify "refs/tags/$previous" > /dev/null \
+              && [ "$(git rev-parse "$tag^{tree}")" = "$(git rev-parse "$previous^{tree}")" ]; then
+              echo "skipped  $tag: its tree equals the tree of $previous"
+              skip=true
+            fi
+          fi
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
+      - name: Build and test on Linux with GCC 7
+        if: runner.os == 'Linux' && steps.section.outputs.skip == 'false'
+        run: |
+          g++-7 --version
+          cmake --version
+          cmake -S . -B build-debug -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=gcc-7 -DCMAKE_CXX_COMPILER=g++-7
+          cmake --build build-debug
+          build-debug/netcom_test --order decl --reporter console
+          if [ -x tools/run_examples.sh ]; then
+            tools/run_examples.sh build-debug
+          fi
+      - name: Install MinGW 7.3.0 and Ninja without Qt
+        if: runner.os == 'Windows' && steps.section.outputs.skip == 'false'
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '5.12.12'
+          host: windows
+          target: desktop
+          arch: win64_mingw73
+          no-qt-binaries: true
+          tools: 'tools_mingw,qt.tools.win64_mingw730 tools_ninja,qt.tools.ninja'
+          add-tools-to-path: true
+          cache: true
+      - name: Build and test on Windows with MinGW 7.3.0
+        if: runner.os == 'Windows' && steps.section.outputs.skip == 'false'
+        shell: pwsh
+        run: |
+          $bin = "$env:IQTA_TOOLS/mingw730_64/bin"
+          & "$bin/g++.exe" --version
+          cmake -S . -B build-debug -G Ninja -DCMAKE_BUILD_TYPE=Debug "-DCMAKE_C_COMPILER=$bin/gcc.exe" "-DCMAKE_CXX_COMPILER=$bin/g++.exe"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          cmake --build build-debug
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          build-debug/netcom_test.exe --order decl --reporter console
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if (Test-Path tools/run_examples.ps1) {
+            pwsh -NoProfile -File tools/run_examples.ps1 build-debug
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
