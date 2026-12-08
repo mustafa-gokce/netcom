@@ -6,7 +6,7 @@
     python3 tools/msgpack_reference.py --hex FILE
     python3 tools/msgpack_reference.py --encode JSON [--binary]
     python3 tools/msgpack_reference.py --first-byte-table
-    python3 tools/msgpack_reference.py --golden DIRECTORY [--protocol DIRECTORY]
+    python3 tools/msgpack_reference.py --golden DIRECTORY [--protocol DIRECTORY] [--corpus DIRECTORY]
     python3 tools/msgpack_reference.py --repository DIRECTORY
     python3 tools/msgpack_reference.py --list
 
@@ -20,7 +20,8 @@ byte strings typed from the specification, never against its own encoder alone.
                           --max-map, --max-str, --max-bin and --max-ext set the limits (default none)
     --golden DIRECTORY    write one file per format family and boundary (tests/test_data/format/*.msgpack)
     --protocol DIRECTORY  write the released envelopes (tests/test_data/protocol/envelope-v1-*.msgpack)
-    --repository DIRECTORY  the two of them below the root of a repository (tests/test_data/format, tests/test_data/protocol);
+    --corpus DIRECTORY    write the seed corpus of the fuzz targets, one subdirectory per target (fuzz/corpus/<target>/)
+    --repository DIRECTORY  the three of them below the root of a repository (tests/test_data/format, tests/test_data/protocol, fuzz/corpus);
                           every file is written only when its bytes changed
 
 Python values and their MessagePack types: None nil, bool, int (the shortest form; Wide(value, marker) gives another
@@ -101,6 +102,9 @@ CONTROL_RESPONSE = 0x0004
 
 # message status type of a request that can not be decoded, core/include/Definitions.h
 MALFORMED_PAYLOAD = 4
+
+# largest seed of the corpus, libFuzzer's default -max_len is 4096 bytes when no seed is longer
+MAXIMUM_SEED_SIZE = 4096
 
 
 class Float32(float):
@@ -582,7 +586,7 @@ def get_first_byte_table():
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# golden files and envelopes
+# golden files, envelopes and seeds
 
 Entry = namedtuple('Entry', 'name data value error')
 
@@ -756,6 +760,73 @@ def get_protocol_entries():
             for specification in get_envelope_specifications()]
 
 
+def get_hostile_seeds():
+    """Return the hostile MessagePack inputs of L041 as (name, bytes)."""
+    return [
+        ('bomb_array32', b'\xdd\xff\xff\xff\xff'),
+        ('bomb_map32', b'\xdf\xff\xff\xff\xff'),
+        ('bomb_str32', b'\xdb\xff\xff\xff\xffa'),
+        ('bomb_bin32', b'\xc6\xff\xff\xff\xff'),
+        ('bomb_ext32', b'\xc9\xff\xff\xff\xff\x01'),
+        ('bomb_array16_truncated', b'\xdc\xff\xff\x01\x02'),
+        ('bomb_depth_array', b'\x91' * 1000 + b'\xc0'),
+        ('bomb_depth_map', b'\x81\xc0' * 500 + b'\xc0'),
+        ('bomb_nodes', b'\xdc\x0f\xa0' + b'\xc0' * 4000),
+        ('bomb_nodes_nested', b'\x92' * 12 + b'\xc0' * 13),
+        ('invalid_0xc1', b'\xc1'),
+        ('invalid_utf8', b'\xa2\xff\xfe'),
+        ('invalid_timestamp_length', b'\xc7\x05\xff\x00\x00\x00\x00\x01'),
+        ('invalid_timestamp_nanoseconds', b'\xd7\xff' + struct.pack('>Q', (MAXIMUM_NANOSECONDS + 1) << 34)),
+        ('trailing_bytes', b'\xc0\xc0'),
+        ('truncated_str8', b'\xd9\x05ab'),
+        ('truncated_map', b'\x82\xa1a\x01\xa1b'),
+        ('nan_float64', encode(float('nan'))),
+        ('enum_out_of_range', encode([300, -1, 70000, (1 << 64) - 1])),
+    ]
+
+
+def get_message_seeds():
+    """Return the valid MessagePack inputs of the message fuzzers as (name, bytes): the golden files that are small."""
+    seeds = [(entry.name, entry.data) for entry in get_format_entries()
+             if entry.error is None and len(entry.data) <= MAXIMUM_SEED_SIZE]
+    seeds.append(('typical_request', encode({'name': 'ping', 'count': 3, 'tags': ['a', 'b'], 'ratio': 0.25})))
+    seeds.append(('typical_money', encode([1, Ext(1, b'\x00\x00\x00\x00\x00\x00\x03\xe8'), 'EUR'])))
+    return seeds
+
+
+def get_envelope_seeds():
+    """Return the inputs of the envelope fuzzer as (name, bytes): the released envelopes and damaged copies."""
+    seeds = [(name[len('envelope-v1-'):-len('.msgpack')].replace('-', '_'), data)
+             for name, data in get_protocol_entries()]
+    heartbeat = encode_envelope(ENVELOPE_VERSION, HEARTBEAT, 0, 1700000000000, encode([]))
+    seeds.append(('damaged_version_0', encode_envelope(0, HEARTBEAT, 0, 1700000000000, encode([]))))
+    seeds.append(('damaged_version_255', encode_envelope(255, HEARTBEAT, 0, 1700000000000, encode([]))))
+    seeds.append(('damaged_type_above_uint16', encode_envelope(ENVELOPE_VERSION, 70000, 0, 0, b'')))
+    seeds.append(('damaged_request_id_negative', encode_envelope(ENVELOPE_VERSION, HEARTBEAT, -1, 0, b'')))
+    seeds.append(('damaged_sent_time_float', encode([ENVELOPE_VERSION, HEARTBEAT, 0, 1.5, b''])))
+    seeds.append(('damaged_body_str', encode([ENVELOPE_VERSION, HEARTBEAT, 0, 0, 'body'])))
+    seeds.append(('damaged_four_fields', encode([ENVELOPE_VERSION, HEARTBEAT, 0, 0])))
+    seeds.append(('damaged_six_fields', encode([ENVELOPE_VERSION, HEARTBEAT, 0, 0, b'', None])))
+    seeds.append(('damaged_not_an_array', encode({'version': ENVELOPE_VERSION})))
+    seeds.append(('damaged_nested_envelope', encode_envelope(ENVELOPE_VERSION, HEARTBEAT, 0, 0, heartbeat)))
+    seeds.append(('damaged_body_bomb', b'\x95\x01\x01\x00\x00\xc6\xff\xff\xff\xff'))
+    seeds.append(('damaged_trailing_bytes', heartbeat + b'\x00'))
+    for length in (1, 3, 5, 8, len(heartbeat) - 1):
+        seeds.append(('damaged_truncated_%d' % length, heartbeat[:length]))
+    return seeds
+
+
+def get_corpus():
+    """Return the seed corpus as {directory: {file name: bytes}}, fuzz/fuzz_MessageReader.cpp reads message_reader."""
+    corpus = {}
+    reader = dict(('%s.bin' % name, data) for name, data in get_message_seeds())
+    reader.update(('%s.bin' % name, data) for name, data in get_hostile_seeds())
+    corpus['message_reader'] = reader
+    corpus['message_inspector'] = dict(reader)
+    corpus['envelope'] = dict(('%s.bin' % name, data) for name, data in get_envelope_seeds())
+    return corpus
+
+
 def write_files(directory, files):
     """Write files (a dict name -> bytes) into a directory and return how many changed."""
     os.makedirs(directory, exist_ok=True)
@@ -788,6 +859,13 @@ def write_protocol(directory):
     print('%s: %d files, %d written' % (directory, len(files), changed))
 
 
+def write_corpus(directory):
+    """Write fuzz/corpus/<target>/ and print a summary."""
+    for target, files in sorted(get_corpus().items()):
+        changed = write_files(os.path.join(directory, target), files)
+        print('%s: %d files, %d written' % (os.path.join(directory, target), len(files), changed))
+
+
 def print_list():
     """Print every golden file with its size and the start of its bytes, a rejected one with its error kind."""
     for entry in get_format_entries():
@@ -797,6 +875,8 @@ def print_list():
     for name, data in get_protocol_entries():
         print('protocol/%-44s %6d bytes  %s%s' % (name, len(data), get_hex_text(data[:10]),
                                                   ' ..' if len(data) > 10 else ''))
+    for target, files in sorted(get_corpus().items()):
+        print('corpus/%s: %d seeds' % (target, len(files)))
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -1018,6 +1098,12 @@ def check_golden(failures):
             if value[4]:
                 decode(value[4])
 
+    # every seed of the corpus is a sized input the fuzzers can load
+    for target, files in get_corpus().items():
+        for name, data in files.items():
+            if len(data) > MAXIMUM_SEED_SIZE + 1:
+                failures.append('seed %s/%s has %d bytes' % (target, name, len(data)))
+
 
 def check_files(failures):
     """Check that the writers create the files and leave a second run alone."""
@@ -1117,9 +1203,10 @@ def parse_arguments():
     parser.add_argument('--first-byte-table', action='store_true', help='print the families of the 256 first bytes')
     parser.add_argument('--golden', metavar='DIRECTORY', help='write the golden files of the format families')
     parser.add_argument('--protocol', metavar='DIRECTORY', help='write the released envelopes')
+    parser.add_argument('--corpus', metavar='DIRECTORY', help='write the seed corpus of the fuzz targets')
     parser.add_argument('--repository', metavar='DIRECTORY',
-                        help='write golden files and envelopes below the root of a repository')
-    parser.add_argument('--list', action='store_true', help='list the golden files')
+                        help='write golden files, envelopes and corpus below the root of a repository')
+    parser.add_argument('--list', action='store_true', help='list the golden files and the corpus')
     for name in ('size', 'depth', 'nodes', 'array', 'map', 'str', 'bin', 'ext'):
         parser.add_argument('--max-%s' % name, type=int, default=NO_LIMIT,
                             help='limit of the decoder for --dump (default %d, none)' % NO_LIMIT)
@@ -1171,10 +1258,14 @@ def run_modes(parser, arguments):
     if arguments.protocol is not None:
         handled = True
         write_protocol(arguments.protocol)
+    if arguments.corpus is not None:
+        handled = True
+        write_corpus(arguments.corpus)
     if arguments.repository is not None:
         handled = True
         write_golden(os.path.join(arguments.repository, 'tests', 'test_data', 'format'))
         write_protocol(os.path.join(arguments.repository, 'tests', 'test_data', 'protocol'))
+        write_corpus(os.path.join(arguments.repository, 'fuzz', 'corpus'))
 
     # nothing to do
     if not handled:
