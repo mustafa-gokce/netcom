@@ -324,6 +324,8 @@ add_library(${PROJECT_NAME}_patterns_lib
     patterns/include/RouterServer.h patterns/src/RouterServer.cpp
     patterns/include/WorkerSelector.h patterns/src/WorkerSelector.cpp
     patterns/include/WorkerPool.h patterns/src/WorkerPool.cpp
+
+    patterns/include/Publisher.h patterns/src/Publisher.cpp
 )
 target_link_libraries(${PROJECT_NAME}_patterns_lib PRIVATE
     ${PROJECT_NAME}_settings
