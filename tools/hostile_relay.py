@@ -46,7 +46,7 @@ relay forwards cleanly. --duration SECONDS stops the relay.
 --log FILE writes one JSON line per event: t (seconds since the start), event and its fields. The events are listen,
 profile, set, control, control-error, accept, target-failed, forward, drop, corrupt, reset (the reason flaky, control,
 peer or gap), close, partition-begin, partition-end, listen-failed and stop.
---bytes FILE writes the forwarded bytes, one line per chunk: SECONDS CONNECTION c2s|s2c HEX.
+--bytes FILE writes the forwarded bytes for tools/zmtp_dissect.py, one line per chunk: SECONDS CONNECTION c2s|s2c HEX.
 The drop events count the swallowed bytes, which are not in the byte log.
 """
 
@@ -684,7 +684,7 @@ def parse_arguments():
                         help='seconds since the start when the profile ends and clean forwarding returns '
                              '(default never)')
     parser.add_argument('--log', metavar='FILE', help='file of the JSON-lines event log (default none)')
-    parser.add_argument('--bytes', metavar='FILE', help='file of the byte log (default none)')
+    parser.add_argument('--bytes', metavar='FILE', help='file of the byte log for tools/zmtp_dissect.py (default none)')
     parser.add_argument('--control', metavar='FILE',
                         help='file whose appended lines are control commands, - for standard input (default none)')
     parser.add_argument('--duration', type=float, default=None, metavar='SECONDS',
@@ -771,7 +771,7 @@ async def read_end(reader, timeout):
     return 'data' if data else 'end'
 
 
-async def check_profiles(relay, echo_server, failures):
+async def check_profiles(relay, echo_server, bytes_path, failures):
     """Send bytes through every kind of fault and record what differs from the expectation."""
     async def connect():
         """Open a client connection to the relay."""
@@ -790,12 +790,20 @@ async def check_profiles(relay, echo_server, failures):
         writer.close()
         return echo, seconds
 
-    # clean: a NULL greeting and a READY command
+    # clean, and the byte log is what the dissector reads: a NULL greeting and a READY command
     greeting = bytes.fromhex('ff00000000000000017f0301' + '4e554c4c' + '00' * 16 + '00' + '00' * 31)
     ready = bytes.fromhex('0419055245414459' + '0b536f636b65742d54797065' + '00000003524551')
     echo, _ = await round_trip(greeting + ready)
     if echo != greeting + ready:
         failures.append('the clean profile changed the bytes')
+    await asyncio.sleep(0.1)
+    import zmtp_dissect
+    with open(bytes_path, encoding='ascii') as bytes_log:
+        dissected, problems = zmtp_dissect.dissect(bytes_log.read().splitlines())
+    text = '\n'.join(dissected)
+    if problems or 'GREETING version=3.1 mechanism=NULL' not in text or 'Socket-Type="REQ"' not in text \
+            or 'client>server' not in text or 'server>client' not in text:
+        failures.append('the byte log does not dissect: %s' % text)
 
     # latency: 50 ms each way
     await relay.apply_profile(CLEAN_PROFILE, {'latency_ms': 50.0})
@@ -986,7 +994,7 @@ async def run_self_test_cases(directory, failures):
     with open_log(log_path) as log_file, open_log(bytes_path) as bytes_file:
         relay = Relay(('127.0.0.1', 0), ('127.0.0.1', echo_server.port), 7, log_file, bytes_file)
         await relay.start_listening()
-        await check_profiles(relay, echo_server, failures)
+        await check_profiles(relay, echo_server, bytes_path, failures)
         await check_control_and_schedule(relay, directory, failures)
         await relay.shutdown([])
     await check_program(echo_server, failures)
@@ -1054,6 +1062,8 @@ def self_test():
     failures = []
     check_pure_functions(failures)
 
+    # the dissector that reads the byte log is imported from this directory, without leaving a __pycache__ behind
+    sys.dont_write_bytecode = True
     with tempfile.TemporaryDirectory() as directory:
         asyncio.run(run_self_test_cases(directory, failures))
 
