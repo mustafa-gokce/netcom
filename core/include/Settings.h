@@ -40,6 +40,8 @@ constexpr std::chrono::milliseconds RETRY_MAXIMUM_DELAY_MSEC = 4 * 1000ms; // hi
 constexpr std::chrono::milliseconds HEARTBEAT_PERIOD_MSEC = 1000ms; // heartbeat period
 constexpr std::chrono::milliseconds HEARTBEAT_TIMEOUT_MSEC
     = 3 * 1000ms; // silence that drops a connection
+constexpr std::chrono::milliseconds PEER_DEACTIVATION_PERIOD_MSEC
+    = 5 * 1000ms; // silence that makes a peer gone
 
 constexpr std::chrono::milliseconds RECONNECT_PERIOD_MSEC = 100ms; // first wait before a reconnect
 constexpr std::chrono::milliseconds RECONNECT_MAXIMUM_PERIOD_MSEC
@@ -52,6 +54,11 @@ constexpr std::chrono::milliseconds TCP_KEEPALIVE_IDLE_PERIOD_MSEC
 constexpr std::chrono::milliseconds TCP_KEEPALIVE_INTERVAL_PERIOD_MSEC
     = 10 * 1000ms;                     // time between two keepalive probes
 constexpr int TCP_KEEPALIVE_COUNT = 3; // unanswered keepalive probes that drop a connection
+
+constexpr size_t MAXIMUM_PEER_BURST_COUNT = 100; // requests of a peer in one burst
+constexpr uint32_t WORKER_CREDIT_COUNT = 1;      // requests that a pool worker takes at once
+constexpr std::chrono::milliseconds PEER_REFILL_PERIOD_MSEC
+    = 10ms; // time that allows one more request of a peer
 
 constexpr std::chrono::milliseconds TEST_WAIT_TIMEOUT_MSEC
     = 10 * 1000ms; // wait of a test for a condition
@@ -85,6 +92,9 @@ static_assert(netcom::Settings::RETRY_MAXIMUM_DELAY_MSEC >= netcom::Settings::RE
               "Retry maximum delay must be at least the retry base delay");
 static_assert(netcom::Settings::HEARTBEAT_TIMEOUT_MSEC > netcom::Settings::HEARTBEAT_PERIOD_MSEC,
               "Heartbeat timeout must be above the heartbeat period");
+static_assert(netcom::Settings::PEER_DEACTIVATION_PERIOD_MSEC
+                  > netcom::Settings::HEARTBEAT_PERIOD_MSEC,
+              "Peer deactivation period must be above the heartbeat period");
 static_assert(netcom::Settings::RECONNECT_MAXIMUM_PERIOD_MSEC
                   >= netcom::Settings::RECONNECT_PERIOD_MSEC,
               "Reconnect maximum period must be at least the reconnect period");
@@ -96,5 +106,11 @@ static_assert(netcom::Settings::HANDSHAKE_TIMEOUT_MSEC > std::chrono::millisecon
               "Handshake timeout must be positive");
 static_assert(netcom::Settings::TCP_KEEPALIVE_COUNT >= 1,
               "TCP keepalive count must be at least 1 probe");
+static_assert(netcom::Settings::MAXIMUM_PEER_BURST_COUNT >= 1,
+              "Maximum peer burst count must be at least 1 request");
+static_assert(netcom::Settings::PEER_REFILL_PERIOD_MSEC > std::chrono::milliseconds::zero(),
+              "Peer refill period must be positive");
+static_assert(netcom::Settings::WORKER_CREDIT_COUNT >= 1,
+              "Worker credit count must be at least 1 request");
 
 #endif // NETCOM_SETTINGS_H
