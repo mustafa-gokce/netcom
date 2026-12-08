@@ -54,6 +54,7 @@ code 64. The runners check both answers of every example.
 | 29_message_journal | L042 |  | Message Journal | Records appended with their CRC32, a torn tail and the stream reader that skips it | [guide](29_message_journal.md), [source](29_message_journal.cpp) |
 | 30_request_client | L043 |  | Request Client | Timeouts, retries with the delays of a fixed seed, failover and the retry report | [guide](30_request_client.md), [source](30_request_client.cpp) |
 | 31_router_server | L044 |  | Router Server | A RouterServer with peer limits and a WorkerPool that balances requests over threads | [guide](31_router_server.md), [source](31_router_server.cpp) |
+| 32_pub_sub_proxy | L045 |  | Publish-Subscribe Proxy | Publisher and Subscriber through a steerable Proxy, sequence gaps and the proxy counters | [guide](32_pub_sub_proxy.md), [source](32_pub_sub_proxy.cpp) |
 
 ## Building the examples
 1. Open a terminal, on Windows PowerShell 7 with MinGW and Ninja on the path as README.md shows in the section "Building the project".
