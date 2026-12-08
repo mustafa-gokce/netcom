@@ -399,6 +399,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_Poller.cpp
         tests/test_Reactor.cpp
         tests/test_GenericWorker.cpp
+        tests/test_Monitor.cpp
 
         tests/test_CommandLine.cpp
         tests/test_CliApplication.cpp
