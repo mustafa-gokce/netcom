@@ -20,6 +20,9 @@ set(MAXIMUM_EXTENSION_SIZE 16)
 set(MAXIMUM_NESTING_DEPTH 8)
 set(MAXIMUM_PENDING_REQUESTS 64)
 
+# options for the draft API of libzmq
+set(LET_USE_DRAFT_API OFF)
+
 #####################
 # DO NOT EDIT BELOW #
 #####################
@@ -66,6 +69,99 @@ set(APP_VERSION_STRING "${APP_VERSION_MAJOR}.${APP_VERSION_MINOR}.${APP_VERSION_
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+
+# let the options of the dependencies honor the set() lines
+set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)
+
+# let CMake 4 accept the old minimum version of libzmq, older CMake ignores this
+set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
+
+# build the libraries of this directory and libsodium as static, libzmq follows BUILD_SHARED and BUILD_STATIC below
+set(BUILD_SHARED_LIBS OFF)
+
+# find the install directories and the thread library
+include(GNUInstallDirs)
+find_package(Threads REQUIRED)
+
+# set the install directory of the package configuration
+set(PACKAGE_DIRECTORY ${CMAKE_INSTALL_LIBDIR}/cmake/${PROJECT_NAME})
+
+# disable the tests of libsodium
+set(SODIUM_DISABLE_TESTS ON)
+set(SODIUM_MINIMAL OFF)
+set(SODIUM_ENABLE_BLOCKING_RANDOM OFF)
+
+# include libsodium through its CMake wrapper
+add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/dep/libsodium-cmake)
+
+# let libzmq export its link to libsodium with an installable include directory
+set(SODIUM_INCLUDE_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/dep/libsodium-cmake/libsodium/src/libsodium/include)
+set_target_properties(sodium PROPERTIES INTERFACE_INCLUDE_DIRECTORIES
+    "$<BUILD_INTERFACE:${SODIUM_INCLUDE_DIRECTORY}>;$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>"
+)
+install(TARGETS sodium EXPORT ${PROJECT_NAME}-sodium-targets ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+install(DIRECTORY ${SODIUM_INCLUDE_DIRECTORY}/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR} FILES_MATCHING PATTERN "*.h")
+install(EXPORT ${PROJECT_NAME}-sodium-targets DESTINATION ${PACKAGE_DIRECTORY})
+export(EXPORT ${PROJECT_NAME}-sodium-targets FILE ${PROJECT_BINARY_DIR}/${PROJECT_NAME}-sodium-targets.cmake)
+
+# let libzmq find the libsodium target instead of searching with pkg-config
+file(WRITE ${PROJECT_BINARY_DIR}/modules/Findsodium.cmake
+    "set(SODIUM_FOUND TRUE)\n"
+    "set(SODIUM_INCLUDE_DIRS ${SODIUM_INCLUDE_DIRECTORY})\n"
+    "set(SODIUM_LIBRARIES sodium)\n"
+)
+list(INSERT CMAKE_MODULE_PATH 0 ${PROJECT_BINARY_DIR}/modules)
+
+# build libzmq as a static library with CURVE and without its tests, tools and documents
+set(BUILD_SHARED OFF)
+set(BUILD_STATIC ON)
+set(BUILD_TESTS OFF)
+set(ENABLE_DRAFTS ${LET_USE_DRAFT_API})
+set(ENABLE_CURVE ON)
+set(WITH_LIBSODIUM ON)
+set(WITH_LIBSODIUM_STATIC ON)
+set(ENABLE_LIBSODIUM_RANDOMBYTES_CLOSE OFF)
+set(ENABLE_WS OFF)
+set(WITH_TLS OFF)
+set(WITH_LIBBSD OFF)
+set(WITH_DOC OFF)
+set(WITH_DOCS OFF)
+set(WITH_PERF_TOOL OFF)
+set(ENABLE_CPACK OFF)
+set(ENABLE_PRECOMPILED OFF)
+
+# include libzmq
+add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/dep/libzmq)
+
+# check the CURVE security of libzmq
+get_directory_property(LIBZMQ_HAVE_CURVE DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/dep/libzmq DEFINITION ZMQ_HAVE_CURVE)
+if (NOT LIBZMQ_HAVE_CURVE)
+    message(FATAL_ERROR "libzmq was configured without CURVE, check that libsodium is found")
+endif()
+
+# get the version of libzmq
+get_directory_property(LIBZMQ_VERSION_MAJOR DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/dep/libzmq DEFINITION ZMQ_VERSION_MAJOR)
+get_directory_property(LIBZMQ_VERSION_MINOR DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/dep/libzmq DEFINITION ZMQ_VERSION_MINOR)
+get_directory_property(LIBZMQ_VERSION_PATCH DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/dep/libzmq DEFINITION ZMQ_VERSION_PATCH)
+
+# disable the tests of cppzmq
+set(CPPZMQ_BUILD_TESTS OFF)
+
+# include cppzmq
+add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/dep/cppzmq)
+
+# use msgpack-c without Boost, its documents, tests and examples
+set(MSGPACK_CXX17 ON)
+set(MSGPACK_USE_BOOST OFF)
+set(MSGPACK_BUILD_DOCS OFF)
+set(MSGPACK_BUILD_TESTS OFF)
+set(MSGPACK_BUILD_EXAMPLES OFF)
+
+# include msgpack-c
+add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/dep/msgpack-c)
+
+# create the build include directory that msgpack-c lists, so the missing include directory warning passes
+file(MAKE_DIRECTORY ${PROJECT_BINARY_DIR}/dep/msgpack-c/include)
 
 # privately reusable settings
 add_library(${PROJECT_NAME}_settings INTERFACE)
@@ -194,4 +290,7 @@ endif()
 message(STATUS ">>> APP_VERSION_STRING  : ${APP_VERSION_STRING}    ")
 message(STATUS ">>> APP_GIT_HASH        : ${APP_GIT_HASH_SHORT}    ")
 message(STATUS ">>> CXX_COMPILER        : ${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}")
+message(STATUS ">>> LIBZMQ_VERSION      : ${LIBZMQ_VERSION_MAJOR}.${LIBZMQ_VERSION_MINOR}.${LIBZMQ_VERSION_PATCH}")
+message(STATUS ">>> LIBZMQ_CURVE        : ${LIBZMQ_HAVE_CURVE}    ")
+message(STATUS ">>> LET_USE_DRAFT_API   : ${LET_USE_DRAFT_API}    ")
 message(STATUS "###################################################")
