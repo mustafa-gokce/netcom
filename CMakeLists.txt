@@ -100,6 +100,8 @@ target_compile_definitions(${PROJECT_NAME}_version INTERFACE
 # create core library
 add_library(${PROJECT_NAME}_core_lib
     core/include/Settings.h core/src/Settings.cpp
+
+    core/include/Utils.h core/src/Utils.cpp
 )
 target_link_libraries(${PROJECT_NAME}_core_lib PRIVATE
     ${PROJECT_NAME}_settings
