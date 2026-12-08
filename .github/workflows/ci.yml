@@ -85,6 +85,11 @@ jobs:
           echo "programs with help: $count"
       - name: Run every example
         run: tools/run_examples.sh build-debug
+      - name: Unit tests with the small message limits
+        env:
+          CC: gcc-7
+          CXX: g++-7
+        run: tools/run_small_limit_test.sh --build-dir build-small-limit
       - name: End to end smoke of every script
         run: |
           shopt -s nullglob
@@ -173,6 +178,8 @@ jobs:
         run: build-debug/netcom_test '[Capability]' --order decl --reporter console
       - name: Run every example
         run: tools/run_examples.sh build-debug
+      - name: Unit tests with the small message limits
+        run: tools/run_small_limit_test.sh --build-dir build-small-limit
       - name: End to end smoke of every script
         run: |
           shopt -s nullglob
