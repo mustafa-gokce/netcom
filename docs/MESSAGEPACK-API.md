@@ -134,3 +134,48 @@ The pack function, the packer and the buffer family, tested in `tests/test_ApiMe
 | `msgpack::fbuffer::file` | stable | `[ApiMessagePackPack]` | L033 | - |
 | `msgpack::type::raw_ref` | stable | example 22 | L033 | 22 |
 | `msgpack::zbuffer` | deprecated | - | L033 | - |
+
+## Unpacking
+
+Unpacking, the object tree, the zone, the limits and the exceptions, tested in `tests/test_ApiMessagePackUnpack.cpp` and shown by example 23. `msgpack::unpack` copies str, bin and ext into the zone by default. The ext limit of `msgpack::unpack_limit` counts the type byte. Without limits a declared count such as `DD FF FF FF FF` makes the zone allocate for every element, which ends in `std::bad_alloc` on a usual machine and stops a sanitizer build.
+
+| Item | Status | Test tag | Lecture | Example |
+|------|--------|----------|---------|---------|
+| `msgpack::unpack` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
+| `msgpack::object_handle` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
+| `msgpack::object_handle::get` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
+| `msgpack::object_handle::zone` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
+| `msgpack::object` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
+| `msgpack::object::via` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
+| `msgpack::object::type` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
+| `msgpack::object::as` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
+| `msgpack::object::convert` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
+| `msgpack::object::convert_if_not_nil` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
+| `msgpack::object::is_nil` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
+| `msgpack::type::object_type` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
+| `msgpack::type::nil_t` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
+| `msgpack::clone` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
+| `msgpack::zone` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
+| `msgpack::zone::allocate_align` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
+| `msgpack::zone::allocate_no_align` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
+| `msgpack::zone::push_finalizer` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
+| `msgpack::zone::clear` | stable | `[ApiMessagePackUnpack]` | L034 | - |
+| `msgpack::zone::swap` | stable | `[ApiMessagePackUnpack]` | L034 | - |
+| `msgpack::unpack_reference_func` | stable | `[ApiMessagePackUnpack]` | L034 | - |
+| an object printed with operator<< as JSON-like text | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
+| `msgpack_version` | stable | `[ApiMessagePackUnpack]` | L034 | - |
+| `msgpack::unpack_limit` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
+| `msgpack::parse_error` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
+| `msgpack::insufficient_bytes` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
+| `msgpack::unpack_error` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
+| `msgpack::size_overflow` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
+| `msgpack::array_size_overflow` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
+| `msgpack::map_size_overflow` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
+| `msgpack::str_size_overflow` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
+| `msgpack::bin_size_overflow` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
+| `msgpack::ext_size_overflow` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
+| `msgpack::depth_size_overflow` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
+| `msgpack::type_error` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
+| `MSGPACK_NO_BOOST` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
+| `MSGPACK_DEFAULT_API_VERSION` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
+| `msgpack::unpacked` | deprecated | `[ApiMessagePackUnpack]` | L034 | - |
