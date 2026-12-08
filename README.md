@@ -44,15 +44,16 @@ Packet Based Networking Library in Plain C++17 with ZeroMQ and MessagePack for L
 3. `./netcom_test --order decl --reporter JUnit::out=test_results_junit.xml --reporter xml::out=test_results.xml --reporter console`
 4. Print the capabilities of the linked libzmq and libsodium: `./netcom_test "Capabilities of the build are reported"`
 5. Go to the source directory.
-6. Run every example of the build directory: `tools/run_examples.sh build`
-7. Compare the version numbers of the build files and the submodules: `python3 tools/check_versions.py`
-8. Check that every submodule sits at its pin: `python3 tools/check_submodules.py`
-9. Install Clang, clang-format 18 and clang-tidy 18 (the versions of Ubuntu 24.04): `sudo apt install clang clang-format clang-tidy`
-10. Build and install cppcheck 2.22 into `~/.local/cppcheck-2.22.0`: `tools/analysis/install_cppcheck.sh`
-11. Run the layout, comment, idiom, cppcheck and clang-tidy gates: `CPPCHECK=~/.local/cppcheck-2.22.0/bin/cppcheck tools/run_static_analysis.sh build`
-12. Run the tests with AddressSanitizer and UndefinedBehaviorSanitizer in `build-sanitizers`: `tools/run_sanitizer_test.sh`
-13. Run the tests three times with ThreadSanitizer in `build-thread-sanitizer`: `tools/run_thread_sanitizer_test.sh --repeat 3`
-14. Measure the line coverage of every library directory in `build-coverage`: `tools/run_coverage.sh`
+6. Run the tests with the small message limits: `tools/run_small_limit_test.sh`
+7. Run every example of the build directory: `tools/run_examples.sh build`
+8. Compare the version numbers of the build files and the submodules: `python3 tools/check_versions.py`
+9. Check that every submodule sits at its pin: `python3 tools/check_submodules.py`
+10. Install Clang, clang-format 18 and clang-tidy 18 (the versions of Ubuntu 24.04): `sudo apt install clang clang-format clang-tidy`
+11. Build and install cppcheck 2.22 into `~/.local/cppcheck-2.22.0`: `tools/analysis/install_cppcheck.sh`
+12. Run the layout, comment, idiom, cppcheck and clang-tidy gates: `CPPCHECK=~/.local/cppcheck-2.22.0/bin/cppcheck tools/run_static_analysis.sh build`
+13. Run the tests with AddressSanitizer and UndefinedBehaviorSanitizer in `build-sanitizers`: `tools/run_sanitizer_test.sh`
+14. Run the tests three times with ThreadSanitizer in `build-thread-sanitizer`: `tools/run_thread_sanitizer_test.sh --repeat 3`
+15. Measure the line coverage of every library directory in `build-coverage`: `tools/run_coverage.sh`
 
 ### Windows
 1. Open PowerShell 7 with the path of the build steps.
