@@ -58,6 +58,10 @@ TEST_CASE_METHOD(TestSettings,
     REQUIRE(Settings::IO_THREAD_COUNT >= 1);
     REQUIRE(Settings::MAXIMUM_SOCKET_COUNT >= 1);
 
+    // check the queue limits, zero would mean no limit
+    REQUIRE(Settings::SEND_HIGH_WATER_MARK > 0);
+    REQUIRE(Settings::RECEIVE_HIGH_WATER_MARK > 0);
+
     // check the loopback address
     REQUIRE(Settings::LOOPBACK_ADDRESS == "127.0.0.1");
 }
