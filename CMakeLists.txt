@@ -473,6 +473,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_Endpoint.cpp
         tests/test_RetryPolicy.cpp
         tests/test_RetryReport.cpp
+        tests/test_RateLimiter.cpp
         tests/test_CRC32.cpp
 
         tests/test_ApiUtilities.cpp
