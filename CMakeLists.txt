@@ -322,6 +322,7 @@ if (NETCOM_BUILD_BINARIES)
     add_example(08_dealer_router)
     add_example(09_pub_sub)
     add_example(10_xpub_sync_start)
+    add_example(11_pipeline)
 endif()
 
 # function to create a program executable from apps/FOLDER/programs/netcom_NAME.cpp and extra libraries
