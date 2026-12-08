@@ -29,6 +29,21 @@ void logDebug(const std::string &debugMessage);
 void logWarning(const std::string &warningMessage);
 
 /*
+ * Install the interrupt and terminate handlers that clear the running flag.
+ */
+void installStopHandlers();
+
+/*
+ * Get whether the process has not been asked to stop yet.
+ */
+[[nodiscard]] bool getRunning();
+
+/*
+ * Set whether the process keeps running, a stop request clears it like a stop signal does.
+ */
+void setRunning(bool running);
+
+/*
  * Parse a decimal or 0x prefixed hexadecimal text to a 16 bit integer.
  * Get false when the text is no such number.
  */

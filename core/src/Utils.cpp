@@ -1,8 +1,10 @@
 #include "../include/Utils.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cerrno>
 #include <chrono>
+#include <csignal>
 #include <cstdlib>
 #include <iomanip>
 #include <iostream>
@@ -15,9 +17,24 @@ namespace netcom::Utils {
 namespace {
 
 /*
+ * Running flag that the stop handlers clear and the threads read, lock-free so that a signal handler may write it.
+ */
+std::atomic<bool> runningFlag(true);
+static_assert(std::atomic<bool>::is_always_lock_free, "the running flag must be lock-free");
+
+/*
  * Lock that keeps the lines of different threads apart.
  */
 std::mutex outputLock;
+
+/*
+ * Clear the running flag, a lock-free write that a signal handler may make.
+ */
+void handleStopSignal([[maybe_unused]] const int signalNumber)
+{
+    // clear the running flag
+    runningFlag = false;
+}
 
 /*
  * Get the time since the first log line as seconds with millisecond decimals in brackets.
@@ -127,6 +144,31 @@ void logWarning(const std::string &warningMessage)
 
     // print the warning line at once
     std::cerr << warningLine << '\n' << std::flush;
+}
+
+void installStopHandlers()
+{
+    // install the interrupt handler
+    if (std::signal(SIGINT, handleStopSignal) == SIG_ERR) {
+        logWarning("Can not install the interrupt handler");
+    }
+
+    // NOTE: no other process can send the terminate signal on Windows
+    if (std::signal(SIGTERM, handleStopSignal) == SIG_ERR) {
+        logWarning("Can not install the terminate handler");
+    }
+}
+
+bool getRunning()
+{
+    // expose whether no stop has been asked for
+    return runningFlag;
+}
+
+void setRunning(const bool running)
+{
+    // set the running flag
+    runningFlag = running;
 }
 
 bool parseUint16(const std::string_view text, uint16_t &value)
