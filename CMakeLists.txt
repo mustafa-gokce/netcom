@@ -380,6 +380,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_Context.cpp
         tests/test_Socket.cpp
         tests/test_ThreadPipe.cpp
+        tests/test_Delivery.cpp
         tests/test_Poller.cpp
 
         tests/test_CommandLine.cpp
