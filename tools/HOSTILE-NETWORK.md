@@ -3,7 +3,7 @@
 `tools/hostile_relay.py` puts a bad network between a ZeroMQ client and its server, on Linux and on Windows, without
 root and without `netem`. It is a user-space TCP relay: it listens, opens one connection to the target for every
 client (none while a black hole is open) and copies the bytes both ways, late, slowly, not at all or damaged, as the
-profile says. Lecture L020 builds it.
+profile says. Lecture L020 builds it, the guides of examples 16 and 30 use it.
 
 ## Start it
 
