@@ -102,6 +102,31 @@ TEST_CASE_METHOD(TestDefinitions,
 }
 
 TEST_CASE_METHOD(TestDefinitions,
+                 "Thread command type can be converted to integer",
+                 "[Definitions][fromThreadCommandType]")
+{
+    // check every value by its number
+    REQUIRE(Definitions::fromThreadCommandType(Definitions::ThreadCommandType::UNKNOWN) == 0);
+    REQUIRE(Definitions::fromThreadCommandType(Definitions::ThreadCommandType::STOP) == 1);
+    REQUIRE(Definitions::fromThreadCommandType(Definitions::ThreadCommandType::STATUS) == 2);
+}
+
+TEST_CASE_METHOD(TestDefinitions,
+                 "Thread command type can be converted from integer",
+                 "[Definitions][toThreadCommandType]")
+{
+    // check every number
+    REQUIRE(Definitions::toThreadCommandType(0) == Definitions::ThreadCommandType::UNKNOWN);
+    REQUIRE(Definitions::toThreadCommandType(1) == Definitions::ThreadCommandType::STOP);
+    REQUIRE(Definitions::toThreadCommandType(2) == Definitions::ThreadCommandType::STATUS);
+
+    // check numbers that name no value
+    REQUIRE(Definitions::toThreadCommandType(3) == Definitions::ThreadCommandType::UNKNOWN);
+    REQUIRE(Definitions::toThreadCommandType(4) == Definitions::ThreadCommandType::UNKNOWN);
+    REQUIRE(Definitions::toThreadCommandType(255) == Definitions::ThreadCommandType::UNKNOWN);
+}
+
+TEST_CASE_METHOD(TestDefinitions,
                  "Socket status type can be converted to string",
                  "[Definitions][fromSocketStatusType]")
 {
