@@ -163,6 +163,7 @@ Unpacking, the object tree, the zone, the limits and the exceptions, tested in `
 | `msgpack::zone::swap` | stable | `[ApiMessagePackUnpack]` | L034 | - |
 | `msgpack::unpack_reference_func` | stable | `[ApiMessagePackUnpack]` | L034 | - |
 | an object printed with operator<< as JSON-like text | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
+| two objects compared with operator== by value | stable | `[ApiMessagePackUnpack]` | L034 | 28 |
 | `msgpack_version` | stable | `[ApiMessagePackUnpack]` | L034 | - |
 | `msgpack::unpack_limit` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
 | `msgpack::parse_error` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
@@ -252,3 +253,13 @@ The idioms of the lectures L036 and L037. The library writes its codecs by hand,
 | `msgpack::type::array_ref` | deprecated | - | L036 | - |
 | `msgpack::type::tuple` | deprecated | - | L036 | - |
 | `msgpack::type::variant` | deprecated | - | L036 | - |
+| `msgpack::adaptor::convert` | stable | example 27 | L037 | 27 |
+| `msgpack::adaptor::as` | stable | example 27 | L037 | 27 |
+| `msgpack::adaptor::pack` | stable | example 27 | L037 | 27 |
+| `msgpack::adaptor::object_with_zone` | stable | example 27 | L037 | 27 |
+| `msgpack::object::with_zone` | stable | example 27 | L037 | 27 |
+| `msgpack::object_kv` | stable | example 28 | L037 | 28 |
+| the Boost adaptors of msgpack-c (boost::optional, boost::string_ref, boost::string_view, fusion and the Boost variant) | deprecated | - | L037 | - |
+| `msgpack::x3_parse` | deprecated | - | L037 | - |
+| `MSGPACK_USE_BOOST` | deprecated | - | L037 | - |
+| `msgpack::type::define_map` | deprecated | - | L037 | - |
