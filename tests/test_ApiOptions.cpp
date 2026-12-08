@@ -159,13 +159,32 @@ public:
         options.push_back({"ZMQ_CONFLATE", ZMQ_CONFLATE, 1});
         options.push_back({"ZMQ_IMMEDIATE", ZMQ_IMMEDIATE, 1});
         options.push_back({"ZMQ_IPV6", ZMQ_IPV6, 1});
+        options.push_back({"ZMQ_HANDSHAKE_IVL",
+                           ZMQ_HANDSHAKE_IVL,
+                           static_cast<int>(Settings::HANDSHAKE_TIMEOUT_MSEC.count())});
         options.push_back({"ZMQ_CONNECT_TIMEOUT", ZMQ_CONNECT_TIMEOUT, 500});
         options.push_back({"ZMQ_TCP_MAXRT", ZMQ_TCP_MAXRT, 5000});
         options.push_back({"ZMQ_TCP_KEEPALIVE", ZMQ_TCP_KEEPALIVE, 1});
+        options.push_back(
+            {"ZMQ_TCP_KEEPALIVE_CNT", ZMQ_TCP_KEEPALIVE_CNT, Settings::TCP_KEEPALIVE_COUNT});
+        options.push_back(
+            {"ZMQ_TCP_KEEPALIVE_IDLE",
+             ZMQ_TCP_KEEPALIVE_IDLE,
+             static_cast<int>(Settings::TCP_KEEPALIVE_IDLE_PERIOD_MSEC.count() / 1000)});
+        options.push_back(
+            {"ZMQ_TCP_KEEPALIVE_INTVL",
+             ZMQ_TCP_KEEPALIVE_INTVL,
+             static_cast<int>(Settings::TCP_KEEPALIVE_INTERVAL_PERIOD_MSEC.count() / 1000)});
         options.push_back({"ZMQ_RECONNECT_IVL", ZMQ_RECONNECT_IVL, 50});
         options.push_back({"ZMQ_RECONNECT_IVL_MAX",
                            ZMQ_RECONNECT_IVL_MAX,
                            static_cast<int>(Settings::RECONNECT_MAXIMUM_PERIOD_MSEC.count())});
+        options.push_back({"ZMQ_HEARTBEAT_IVL",
+                           ZMQ_HEARTBEAT_IVL,
+                           static_cast<int>(Settings::HEARTBEAT_PERIOD_MSEC.count())});
+        options.push_back({"ZMQ_HEARTBEAT_TIMEOUT",
+                           ZMQ_HEARTBEAT_TIMEOUT,
+                           static_cast<int>(Settings::HEARTBEAT_TIMEOUT_MSEC.count())});
         options.push_back({"ZMQ_INVERT_MATCHING", ZMQ_INVERT_MATCHING, 1});
         options.push_back({"ZMQ_USE_FD", ZMQ_USE_FD, -1});
 
