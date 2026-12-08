@@ -102,6 +102,39 @@ TEST_CASE_METHOD(TestDefinitions,
 }
 
 TEST_CASE_METHOD(TestDefinitions,
+                 "Mechanism type can be converted to string",
+                 "[Definitions][fromMechanismType]")
+{
+    // check every value by its name
+    REQUIRE(Definitions::fromMechanismType(Definitions::MechanismType::UNKNOWN) == "UNKNOWN");
+    REQUIRE(Definitions::fromMechanismType(Definitions::MechanismType::NONE) == "NONE");
+    REQUIRE(Definitions::fromMechanismType(Definitions::MechanismType::PLAIN) == "PLAIN");
+    REQUIRE(Definitions::fromMechanismType(Definitions::MechanismType::CURVE) == "CURVE");
+    REQUIRE(Definitions::fromMechanismType(Definitions::MechanismType::GSSAPI) == "GSSAPI");
+
+    // check a value outside the enum
+    REQUIRE(Definitions::fromMechanismType(static_cast<Definitions::MechanismType>(0xFF))
+            == "UNKNOWN");
+}
+
+TEST_CASE_METHOD(TestDefinitions,
+                 "Mechanism type can be converted from string",
+                 "[Definitions][toMechanismType]")
+{
+    // check every name
+    REQUIRE(Definitions::toMechanismType("UNKNOWN") == Definitions::MechanismType::UNKNOWN);
+    REQUIRE(Definitions::toMechanismType("NONE") == Definitions::MechanismType::NONE);
+    REQUIRE(Definitions::toMechanismType("PLAIN") == Definitions::MechanismType::PLAIN);
+    REQUIRE(Definitions::toMechanismType("CURVE") == Definitions::MechanismType::CURVE);
+    REQUIRE(Definitions::toMechanismType("GSSAPI") == Definitions::MechanismType::GSSAPI);
+
+    // check texts that name no value
+    REQUIRE(Definitions::toMechanismType("") == Definitions::MechanismType::UNKNOWN);
+    REQUIRE(Definitions::toMechanismType("none") == Definitions::MechanismType::UNKNOWN);
+    REQUIRE(Definitions::toMechanismType("NONE ") == Definitions::MechanismType::UNKNOWN);
+}
+
+TEST_CASE_METHOD(TestDefinitions,
                  "Thread command type can be converted to integer",
                  "[Definitions][fromThreadCommandType]")
 {
@@ -212,6 +245,112 @@ TEST_CASE_METHOD(TestDefinitions,
     REQUIRE(Definitions::toSocketStatusType("") == Definitions::SocketStatusType::UNKNOWN);
     REQUIRE(Definitions::toSocketStatusType("opened") == Definitions::SocketStatusType::UNKNOWN);
     REQUIRE(Definitions::toSocketStatusType("OPENED ") == Definitions::SocketStatusType::UNKNOWN);
+}
+
+TEST_CASE_METHOD(TestDefinitions,
+                 "Socket event type can be converted to integer",
+                 "[Definitions][fromSocketEventType]")
+{
+    // check every value by its number
+    REQUIRE(Definitions::fromSocketEventType(Definitions::SocketEventType::UNKNOWN) == 0x0000);
+    REQUIRE(Definitions::fromSocketEventType(Definitions::SocketEventType::CONNECTED) == 0x0001);
+    REQUIRE(Definitions::fromSocketEventType(Definitions::SocketEventType::CONNECT_DELAYED)
+            == 0x0002);
+    REQUIRE(Definitions::fromSocketEventType(Definitions::SocketEventType::CONNECT_RETRIED)
+            == 0x0004);
+    REQUIRE(Definitions::fromSocketEventType(Definitions::SocketEventType::LISTENING) == 0x0008);
+    REQUIRE(Definitions::fromSocketEventType(Definitions::SocketEventType::BIND_FAILED) == 0x0010);
+    REQUIRE(Definitions::fromSocketEventType(Definitions::SocketEventType::ACCEPTED) == 0x0020);
+    REQUIRE(Definitions::fromSocketEventType(Definitions::SocketEventType::ACCEPT_FAILED) == 0x0040);
+    REQUIRE(Definitions::fromSocketEventType(Definitions::SocketEventType::CLOSED) == 0x0080);
+    REQUIRE(Definitions::fromSocketEventType(Definitions::SocketEventType::CLOSE_FAILED) == 0x0100);
+    REQUIRE(Definitions::fromSocketEventType(Definitions::SocketEventType::DISCONNECTED) == 0x0200);
+    REQUIRE(Definitions::fromSocketEventType(Definitions::SocketEventType::MONITOR_STOPPED)
+            == 0x0400);
+    REQUIRE(
+        Definitions::fromSocketEventType(Definitions::SocketEventType::HANDSHAKE_FAILED_NO_DETAIL)
+        == 0x0800);
+    REQUIRE(Definitions::fromSocketEventType(Definitions::SocketEventType::HANDSHAKE_SUCCEEDED)
+            == 0x1000);
+    REQUIRE(Definitions::fromSocketEventType(Definitions::SocketEventType::HANDSHAKE_FAILED_PROTOCOL)
+            == 0x2000);
+    REQUIRE(Definitions::fromSocketEventType(Definitions::SocketEventType::HANDSHAKE_FAILED_AUTH)
+            == 0x4000);
+}
+
+TEST_CASE_METHOD(TestDefinitions,
+                 "Socket event type can be converted from integer",
+                 "[Definitions][toSocketEventType]")
+{
+    // check every number
+    REQUIRE(Definitions::toSocketEventType(0x0000) == Definitions::SocketEventType::UNKNOWN);
+    REQUIRE(Definitions::toSocketEventType(0x0001) == Definitions::SocketEventType::CONNECTED);
+    REQUIRE(Definitions::toSocketEventType(0x0002) == Definitions::SocketEventType::CONNECT_DELAYED);
+    REQUIRE(Definitions::toSocketEventType(0x0004) == Definitions::SocketEventType::CONNECT_RETRIED);
+    REQUIRE(Definitions::toSocketEventType(0x0008) == Definitions::SocketEventType::LISTENING);
+    REQUIRE(Definitions::toSocketEventType(0x0010) == Definitions::SocketEventType::BIND_FAILED);
+    REQUIRE(Definitions::toSocketEventType(0x0020) == Definitions::SocketEventType::ACCEPTED);
+    REQUIRE(Definitions::toSocketEventType(0x0040) == Definitions::SocketEventType::ACCEPT_FAILED);
+    REQUIRE(Definitions::toSocketEventType(0x0080) == Definitions::SocketEventType::CLOSED);
+    REQUIRE(Definitions::toSocketEventType(0x0100) == Definitions::SocketEventType::CLOSE_FAILED);
+    REQUIRE(Definitions::toSocketEventType(0x0200) == Definitions::SocketEventType::DISCONNECTED);
+    REQUIRE(Definitions::toSocketEventType(0x0400) == Definitions::SocketEventType::MONITOR_STOPPED);
+    REQUIRE(Definitions::toSocketEventType(0x0800)
+            == Definitions::SocketEventType::HANDSHAKE_FAILED_NO_DETAIL);
+    REQUIRE(Definitions::toSocketEventType(0x1000)
+            == Definitions::SocketEventType::HANDSHAKE_SUCCEEDED);
+    REQUIRE(Definitions::toSocketEventType(0x2000)
+            == Definitions::SocketEventType::HANDSHAKE_FAILED_PROTOCOL);
+    REQUIRE(Definitions::toSocketEventType(0x4000)
+            == Definitions::SocketEventType::HANDSHAKE_FAILED_AUTH);
+
+    // check numbers that name no value
+    REQUIRE(Definitions::toSocketEventType(0x0003) == Definitions::SocketEventType::UNKNOWN);
+    REQUIRE(Definitions::toSocketEventType(0x0005) == Definitions::SocketEventType::UNKNOWN);
+    REQUIRE(Definitions::toSocketEventType(0xFFFF) == Definitions::SocketEventType::UNKNOWN);
+}
+
+TEST_CASE_METHOD(TestDefinitions,
+                 "Socket event type can be shown as text",
+                 "[Definitions][getSocketEventTypeText]")
+{
+    // check every value by its name
+    REQUIRE(Definitions::getSocketEventTypeText(Definitions::SocketEventType::UNKNOWN) == "UNKNOWN");
+    REQUIRE(Definitions::getSocketEventTypeText(Definitions::SocketEventType::CONNECTED)
+            == "CONNECTED");
+    REQUIRE(Definitions::getSocketEventTypeText(Definitions::SocketEventType::CONNECT_DELAYED)
+            == "CONNECT_DELAYED");
+    REQUIRE(Definitions::getSocketEventTypeText(Definitions::SocketEventType::CONNECT_RETRIED)
+            == "CONNECT_RETRIED");
+    REQUIRE(Definitions::getSocketEventTypeText(Definitions::SocketEventType::LISTENING)
+            == "LISTENING");
+    REQUIRE(Definitions::getSocketEventTypeText(Definitions::SocketEventType::BIND_FAILED)
+            == "BIND_FAILED");
+    REQUIRE(Definitions::getSocketEventTypeText(Definitions::SocketEventType::ACCEPTED)
+            == "ACCEPTED");
+    REQUIRE(Definitions::getSocketEventTypeText(Definitions::SocketEventType::ACCEPT_FAILED)
+            == "ACCEPT_FAILED");
+    REQUIRE(Definitions::getSocketEventTypeText(Definitions::SocketEventType::CLOSED) == "CLOSED");
+    REQUIRE(Definitions::getSocketEventTypeText(Definitions::SocketEventType::CLOSE_FAILED)
+            == "CLOSE_FAILED");
+    REQUIRE(Definitions::getSocketEventTypeText(Definitions::SocketEventType::DISCONNECTED)
+            == "DISCONNECTED");
+    REQUIRE(Definitions::getSocketEventTypeText(Definitions::SocketEventType::MONITOR_STOPPED)
+            == "MONITOR_STOPPED");
+    REQUIRE(Definitions::getSocketEventTypeText(
+                Definitions::SocketEventType::HANDSHAKE_FAILED_NO_DETAIL)
+            == "HANDSHAKE_FAILED_NO_DETAIL");
+    REQUIRE(Definitions::getSocketEventTypeText(Definitions::SocketEventType::HANDSHAKE_SUCCEEDED)
+            == "HANDSHAKE_SUCCEEDED");
+    REQUIRE(
+        Definitions::getSocketEventTypeText(Definitions::SocketEventType::HANDSHAKE_FAILED_PROTOCOL)
+        == "HANDSHAKE_FAILED_PROTOCOL");
+    REQUIRE(Definitions::getSocketEventTypeText(Definitions::SocketEventType::HANDSHAKE_FAILED_AUTH)
+            == "HANDSHAKE_FAILED_AUTH");
+
+    // check a number outside the enum
+    REQUIRE(Definitions::getSocketEventTypeText(Definitions::toSocketEventType(0xFFFF))
+            == "UNKNOWN");
 }
 
 TEST_CASE_METHOD(TestDefinitions,
