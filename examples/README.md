@@ -47,6 +47,8 @@ code 64. The runners check both answers of every example.
 | 22_msgpack_pack | L033 |  | MessagePack Pack | Every pack call of the packer, the buffer family and a vrefbuffer sent as a multipart message | [guide](22_msgpack_pack.md), [source](22_msgpack_pack.cpp) |
 | 23_msgpack_unpack | L034 |  | MessagePack Unpack | object_handle, object and zone, the lifetimes, the exceptions and the unpack limits | [guide](23_msgpack_unpack.md), [source](23_msgpack_unpack.cpp) |
 | 24_msgpack_stream_visitor | L035 |  | MessagePack Stream and Visitor | The streaming unpacker fed in chunks and a parse visitor that stops early | [guide](24_msgpack_stream_visitor.md), [source](24_msgpack_stream_visitor.cpp) |
+| 25_msgpack_define | L036 |  | MessagePack Define | MSGPACK_DEFINE as an array and as a map, each round trip checked by the program | [guide](25_msgpack_define.md), [source](25_msgpack_define.cpp) |
+| 26_msgpack_std_adaptors | L036 |  | MessagePack Standard Adaptors | The adaptors of the standard containers, std::optional and std::variant, checked round trips | [guide](26_msgpack_std_adaptors.md), [source](26_msgpack_std_adaptors.cpp) |
 
 ## Building the examples
 1. Open a terminal, on Windows PowerShell 7 with MinGW and Ninja on the path as README.md shows in the section "Building the project".
