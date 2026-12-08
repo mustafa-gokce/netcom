@@ -391,6 +391,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_ApiPoll.cpp
         tests/test_ApiMonitor.cpp
         tests/test_ApiSocketPairs.cpp
+        tests/test_ApiMessagePackFormat.cpp
 
         tests/test_Context.cpp
         tests/test_Socket.cpp
