@@ -3,6 +3,7 @@
 #include <cerrno>
 #include <limits>
 
+#include "../../core/include/Settings.h"
 #include "../../core/include/Utils.h"
 
 namespace netcom::Socket {
@@ -467,6 +468,19 @@ Definitions::SocketStatusType Socket::send(std::vector<zmq::message_t> &frames,
         return Definitions::SocketStatusType::SEND_FAILED;
     }
 
+    // message must be within the frame count, nothing is sent otherwise
+    if (frames.size() > Settings::MaximumFrameCount) {
+        // warn the user
+        const std::string warningMessage = "Socket " + this->name + " can not send a message of "
+                                           + std::to_string(frames.size())
+                                           + " frames, the maximum frame count is "
+                                           + std::to_string(Settings::MaximumFrameCount);
+        Utils::logWarning(warningMessage);
+
+        // do not proceed further
+        return Definitions::SocketStatusType::TOO_MANY_FRAMES;
+    }
+
     // send every frame, also after a break-off, so that libzmq ends a broken message at its end
     const zmq::send_flags waitFlag = nonBlocking ? zmq::send_flags::dontwait
                                                  : zmq::send_flags::none;
@@ -547,9 +561,13 @@ Definitions::SocketStatusType Socket::receive(std::vector<zmq::message_t> &frame
     bool moreFrames = true;
     size_t receivedFrameCount = 0;
     while (moreFrames) {
-        // keep every frame of the message
-        frames.emplace_back();
-        zmq::message_t &frame = frames.back();
+        // keep the frames within the frame count, the frames above it are read and dropped
+        const bool keptFrame = receivedFrameCount < Settings::MaximumFrameCount;
+        if (keptFrame) {
+            frames.emplace_back();
+        }
+        zmq::message_t droppedFrame;
+        zmq::message_t &frame = keptFrame ? frames.back() : droppedFrame;
         const zmq::recv_flags frameFlags = receivedFrameCount == 0 ? waitFlag
                                                                    : zmq::recv_flags::dontwait;
 
@@ -591,6 +609,20 @@ Definitions::SocketStatusType Socket::receive(std::vector<zmq::message_t> &frame
         // go on with the next frame of the message
         moreFrames = frame.more();
         ++receivedFrameCount;
+    }
+
+    // message must be within the frame count, it is dropped whole otherwise
+    if (receivedFrameCount > Settings::MaximumFrameCount) {
+        // warn the user
+        const std::string warningMessage = "Socket " + this->name + " dropped a message of "
+                                           + std::to_string(receivedFrameCount)
+                                           + " frames, the maximum frame count is "
+                                           + std::to_string(Settings::MaximumFrameCount);
+        Utils::logWarning(warningMessage);
+
+        // do not proceed further
+        frames.clear();
+        return Definitions::SocketStatusType::TOO_MANY_FRAMES;
     }
 
     // keep track of messages

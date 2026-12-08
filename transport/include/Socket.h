@@ -88,6 +88,7 @@ public:
     /*
      * Send the frames as one multipart message, all of them or none.
      * A message without a frame is refused with SEND_FAILED.
+     * More frames than the maximum frame count of Settings are refused with TOO_MANY_FRAMES.
      * A non-blocking send gets WOULD_BLOCK where a blocking one would wait, the frames stay intact.
      * A shut down context gives TERMINATED, a router with the mandatory option gives UNROUTABLE.
      * A request or reply socket out of its lock step gives WRONG_STATE.
@@ -99,6 +100,7 @@ public:
 
     /*
      * Receive every frame of the next message into the frames, which are cleared first.
+     * A message above the maximum frame count of Settings is dropped whole with TOO_MANY_FRAMES.
      * A non-blocking receive returns WOULD_BLOCK when no message is waiting.
      * A shut down context gives TERMINATED.
      * A signal that interrupts a blocking receive gives RECEIVE_FAILED.
