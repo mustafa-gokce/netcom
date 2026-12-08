@@ -964,12 +964,122 @@ TEST_CASE_METHOD(TestSocket,
     REQUIRE(getIntegerOption(handle, ZMQ_RCVHWM) == Settings::RECEIVE_HIGH_WATER_MARK);
     REQUIRE(getInt64Option(handle, ZMQ_MAXMSGSIZE)
             == static_cast<int64_t>(Settings::MaximumMessageSize));
+    REQUIRE(getIntegerOption(handle, ZMQ_HEARTBEAT_IVL)
+            == static_cast<int>(Settings::HEARTBEAT_PERIOD_MSEC.count()));
+    REQUIRE(getIntegerOption(handle, ZMQ_HEARTBEAT_TIMEOUT)
+            == static_cast<int>(Settings::HEARTBEAT_TIMEOUT_MSEC.count()));
+    REQUIRE(getIntegerOption(handle, ZMQ_HANDSHAKE_IVL)
+            == static_cast<int>(Settings::HANDSHAKE_TIMEOUT_MSEC.count()));
     REQUIRE(getIntegerOption(handle, ZMQ_RECONNECT_IVL)
             == static_cast<int>(Settings::RECONNECT_PERIOD_MSEC.count()));
     REQUIRE(getIntegerOption(handle, ZMQ_RECONNECT_IVL_MAX)
             == static_cast<int>(Settings::RECONNECT_MAXIMUM_PERIOD_MSEC.count()));
     REQUIRE(getIntegerOption(handle, ZMQ_IMMEDIATE) == 0);
     REQUIRE(getIntegerOption(handle, ZMQ_IPV6) == 0);
+
+    // the keepalive stays with the system while it is off
+    REQUIRE(getIntegerOption(handle, ZMQ_TCP_KEEPALIVE) == -1);
+    REQUIRE(getIntegerOption(handle, ZMQ_TCP_KEEPALIVE_IDLE) == -1);
+}
+
+TEST_CASE_METHOD(TestSocket,
+                 "Keepalive periods round up to whole seconds",
+                 "[Socket][testKeepaliveRounding]")
+{
+    // set periods that are no whole seconds
+    SocketOptions::SocketOptions socketOptions;
+    socketOptions.tcpKeepalive = true;
+    socketOptions.tcpKeepaliveIdlePeriod = 1500ms;
+    socketOptions.tcpKeepaliveIntervalPeriod = 1ms;
+    REQUIRE(serverSocket->open(socketOptions) == Definitions::SocketStatusType::OPENED);
+
+    // check the seconds that libzmq holds
+    REQUIRE(getIntegerOption(serverSocket->getHandle(), ZMQ_TCP_KEEPALIVE_IDLE) == 2);
+    REQUIRE(getIntegerOption(serverSocket->getHandle(), ZMQ_TCP_KEEPALIVE_INTVL) == 1);
+}
+
+TEST_CASE_METHOD(TestSocket,
+                 "Keepalive values that are not positive are refused while the keepalive is on",
+                 "[Socket][testKeepaliveInvalid]")
+{
+    // a zero idle period is refused
+    SocketOptions::SocketOptions socketOptions;
+    socketOptions.tcpKeepalive = true;
+    socketOptions.tcpKeepaliveIdlePeriod = 0ms;
+    REQUIRE(serverSocket->open(socketOptions) == Definitions::SocketStatusType::OPTION_FAILED);
+    REQUIRE_FALSE(serverSocket->getOpened());
+
+    // a negative interval is refused
+    socketOptions = SocketOptions::SocketOptions();
+    socketOptions.tcpKeepalive = true;
+    socketOptions.tcpKeepaliveIntervalPeriod = -1ms;
+    REQUIRE(serverSocket->open(socketOptions) == Definitions::SocketStatusType::OPTION_FAILED);
+
+    // a zero probe count is refused
+    socketOptions = SocketOptions::SocketOptions();
+    socketOptions.tcpKeepalive = true;
+    socketOptions.tcpKeepaliveCount = 0;
+    REQUIRE(serverSocket->open(socketOptions) == Definitions::SocketStatusType::OPTION_FAILED);
+    REQUIRE_FALSE(serverSocket->getOpened());
+
+    // the same values are ignored while the keepalive is off
+    socketOptions.tcpKeepalive = false;
+    socketOptions.tcpKeepaliveIdlePeriod = 0ms;
+    REQUIRE(serverSocket->open(socketOptions) == Definitions::SocketStatusType::OPENED);
+    REQUIRE(getIntegerOption(serverSocket->getHandle(), ZMQ_TCP_KEEPALIVE) == -1);
+    REQUIRE(getIntegerOption(serverSocket->getHandle(), ZMQ_TCP_KEEPALIVE_CNT) == -1);
+}
+
+TEST_CASE_METHOD(TestSocket,
+                 "Every generic option reads back as it was set",
+                 "[Socket][testOptionsReadBack]")
+{
+    // set every option of a router to a value that differs from its default
+    SocketOptions::SocketOptions socketOptions;
+    socketOptions.lingerTimeout = 250ms;
+    socketOptions.sendHighWaterMark = 11;
+    socketOptions.receiveHighWaterMark = 22;
+    socketOptions.maximumMessageSize = 4096;
+    socketOptions.routingId = {0x01, 0x02, 0x03};
+    socketOptions.immediate = true;
+    socketOptions.routerMandatory = true;
+    socketOptions.routerHandover = true;
+    socketOptions.probeRouter = true;
+    socketOptions.heartbeatPeriod = 400ms;
+    socketOptions.heartbeatTimeout = 1200ms;
+    socketOptions.heartbeatTimeToLive = 2000ms;
+    socketOptions.handshakeTimeout = 2500ms;
+    socketOptions.reconnectPeriod = 150ms;
+    socketOptions.reconnectMaximumPeriod = 3000ms;
+    socketOptions.tcpKeepalive = true;
+    socketOptions.ipv6 = true;
+    socketOptions.tcpKeepaliveIdlePeriod = 30000ms;
+    socketOptions.tcpKeepaliveIntervalPeriod = 5000ms;
+    socketOptions.tcpKeepaliveCount = 4;
+    Socket::Socket routerSocket(*context, Definitions::SocketType::ROUTER, "router");
+    REQUIRE(routerSocket.open(socketOptions) == Definitions::SocketStatusType::OPENED);
+
+    // read them back from libzmq
+    void *handle = routerSocket.getHandle();
+    REQUIRE_FALSE(handle == nullptr);
+    REQUIRE(getIntegerOption(handle, ZMQ_LINGER) == 250);
+    REQUIRE(getIntegerOption(handle, ZMQ_SNDHWM) == 11);
+    REQUIRE(getIntegerOption(handle, ZMQ_RCVHWM) == 22);
+    REQUIRE(getInt64Option(handle, ZMQ_MAXMSGSIZE) == static_cast<int64_t>(4096));
+    REQUIRE(getTextOption(handle, ZMQ_ROUTING_ID) == "\x01\x02\x03");
+    REQUIRE(getIntegerOption(handle, ZMQ_IMMEDIATE) == 1);
+    REQUIRE(getIntegerOption(handle, ZMQ_HEARTBEAT_IVL) == 400);
+    REQUIRE(getIntegerOption(handle, ZMQ_HEARTBEAT_TIMEOUT) == 1200);
+    REQUIRE(getIntegerOption(handle, ZMQ_HEARTBEAT_TTL) == 2000);
+    REQUIRE(getIntegerOption(handle, ZMQ_HANDSHAKE_IVL) == 2500);
+    REQUIRE(getIntegerOption(handle, ZMQ_RECONNECT_IVL) == 150);
+    REQUIRE(getIntegerOption(handle, ZMQ_RECONNECT_IVL_MAX) == 3000);
+    REQUIRE(getIntegerOption(handle, ZMQ_TCP_KEEPALIVE) == 1);
+    REQUIRE(getIntegerOption(handle, ZMQ_IPV6) == 1);
+    REQUIRE(getIntegerOption(handle, ZMQ_TCP_KEEPALIVE_IDLE) == 30);
+    REQUIRE(getIntegerOption(handle, ZMQ_TCP_KEEPALIVE_INTVL) == 5);
+    REQUIRE(getIntegerOption(handle, ZMQ_TCP_KEEPALIVE_CNT) == 4);
+    routerSocket.close();
 }
 
 TEST_CASE_METHOD(TestSocket,
@@ -1185,6 +1295,28 @@ TEST_CASE_METHOD(TestSocket,
     // the failed open gave its place back and the next open works
     REQUIRE(dealerSocket.open() == Definitions::SocketStatusType::OPENED);
     dealerSocket.close();
+}
+
+TEST_CASE_METHOD(TestSocket,
+                 "Negative linger and negative or too long timeouts are refused",
+                 "[Socket][testInvalidTimeouts]")
+{
+    // an infinite linger is refused
+    SocketOptions::SocketOptions socketOptions;
+    socketOptions.lingerTimeout = -1ms;
+    REQUIRE(serverSocket->open(socketOptions) == Definitions::SocketStatusType::OPTION_FAILED);
+    REQUIRE_FALSE(serverSocket->getOpened());
+
+    // a negative heartbeat period is refused
+    socketOptions = SocketOptions::SocketOptions();
+    socketOptions.heartbeatPeriod = -5ms;
+    REQUIRE(serverSocket->open(socketOptions) == Definitions::SocketStatusType::OPTION_FAILED);
+
+    // a timeout above the integer range is refused
+    socketOptions = SocketOptions::SocketOptions();
+    socketOptions.handshakeTimeout = std::chrono::hours(24 * 365);
+    REQUIRE(serverSocket->open(socketOptions) == Definitions::SocketStatusType::OPTION_FAILED);
+    REQUIRE_FALSE(serverSocket->getOpened());
 }
 
 TEST_CASE_METHOD(TestSocket, "Zero linger is allowed and finite", "[Socket][testZeroLinger]")
