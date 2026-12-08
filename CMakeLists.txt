@@ -313,12 +313,24 @@ target_link_libraries(${PROJECT_NAME}_transport_lib PRIVATE
     ${PROJECT_NAME}_message_lib
 )
 
+# create patterns library
+add_library(${PROJECT_NAME}_patterns_lib
+    patterns/include/RequestHandler.h patterns/src/RequestHandler.cpp
+)
+target_link_libraries(${PROJECT_NAME}_patterns_lib PRIVATE
+    ${PROJECT_NAME}_settings
+    ${PROJECT_NAME}_core_lib
+    ${PROJECT_NAME}_message_lib
+    ${PROJECT_NAME}_transport_lib
+)
+
 # create interface library of the module libraries
 add_library(${PROJECT_NAME}_modules INTERFACE)
 target_link_libraries(${PROJECT_NAME}_modules INTERFACE
     ${PROJECT_NAME}_core_lib
     ${PROJECT_NAME}_message_lib
     ${PROJECT_NAME}_transport_lib
+    ${PROJECT_NAME}_patterns_lib
 )
 
 # create the common library
