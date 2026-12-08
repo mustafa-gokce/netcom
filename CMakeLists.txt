@@ -402,6 +402,28 @@ if (NETCOM_BUILD_BINARIES)
     add_program(cli common)
 endif()
 
+# function to create a fuzz executable from fuzz/fuzz_SOURCE.cpp and extra sources
+function(add_fuzzer NAME SOURCE)
+    # create the executable of the fuzzer
+    add_executable(${PROJECT_NAME}_fuzz_${NAME}
+        fuzz/fuzz_${SOURCE}.cpp
+        ${ARGN}
+    )
+
+    # link the fuzzer runtime and the libraries of every fuzzer
+    target_link_options(${PROJECT_NAME}_fuzz_${NAME} PRIVATE -fsanitize=fuzzer)
+    target_link_libraries(${PROJECT_NAME}_fuzz_${NAME} PRIVATE
+        ${PROJECT_NAME}_settings
+        ${PROJECT_NAME}_core_lib
+        ${PROJECT_NAME}_message_lib
+    )
+endfunction()
+
+# create fuzz executables (only in the main project with the fuzzer flags passed from outside)
+if (NETCOM_IS_MAIN_PROJECT AND CMAKE_CXX_FLAGS MATCHES "fuzzer-no-link")
+    add_fuzzer(envelope Envelope)
+endif()
+
 # create test executable for auto tests
 if (NETCOM_BUILD_TESTS)
     add_executable(${PROJECT_NAME}_test
@@ -559,6 +581,11 @@ if (NETCOM_IS_MAIN_PROJECT)
     elseif (CMAKE_BUILD_TYPE STREQUAL "Release")
         set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O2")
     endif()
+endif()
+
+# check the compiler of the fuzz executables
+if (NETCOM_IS_MAIN_PROJECT AND CMAKE_CXX_FLAGS MATCHES "fuzzer-no-link" AND NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    message(FATAL_ERROR "The fuzz executables need Clang")
 endif()
 
 # debug the project
