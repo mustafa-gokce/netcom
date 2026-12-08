@@ -164,7 +164,7 @@ Each later module gets its first row in the lecture of its first class, by the c
 | message | 93 % | L038 | the `test_<Class>` file of each class, `test_MessageCompatibility` with its golden files and example 29 |
 | transport | 90 % | L028 | the `test_<Class>` file of each class, `test_Delivery`, `test_FlowControl`, `test_SleepFree` and examples 18 and 19 |
 | security | 85 % | L046 | the `test_<Class>` file of each class |
-| patterns | 93 % | L043 | the `test_<Class>` file of each class |
+| patterns | 93 % | L043 | the `test_<Class>` file of each class, `test_PublishSubscribe` and examples 30 to 33 |
 
 The floors are a little below the numbers that the script printed on the day of the row, so a small refactoring does not
 fail the gate. A new class comes with its test by a rule of the project, a floor catches only a larger loss. The `apps/`
