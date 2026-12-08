@@ -51,6 +51,7 @@ code 64. The runners check both answers of every example.
 | 26_msgpack_std_adaptors | L036 |  | MessagePack Standard Adaptors | The adaptors of the standard containers, std::optional and std::variant, checked round trips | [guide](26_msgpack_std_adaptors.md), [source](26_msgpack_std_adaptors.cpp) |
 | 27_msgpack_custom_adaptor | L037 |  | MessagePack Custom Adaptor | Adaptors for a strong id, money as extension 1 and an enum, checked round trips | [guide](27_msgpack_custom_adaptor.md), [source](27_msgpack_custom_adaptor.cpp) |
 | 28_msgpack_dynamic | L037 |  | MessagePack Dynamic | Dynamic objects of unknown layout walked by their type, checked round trips | [guide](28_msgpack_dynamic.md), [source](28_msgpack_dynamic.cpp) |
+| 29_message_journal | L042 |  | Message Journal | Records appended with their CRC32, a torn tail and the stream reader that skips it | [guide](29_message_journal.md), [source](29_message_journal.cpp) |
 
 ## Building the examples
 1. Open a terminal, on Windows PowerShell 7 with MinGW and Ninja on the path as README.md shows in the section "Building the project".
