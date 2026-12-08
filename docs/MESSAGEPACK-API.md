@@ -55,3 +55,82 @@ Every family of the MessagePack specification, with the expected bytes inline an
 | never used byte (0xC1) | stable | `[ApiMessagePackFormat]` | L031 | 21 |
 | truncated input and trailing bytes | stable | `[ApiMessagePackFormat]` | L031 | - |
 | golden files written by the Python reference | stable | `[ApiMessagePackFormat]` | L032 | - |
+
+## Packing
+
+The pack function, the packer and the buffer family, tested in `tests/test_ApiMessagePackPack.cpp` and shown by example 22.
+
+| Item | Status | Test tag | Lecture | Example |
+|------|--------|----------|---------|---------|
+| `msgpack::pack` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_nil` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_true` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_false` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_char` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_signed_char` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_unsigned_char` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_short` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_unsigned_short` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_int` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_unsigned_int` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_long` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_unsigned_long` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_long_long` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_unsigned_long_long` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_wchar` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_int8` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_int16` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_int32` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_int64` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_uint8` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_uint16` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_uint32` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_uint64` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_fix_int8` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_fix_int16` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_fix_int32` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_fix_int64` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_fix_uint8` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_fix_uint16` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_fix_uint32` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_fix_uint64` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::type::fix_int8` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::type::fix_int16` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::type::fix_int32` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::type::fix_int64` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::type::fix_uint8` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::type::fix_uint16` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::type::fix_uint32` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::type::fix_uint64` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_float` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_double` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_str` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_str_body` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_bin` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_bin_body` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_ext` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_ext_body` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_array` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_map` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_v4raw` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::packer::pack_v4raw_body` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::sbuffer` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::sbuffer::write` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::sbuffer::data` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::sbuffer::size` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::sbuffer::clear` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::sbuffer::release` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::vrefbuffer` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::vrefbuffer::vector` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::vrefbuffer::vector_size` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::vrefbuffer::append_ref` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::vrefbuffer::append_copy` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::vrefbuffer::migrate` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::vrefbuffer::clear` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::iovec` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::fbuffer` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::fbuffer::file` | stable | `[ApiMessagePackPack]` | L033 | - |
+| `msgpack::type::raw_ref` | stable | example 22 | L033 | 22 |
+| `msgpack::zbuffer` | deprecated | - | L033 | - |
