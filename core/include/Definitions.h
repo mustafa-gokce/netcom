@@ -17,6 +17,8 @@ constexpr size_t CONTROL_REQUEST_FIELD_COUNT = 1;   // fields of a control reque
 constexpr size_t CONTROL_RESPONSE_FIELD_COUNT = 3;  // fields of a control response array
 constexpr size_t CONTROL_STATISTIC_FIELD_COUNT = 2; // fields of one statistic of a control response
 
+constexpr uint8_t PUBLICATION_TOPIC_SEPARATOR = 0x00; // byte between topic and envelope
+
 constexpr int8_t TIMESTAMP_EXTENSION_TYPE = -1; // MessagePack extension type of a timestamp
 
 constexpr uint16_t MAXIMUM_GENERIC_MESSAGE_TYPE = 0x00FF; // highest message type of the library range
