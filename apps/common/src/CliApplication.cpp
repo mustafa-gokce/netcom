@@ -4,23 +4,30 @@
 #include <cctype>
 #include <cstdint>
 #include <fstream>
+#include <numeric>
 #include <string>
+#include <thread>
 #include <utility>
 
 #include <zmq.hpp>
 
 #include "../../../core/include/Definitions.h"
 #include "../../../core/include/Endpoint.h"
+#include "../../../core/include/RetryPolicy.h"
+#include "../../../core/include/RetryReport.h"
 #include "../../../core/include/Settings.h"
 #include "../../../core/include/Utils.h"
 #include "../../../message/include/ControlMessages.h"
 #include "../../../message/include/MessageInspector.h"
+#include "../../../patterns/include/ControlClient.h"
 #include "../../../patterns/include/Publisher.h"
 #include "../../../patterns/include/Subscriber.h"
+#include "../../../security/include/Crypto.h"
 #include "../../../transport/include/Capability.h"
 #include "../../../transport/include/Poller.h"
 #include "../../../transport/include/Socket.h"
 #include "../include/CommonSettings.h"
+#include "../include/TextTable.h"
 
 namespace netcom::CliApplication {
 
@@ -68,6 +75,37 @@ namespace {
 }
 
 /*
+ * Get the control command that a text names, the text may be in lower case.
+ */
+[[nodiscard]] ControlMessages::ControlCommandType getControlCommandTypeWithText(
+    const std::string &commandText)
+{
+    // compare with the names of the commands
+    static const std::vector<ControlMessages::ControlCommandType> controlCommandTypes
+        = {ControlMessages::ControlCommandType::STATUS,
+           ControlMessages::ControlCommandType::STATISTICS,
+           ControlMessages::ControlCommandType::STOP};
+    const std::string upperCaseText = getUpperCaseText(commandText);
+    const std::vector<ControlMessages::ControlCommandType>::const_iterator iterator
+        = std::find_if(controlCommandTypes.cbegin(),
+                       controlCommandTypes.cend(),
+                       [&upperCaseText](
+                           const ControlMessages::ControlCommandType controlCommandType) {
+                           // compare with the name of the command
+                           return ControlMessages::getControlCommandTypeText(controlCommandType)
+                                  == upperCaseText;
+                       });
+
+    // a text that names no command gets the unknown command
+    if (iterator == controlCommandTypes.cend()) {
+        return ControlMessages::ControlCommandType::UNKNOWN;
+    }
+
+    // expose the command
+    return *iterator;
+}
+
+/*
  * Get the socket type that a text of the command line names, the text may be in lower case.
  */
 [[nodiscard]] Definitions::SocketType getSocketTypeWithText(const std::string &typeText)
@@ -82,6 +120,12 @@ namespace {
 [[nodiscard]] std::string getArgumentsText(const CommandType commandType)
 {
     switch (commandType) {
+    case CommandType::PING: {
+        return {"ENDPOINT"};
+    }
+    case CommandType::CONTROL: {
+        return {"ENDPOINT COMMAND"};
+    }
     case CommandType::SEND: {
         return {"TYPE ENDPOINT TEXT"};
     }
@@ -116,6 +160,12 @@ std::string_view fromCommandType(const CommandType commandType)
     case CommandType::CAPABILITIES: {
         return {"capabilities"};
     }
+    case CommandType::PING: {
+        return {"ping"};
+    }
+    case CommandType::CONTROL: {
+        return {"control"};
+    }
     case CommandType::SEND: {
         return {"send"};
     }
@@ -136,6 +186,12 @@ CommandType toCommandType(const std::string_view commandType)
 {
     if (commandType == std::string_view("capabilities")) {
         return CommandType::CAPABILITIES;
+    }
+    if (commandType == std::string_view("ping")) {
+        return CommandType::PING;
+    }
+    if (commandType == std::string_view("control")) {
+        return CommandType::CONTROL;
     }
     if (commandType == std::string_view("send")) {
         return CommandType::SEND;
@@ -160,6 +216,12 @@ std::string_view fromOptionType(const OptionType optionType)
     }
     case OptionType::WAIT: {
         return {"--wait"};
+    }
+    case OptionType::ATTEMPTS: {
+        return {"--attempts"};
+    }
+    case OptionType::TIMEOUT: {
+        return {"--timeout"};
     }
     case OptionType::LIMIT: {
         return {"--limit"};
@@ -187,6 +249,12 @@ OptionType toOptionType(const std::string_view optionType)
     }
     if (optionType == std::string_view("--wait")) {
         return OptionType::WAIT;
+    }
+    if (optionType == std::string_view("--attempts")) {
+        return OptionType::ATTEMPTS;
+    }
+    if (optionType == std::string_view("--timeout")) {
+        return OptionType::TIMEOUT;
     }
     if (optionType == std::string_view("--limit")) {
         return OptionType::LIMIT;
@@ -230,6 +298,25 @@ void addOptions(CommandLine::CommandLine &commandLine)
                                 0,
                                 maximumWait);
 
+    // options of ping and control
+    static constexpr uint64_t defaultAttemptCount = 3;
+    static constexpr uint64_t minimumAttemptCount = 1;
+    static constexpr uint64_t maximumAttemptCount = 100;
+    static constexpr uint64_t minimumTimeout = 1;
+    commandLine.addNumberOption(fromOptionType(OptionType::ATTEMPTS),
+                                "N",
+                                "requests that ping sends",
+                                defaultAttemptCount,
+                                minimumAttemptCount,
+                                maximumAttemptCount);
+    commandLine.addNumberOption(fromOptionType(OptionType::TIMEOUT),
+                                "MSEC",
+                                "time that ping and control wait for each answer",
+                                static_cast<uint64_t>(
+                                    CommonSettings::DEFAULT_CONTROL_TIMEOUT_MSEC.count()),
+                                minimumTimeout,
+                                maximumWait);
+
     // options of listen
     static constexpr uint64_t maximumLimitCount = 1000000;
     static constexpr uint64_t maximumSeconds = 86400;
@@ -254,6 +341,9 @@ void addOptions(CommandLine::CommandLine &commandLine)
     // the commands
     commandLine.addNote("commands:");
     commandLine.addNote("  capabilities                     print what the linked libzmq supports");
+    commandLine.addNote("  ping ENDPOINT                    ask a control endpoint for its status");
+    commandLine.addNote(
+        "  control ENDPOINT COMMAND         send status, statistics or stop to a control endpoint");
     commandLine.addNote(
         "  send TYPE ENDPOINT TEXT          send heartbeat messages, TYPE is pub or push");
     commandLine.addNote(
@@ -291,7 +381,9 @@ int CliApplication::run(const CommandLine::CommandLine &commandLine)
     static constexpr size_t thirdArgumentIndex = 3;
     const size_t argumentCount = arguments.size() - 1;
     const bool countFits = (commandType == CommandType::CAPABILITIES && argumentCount == 0)
-                           || (commandType == CommandType::DUMP && argumentCount == 1)
+                           || ((commandType == CommandType::PING || commandType == CommandType::DUMP)
+                               && argumentCount == 1)
+                           || (commandType == CommandType::CONTROL && argumentCount == 2)
                            || (commandType == CommandType::SEND && argumentCount == 3)
                            || (commandType == CommandType::LISTEN
                                && (argumentCount == 2 || argumentCount == 3));
@@ -304,6 +396,25 @@ int CliApplication::run(const CommandLine::CommandLine &commandLine)
     switch (commandType) {
     case CommandType::CAPABILITIES: {
         return this->runCapabilities();
+    }
+    case CommandType::PING: {
+        return this->runPing(arguments.at(firstArgumentIndex),
+                             commandLine.getNumber(fromOptionType(OptionType::ATTEMPTS)),
+                             std::chrono::milliseconds(
+                                 commandLine.getNumber(fromOptionType(OptionType::TIMEOUT))));
+    }
+    case CommandType::CONTROL: {
+        // the control command must be one of the three
+        const ControlMessages::ControlCommandType controlCommandType = getControlCommandTypeWithText(
+            arguments.at(secondArgumentIndex));
+        if (controlCommandType == ControlMessages::ControlCommandType::UNKNOWN) {
+            return commandLine.refuse("the control command " + arguments.at(secondArgumentIndex)
+                                      + " is unknown, use status, statistics or stop");
+        }
+        return this->runControl(arguments.at(firstArgumentIndex),
+                                controlCommandType,
+                                std::chrono::milliseconds(
+                                    commandLine.getNumber(fromOptionType(OptionType::TIMEOUT))));
     }
     case CommandType::SEND: {
         // the type must be pub or push
@@ -355,6 +466,142 @@ int CliApplication::runCapabilities()
     // print the capability text of the linked libzmq
     const Capability::CapabilityReport capabilityReport = Capability::getCapabilityReport();
     this->addOutputLine(Capability::getCapabilityText(capabilityReport));
+
+    // command succeeded
+    return CommonSettings::SUCCEEDED_EXIT_CODE;
+}
+
+int CliApplication::runPing(const std::string &endpoint,
+                            const uint64_t attemptCount,
+                            const std::chrono::milliseconds timeout)
+{
+    // the control client connects from this thread
+    ControlClient::ControlClient controlClient(this->context, this->clock, "cli ping");
+    if (controlClient.open(endpoint) != Definitions::SocketStatusType::CONNECTED) {
+        const std::string warningMessage = "The endpoint " + endpoint + " can not be connected";
+        Utils::logWarning(warningMessage);
+        return CommonSettings::FAILED_EXIT_CODE;
+    }
+
+    // ask for the status the attempt count of times
+    uint64_t answeredCount = 0;
+    uint64_t sentCount = 0;
+    while (sentCount < attemptCount && Utils::getRunning()) {
+        ControlMessages::ControlResponse controlResponse;
+        const std::chrono::milliseconds startTime = this->clock.getTime();
+        const Definitions::RequestStatusType requestStatusType
+            = controlClient.sendControlRequest(ControlMessages::ControlCommandType::STATUS,
+                                               controlResponse,
+                                               timeout);
+        ++sentCount;
+        if (requestStatusType == Definitions::RequestStatusType::ANSWERED) {
+            const std::chrono::milliseconds elapsedTime = this->clock.getTime() - startTime;
+            ++answeredCount;
+            this->addOutputLine("reply from " + endpoint + ": " + controlResponse.getStatusText()
+                                + " time=" + std::to_string(elapsedTime.count()) + " ms");
+            continue;
+        }
+        this->addOutputLine("no reply from " + endpoint + " within "
+                            + std::to_string(timeout.count()) + " ms: "
+                            + std::string(Definitions::fromRequestStatusType(requestStatusType)));
+    }
+
+    // print the summary
+    this->addOutputLine(std::to_string(sentCount) + " sent, " + std::to_string(answeredCount)
+                        + " answered");
+
+    // every request must be answered
+    return answeredCount == attemptCount ? CommonSettings::SUCCEEDED_EXIT_CODE
+                                         : CommonSettings::FAILED_EXIT_CODE;
+}
+
+int CliApplication::runControl(const std::string &endpoint,
+                               const ControlMessages::ControlCommandType controlCommandType,
+                               const std::chrono::milliseconds timeout)
+{
+    // the command must be one of the three
+    if (controlCommandType == ControlMessages::ControlCommandType::UNKNOWN) {
+        printMisuse("the control command is unknown, use status, statistics or stop");
+        return CommonSettings::INVALID_COMMAND_LINE_EXIT_CODE;
+    }
+
+    // the control client connects from this thread
+    ControlClient::ControlClient controlClient(this->context, this->clock, "cli control");
+    if (controlClient.open(endpoint) != Definitions::SocketStatusType::CONNECTED) {
+        const std::string warningMessage = "The endpoint " + endpoint + " can not be connected";
+        Utils::logWarning(warningMessage);
+        return CommonSettings::FAILED_EXIT_CODE;
+    }
+
+    // the delays of the retries get their seed from the system generator, so two programs differ
+    const std::vector<uint8_t> seedBytes = Crypto::getRandomBytes(sizeof(uint32_t));
+    const uint32_t seed = std::accumulate(seedBytes.cbegin(),
+                                          seedBytes.cend(),
+                                          static_cast<uint32_t>(0),
+                                          [](const uint32_t value, const uint8_t seedByte) {
+                                              // shift the byte in
+                                              return (value << 8) | seedByte;
+                                          });
+
+    // send the request with bounded retries and an exponential backoff, the first attempt is attempt 0 and request 1
+    RetryPolicy::RetryPolicy retryPolicy(seed);
+    RetryReport::RetryReport retryReport;
+    retryReport.firstAttemptTime = this->clock.getTime();
+    retryReport.endpoints.push_back(endpoint);
+    ControlMessages::ControlResponse controlResponse;
+    Definitions::RequestStatusType requestStatusType = Definitions::RequestStatusType::UNKNOWN;
+    uint32_t attempt = 0;
+    while (Utils::getRunning()) {
+        requestStatusType = controlClient.sendControlRequest(controlCommandType,
+                                                             controlResponse,
+                                                             timeout);
+        retryReport.requestId = ++retryReport.attemptCount;
+        retryReport.lastAttemptTime = this->clock.getTime();
+        if (requestStatusType == Definitions::RequestStatusType::ANSWERED
+            || retryPolicy.getExhausted(attempt)) {
+            break;
+        }
+
+        // wait before the next attempt
+        std::this_thread::sleep_for(retryPolicy.getDelay(attempt));
+        ++attempt;
+    }
+
+    // an unanswered request ends with one report
+    if (requestStatusType != Definitions::RequestStatusType::ANSWERED) {
+        retryReport.waitedTime = this->clock.getTime() - retryReport.firstAttemptTime;
+        retryReport.lastRequestStatusType = requestStatusType
+                                                    == Definitions::RequestStatusType::TIMED_OUT
+                                                ? Definitions::RequestStatusType::EXHAUSTED
+                                                : requestStatusType;
+        Utils::logWarning(RetryReport::getRetryReportText(retryReport));
+        return CommonSettings::FAILED_EXIT_CODE;
+    }
+
+    // print the answer with its counters as a table
+    this->addOutputLine(std::string(ControlMessages::getControlCommandTypeText(controlCommandType))
+                        + ": " + controlResponse.getStatusText());
+    const std::vector<ControlMessages::ControlStatistic> &controlStatistics
+        = controlResponse.getControlStatistics();
+    if (!controlStatistics.empty()) {
+        TextTable::TextTable textTable;
+        [[maybe_unused]] const bool counterAdded
+            = textTable.addColumn("counter", TextTable::AlignmentType::LEFT);
+        [[maybe_unused]] const bool valueAdded
+            = textTable.addColumn("value", TextTable::AlignmentType::RIGHT);
+        std::for_each(controlStatistics.cbegin(),
+                      controlStatistics.cend(),
+                      [&textTable](const ControlMessages::ControlStatistic &controlStatistic) {
+                          // add a row for the counter
+                          [[maybe_unused]] const bool rowAdded = textTable.addRow(
+                              {controlStatistic.name, std::to_string(controlStatistic.value)});
+                      });
+        const std::vector<std::string> tableLines = textTable.getLines();
+        std::for_each(tableLines.cbegin(), tableLines.cend(), [this](const std::string &line) {
+            // print the line of the table
+            this->addOutputLine(line);
+        });
+    }
 
     // command succeeded
     return CommonSettings::SUCCEEDED_EXIT_CODE;

@@ -10,6 +10,7 @@
 
 #include "../../../core/include/Clock.h"
 #include "../../../core/include/Definitions.h"
+#include "../../../message/include/ControlMessages.h"
 #include "../../../message/include/Envelope.h"
 #include "../../../patterns/include/SubscriberHandler.h"
 #include "../../../transport/include/Context.h"
@@ -23,6 +24,8 @@ namespace netcom::CliApplication {
 enum class CommandType : uint8_t {
     UNKNOWN = 0,      // unknown command
     CAPABILITIES = 1, // print what the linked libzmq supports
+    PING = 3,         // ask a control endpoint for its status
+    CONTROL = 4,      // send a control command to a control endpoint
     SEND = 5,         // send heartbeat messages
     LISTEN = 6,       // print received publications or messages
     DUMP = 7,         // print a MessagePack file as text
@@ -46,6 +49,8 @@ enum class OptionType : uint8_t {
     TOPIC = 3,     // topic of the publications of send
     COUNT = 4,     // messages that send sends
     WAIT = 5,      // wait of send for the first subscription
+    ATTEMPTS = 6,  // requests that ping sends
+    TIMEOUT = 7,   // wait of ping and control for each answer
     LIMIT = 8,     // publications after which listen ends
     SECONDS = 9,   // run time after which listen ends
     ENVELOPE = 12, // file of dump is an envelope
@@ -120,6 +125,20 @@ public:
      * Print the capabilities of the linked libzmq.
      */
     [[nodiscard]] int runCapabilities();
+
+    /*
+     * Ask the control endpoint for its status the attempt count of times and print the answer times.
+     */
+    [[nodiscard]] int runPing(const std::string &endpoint,
+                              uint64_t attemptCount,
+                              std::chrono::milliseconds timeout);
+
+    /*
+     * Send a control command to the control endpoint with bounded retries and print the answer.
+     */
+    [[nodiscard]] int runControl(const std::string &endpoint,
+                                 ControlMessages::ControlCommandType controlCommandType,
+                                 std::chrono::milliseconds timeout);
 
     /*
      * Send heartbeat messages through a publisher or a pusher.
