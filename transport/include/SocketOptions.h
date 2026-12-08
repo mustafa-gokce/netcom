@@ -18,6 +18,8 @@ struct SocketOptions
     std::chrono::milliseconds lingerTimeout
         = Settings::SOCKET_LINGER_TIMEOUT_MSEC; // wait for unsent messages on close, never infinite
     size_t maximumMessageSize = Settings::MaximumMessageSize; // largest incoming frame
+
+    bool ipv6 = false; // let TCP endpoints use IPv6 addresses
 };
 
 } // namespace netcom::SocketOptions
