@@ -1,0 +1,3 @@
+# Suppressions of tools/run_thread_sanitizer_test.sh for ThreadSanitizer.
+# Only frames of the dependencies under dep/ may be named, never a netcom frame; each group says why under a comment.
+# A report in netcom code is a defect to fix, not a line to add here.
