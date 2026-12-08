@@ -515,6 +515,42 @@ jobs:
             fi
           done
 
+  coverage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CC: clang-18
+      CXX: clang++-18
+      LLVM_PROFDATA: llvm-profdata-18
+      LLVM_COV: llvm-cov-18
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y ninja-build ccache
+      - name: Key the compiler cache by the dependency pins
+        id: dependencies
+        run: |
+          echo "CCACHE_DIR=$GITHUB_WORKSPACE/.ccache" >> "$GITHUB_ENV"
+          echo "pins=$(git ls-tree HEAD dep/ | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - name: Restore the compiler cache
+        uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: ccache-coverage-${{ steps.dependencies.outputs.pins }}
+      - name: Line coverage of every library directory against its floor
+        run: tools/run_coverage.sh --build-dir build-coverage
+      - name: Archive the coverage report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: netcom-coverage-${{ github.run_number }}
+          path: build-coverage/coverage/
+          if-no-files-found: ignore
+
   history:
     name: history (${{ matrix.platform }}, ${{ matrix.tag }})
     if: github.event_name == 'workflow_dispatch' && inputs.history-tags != ''
