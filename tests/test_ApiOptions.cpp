@@ -96,6 +96,8 @@ public:
         options.push_back({"ZMQ_EVENTS", ZMQ_EVENTS, 0});
         options.push_back({"ZMQ_THREAD_SAFE", ZMQ_THREAD_SAFE, 0});
         options.push_back({"ZMQ_MECHANISM", ZMQ_MECHANISM, ZMQ_NULL});
+        options.push_back({"ZMQ_SNDHWM", ZMQ_SNDHWM, Settings::SEND_HIGH_WATER_MARK});
+        options.push_back({"ZMQ_RCVHWM", ZMQ_RCVHWM, Settings::RECEIVE_HIGH_WATER_MARK});
         options.push_back({"ZMQ_SNDBUF", ZMQ_SNDBUF, -1});
         options.push_back({"ZMQ_RCVBUF", ZMQ_RCVBUF, -1});
         options.push_back({"ZMQ_RATE", ZMQ_RATE, 100});
