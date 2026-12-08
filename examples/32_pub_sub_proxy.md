@@ -114,4 +114,5 @@ An unknown option or argument, such as `build/netcom_example_32_pub_sub_proxy --
 ## Where this is used
 
 - `tests/test_PublishSubscribe.cpp` and `tests/test_Proxy.cpp`: the same steps as tests, with the ROUTER and DEALER queue and the PULL and PUSH streamer as well.
+- `examples/33_heartbeat_control.cpp`: the control endpoint pattern again, for a whole program.
 - Lectures: L045 (this example), L050 (the capture socket as the Espresso tracer) and L086.
