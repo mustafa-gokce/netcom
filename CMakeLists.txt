@@ -267,6 +267,7 @@ add_library(${PROJECT_NAME}_core_lib
     core/include/Endpoint.h core/src/Endpoint.cpp
 
     core/include/RetryPolicy.h core/src/RetryPolicy.cpp
+    core/include/RetryReport.h core/src/RetryReport.cpp
     core/include/CRC32.h core/src/CRC32.cpp
 )
 target_link_libraries(${PROJECT_NAME}_core_lib PRIVATE
