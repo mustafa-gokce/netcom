@@ -522,6 +522,43 @@ jobs:
             fi
           done
 
+  fuzz:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CC: clang-18
+      CXX: clang++-18
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Install tools
+        run: |
+          sudo apt-get update && sudo apt-get install -y ninja-build ccache
+          # sanitizer programs can crash at start on 32 bits of mmap randomisation, keep the 28 of the runner images
+          sudo sysctl vm.mmap_rnd_bits=28
+      - name: Key the compiler cache by the dependency pins
+        id: dependencies
+        run: |
+          echo "CCACHE_DIR=$GITHUB_WORKSPACE/.ccache" >> "$GITHUB_ENV"
+          echo "pins=$(git ls-tree HEAD dep/ | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - name: Restore the compiler cache
+        uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: ccache-fuzz-${{ steps.dependencies.outputs.pins }}
+      - name: Fuzz for one minute each
+        run: fuzz/run_fuzzers.sh --build-dir build-fuzz --seconds 60
+      - name: Archive the inputs of the findings
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: netcom-fuzz-findings-${{ github.run_number }}
+          path: build-fuzz/findings/
+          if-no-files-found: ignore
+
   interop:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
