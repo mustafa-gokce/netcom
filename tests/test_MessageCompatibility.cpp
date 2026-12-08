@@ -17,7 +17,9 @@
 #include "../core/include/Settings.h"
 #include "../message/include/ControlMessages.h"
 #include "../message/include/Envelope.h"
+#include "../message/include/MessageJournal.h"
 #include "../message/include/MessageReader.h"
+#include "../message/include/MessageStreamReader.h"
 #include "../message/include/MessageWriter.h"
 
 using namespace std::chrono_literals;
@@ -535,6 +537,44 @@ TEST_CASE_METHOD(TestMessageCompatibility,
 }
 
 TEST_CASE_METHOD(TestMessageCompatibility,
+                 "Control messages of version 1 have the layouts of the protocol",
+                 "[MessageCompatibility][testControlLayouts]")
+{
+    // field counts of the layouts
+    REQUIRE(Definitions::ENVELOPE_FIELD_COUNT == static_cast<size_t>(5));
+    REQUIRE(Definitions::HEARTBEAT_FIELD_COUNT == static_cast<size_t>(2));
+    REQUIRE(Definitions::ERROR_RESPONSE_FIELD_COUNT == static_cast<size_t>(2));
+    REQUIRE(Definitions::CONTROL_REQUEST_FIELD_COUNT == static_cast<size_t>(1));
+    REQUIRE(Definitions::CONTROL_RESPONSE_FIELD_COUNT == static_cast<size_t>(3));
+    REQUIRE(Definitions::CONTROL_STATISTIC_FIELD_COUNT == static_cast<size_t>(2));
+    REQUIRE(Definitions::JOURNAL_RECORD_FIELD_COUNT == static_cast<size_t>(5));
+
+    // heartbeat: [name, counter]
+    const ControlMessages::HeartbeatMessage heartbeat("node", 7);
+    REQUIRE(heartbeat.getBytes() == std::vector<uint8_t>{0x92, 0xA4, 'n', 'o', 'd', 'e', 0x07});
+
+    // error response: [status, request id]
+    const ControlMessages::ErrorResponse
+        errorResponse(Definitions::MessageStatusType::MALFORMED_PAYLOAD, 42);
+    REQUIRE(errorResponse.getBytes() == std::vector<uint8_t>{0x92, 0x04, 0x2A});
+
+    // control request: [command]
+    const ControlMessages::ControlRequest controlRequest(
+        ControlMessages::ControlCommandType::STATISTICS);
+    REQUIRE(controlRequest.getBytes() == std::vector<uint8_t>{0x91, 0x02});
+
+    // control response: [command, status text, [[name, value], ...]]
+    const std::string statusText = "ok";
+    const ControlMessages::ControlResponse
+        controlResponse(ControlMessages::ControlCommandType::STATISTICS,
+                        statusText,
+                        {{"sent", 3}, {"lost", 0}});
+    REQUIRE(controlResponse.getBytes()
+            == std::vector<uint8_t>{0x93, 0x02, 0xA2, 'o',  'k',  0x92, 0x92, 0xA4, 's', 'e',
+                                    'n',  't',  0x03, 0x92, 0xA4, 'l',  'o',  's',  't', 0x00});
+}
+
+TEST_CASE_METHOD(TestMessageCompatibility,
                  "Control messages of version 1 keep the fields that a newer writer appended",
                  "[MessageCompatibility][testControlAppendedFields]")
 {
@@ -558,4 +598,86 @@ TEST_CASE_METHOD(TestMessageCompatibility,
     const ControlMessages::HeartbeatMessage shortHeartbeat(shortBytes.data(), shortBytes.size());
     REQUIRE(shortHeartbeat.getMessageStatusType()
             == Definitions::MessageStatusType::MALFORMED_PAYLOAD);
+}
+
+TEST_CASE_METHOD(
+    TestMessageCompatibility,
+    "Journal records of version 1 are read from the golden bytes of the Python reference",
+    "[MessageCompatibility][testJournalGolden]")
+{
+    // three records that tools/msgpack_reference.py wrote: smallest formats, the largest values, an empty payload
+    const std::vector<uint8_t> first = {0x95, 0x01, 0xCF, 0x00, 0x00, 0x01, 0x8B, 0xCF, 0xE5, 0x68,
+                                        0x00, 0x03, 0xC4, 0x01, 0xC0, 0xCE, 0x6D, 0x34, 0x3F, 0x0B};
+    const std::vector<uint8_t> second
+        = {0x95, 0xCD, 0x01, 0x2C, 0xFF, 0xCD, 0xFF, 0xFF, 0xC4, 0x00, 0xCE, 0x51, 0x7C, 0x04, 0x37};
+    const std::vector<uint8_t> third = {0x95,
+                                        0xCF,
+                                        0xFF,
+                                        0xFF,
+                                        0xFF,
+                                        0xFF,
+                                        0xFF,
+                                        0xFF,
+                                        0xFF,
+                                        0xFF,
+                                        0x00,
+                                        0x00,
+                                        0xC4,
+                                        0x00,
+                                        0xCE,
+                                        0x84,
+                                        0x82,
+                                        0x2C,
+                                        0x47};
+    std::vector<uint8_t> bytes = first;
+    bytes.insert(bytes.end(), second.cbegin(), second.cend());
+    bytes.insert(bytes.end(), third.cbegin(), third.cend());
+    MessageStreamReader::MessageStreamReader messageStreamReader;
+    messageStreamReader.feed(bytes.data(), bytes.size());
+
+    // the first record
+    MessageJournal::JournalRecord journalRecord;
+    REQUIRE(messageStreamReader.next(journalRecord) == Definitions::MessageStatusType::DECODED);
+    REQUIRE(journalRecord.sequence == static_cast<uint64_t>(1));
+    REQUIRE(journalRecord.wallTime == 1700000000000ms);
+    REQUIRE(journalRecord.recordType == 3);
+    REQUIRE(journalRecord.payload == std::vector<uint8_t>{0xC0});
+    REQUIRE(MessageJournal::getJournalRecordBytes(journalRecord) == first);
+
+    // the second record
+    REQUIRE(messageStreamReader.next(journalRecord) == Definitions::MessageStatusType::DECODED);
+    REQUIRE(journalRecord.sequence == static_cast<uint64_t>(300));
+    REQUIRE(journalRecord.wallTime == -1ms);
+    REQUIRE(journalRecord.recordType == 65535);
+    REQUIRE(journalRecord.payload.empty());
+    REQUIRE(MessageJournal::getJournalRecordBytes(journalRecord) == second);
+
+    // the third record
+    REQUIRE(messageStreamReader.next(journalRecord) == Definitions::MessageStatusType::DECODED);
+    REQUIRE(journalRecord.sequence == std::numeric_limits<uint64_t>::max());
+    REQUIRE(journalRecord.wallTime == 0ms);
+    REQUIRE(journalRecord.recordType == 0);
+    REQUIRE(MessageJournal::getJournalRecordBytes(journalRecord) == third);
+    REQUIRE(messageStreamReader.getSkippedByteCount() == static_cast<size_t>(0));
+}
+
+TEST_CASE_METHOD(TestMessageCompatibility,
+                 "A journal record of a newer layout is skipped, not misread",
+                 "[MessageCompatibility][testJournalOtherLayout]")
+{
+    // a record with a sixth field before the CRC32 has a different array size, the old reader skips it
+    const std::vector<uint8_t> newerRecord
+        = {0x96, 0x01, 0x00, 0x03, 0xC4, 0x01, 0xC0, 0xA1, 'x', 0xCE, 0x00, 0x00, 0x00, 0x00};
+    MessageJournal::JournalRecord intact;
+    intact.sequence = 2;
+    intact.payload = {0xC0};
+    std::vector<uint8_t> bytes = newerRecord;
+    const std::vector<uint8_t> intactBytes = MessageJournal::getJournalRecordBytes(intact);
+    bytes.insert(bytes.end(), intactBytes.cbegin(), intactBytes.cend());
+    MessageStreamReader::MessageStreamReader messageStreamReader;
+    messageStreamReader.feed(bytes.data(), bytes.size());
+    MessageJournal::JournalRecord journalRecord;
+    REQUIRE(messageStreamReader.next(journalRecord) == Definitions::MessageStatusType::DECODED);
+    REQUIRE(journalRecord.sequence == static_cast<uint64_t>(2));
+    REQUIRE(messageStreamReader.getSkippedByteCount() == newerRecord.size());
 }
