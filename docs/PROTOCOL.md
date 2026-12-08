@@ -321,6 +321,30 @@ for the response, forgets a peer that has been silent for the deactivation perio
 left (`ZMQ_ROUTER_MANDATORY` makes the send fail instead of dropping the response). The user id of a peer that
 authenticated with ZAP is the message property `User-Id` of the envelope frame, without ZAP empty or what the peer sent.
 
+### 8.3 Publication
+
+A publisher is a `PUB` or `XPUB` socket. A publication is two frames.
+
+| Frame | Content |
+|------:|---------|
+| 0 | the topic, bytes without a meaning for the protocol, the subscribers match its prefix |
+| 1 | the envelope |
+
+The request id of the envelope is the sequence of the topic: the first publication of a topic has the request id 1 and
+every further publication of the topic one more. The sequences of different topics are independent. A subscriber keeps
+the expected sequence per topic: a sequence above the expected one is a gap, and a sequence below it is a duplicate,
+except the sequence 1 when the expected one is above 2, which starts the new epoch of a restarted publisher.
+
+A publisher with `ZMQ_CONFLATE` sends one frame, because conflation keeps only the newest single-part message for each
+connection of the socket, not for each topic.
+
+| Frame | Content |
+|------:|---------|
+| 0 | the topic, the byte `00`, the envelope |
+
+The topic of a conflated publication does not contain the byte `00`, so the first `00` ends the topic. A subscriber
+subscribes to a prefix of the topic as for a two-frame publication.
+
 ### 8.4 Worker pool
 
 `WorkerPool` is a broker inside one process. Its front end is a `RouterServer` with the frames of section 8.1. Its back
