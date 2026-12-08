@@ -445,6 +445,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_HostClock.cpp
         tests/test_Utils.cpp
         tests/test_Endpoint.cpp
+        tests/test_CRC32.cpp
 
         tests/test_ApiUtilities.cpp
         tests/test_ApiContext.cpp
