@@ -92,4 +92,5 @@ An unknown option or argument, such as `build/netcom_example_10_xpub_sync_start 
 ## Where this is used
 
 - `tests/test_ApiPubSub.cpp`: `xpub_verbose`, `xpub_verboser`, `xpub_manual`, `xpub_welcome_msg` and `xpub_nodrop` as tests.
+- `patterns/src/Publisher.cpp`: the publisher of netcom counts the subscription messages of its XPUB socket.
 - Lectures: L017 (this example), L045 (the publish-subscribe proxy) and L086 (the last value cache).
