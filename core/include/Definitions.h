@@ -10,6 +10,7 @@ namespace netcom::Definitions {
 constexpr uint8_t PROTOCOL_VERSION = 1; // version of the netcom envelope
 
 constexpr size_t ENVELOPE_FIELD_COUNT = 5;          // fields of the envelope array
+constexpr size_t JOURNAL_RECORD_FIELD_COUNT = 5;    // fields of a journal record array
 constexpr size_t HEARTBEAT_FIELD_COUNT = 2;         // fields of a heartbeat message array
 constexpr size_t ERROR_RESPONSE_FIELD_COUNT = 2;    // fields of an error response array
 constexpr size_t CONTROL_REQUEST_FIELD_COUNT = 1;   // fields of a control request array
@@ -26,6 +27,11 @@ constexpr std::string_view IPC_ENDPOINT_PREFIX = "ipc://"; // scheme of an inter
 constexpr std::string_view WILDCARD_PORT = "*";            // port that the system picks on bind
 
 constexpr size_t CURVE_KEY_TEXT_SIZE = 40; // Z85 text of a CURVE key in characters
+
+constexpr uint32_t CRC32_POLYNOMIAL = 0xEDB88320;      // reflected polynomial of CRC-32/ISO-HDLC
+constexpr uint32_t CRC32_INITIAL_VALUE = 0xFFFFFFFF;   // CRC32 register before the first byte
+constexpr uint32_t CRC32_FINAL_XOR_VALUE = 0xFFFFFFFF; // value XORed into the CRC32 register
+constexpr size_t CRC32_TABLE_SIZE = 256;               // entries of the CRC32 table, one per byte
 
 /*
  * Socket type.
@@ -251,5 +257,8 @@ MessageType toMessageType(uint16_t messageType);
 // check definitions
 static_assert(netcom::Definitions::ENVELOPE_FIELD_COUNT == 5,
               "Envelope field count must be 5 fields");
+static_assert(netcom::Definitions::JOURNAL_RECORD_FIELD_COUNT == 5,
+              "Journal record field count must be 5 fields");
+static_assert(netcom::Definitions::CRC32_TABLE_SIZE == 256, "CRC32 table size must be 256 entries");
 
 #endif // NETCOM_DEFINITIONS_H
