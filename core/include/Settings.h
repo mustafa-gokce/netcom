@@ -9,8 +9,14 @@ namespace netcom::Settings {
 
 using namespace std::chrono_literals;
 
-constexpr size_t MaximumMessageSize = MAXIMUM_MESSAGE_SIZE; // bytes of one frame
-constexpr size_t MaximumFrameCount = MAXIMUM_FRAME_COUNT;   // frames of one message
+constexpr size_t MaximumMessageSize = MAXIMUM_MESSAGE_SIZE;     // bytes of one frame
+constexpr size_t MaximumFrameCount = MAXIMUM_FRAME_COUNT;       // frames of one message
+constexpr size_t MaximumArraySize = MAXIMUM_ARRAY_SIZE;         // elements of one array
+constexpr size_t MaximumMapSize = MAXIMUM_MAP_SIZE;             // pairs of one map
+constexpr size_t MaximumStringSize = MAXIMUM_STRING_SIZE;       // bytes of one string
+constexpr size_t MaximumBinarySize = MAXIMUM_BINARY_SIZE;       // bytes of one binary
+constexpr size_t MaximumExtensionSize = MAXIMUM_EXTENSION_SIZE; // bytes of one extension
+constexpr size_t MaximumNestingDepth = MAXIMUM_NESTING_DEPTH;   // levels of nested objects
 
 constexpr std::string_view LOOPBACK_ADDRESS = "127.0.0.1"; // address of this computer
 
@@ -49,6 +55,15 @@ static_assert(netcom::Settings::MaximumMessageSize >= 1024,
               "Maximum message size must be at least 1024 bytes");
 static_assert(netcom::Settings::MaximumFrameCount >= 4,
               "Maximum frame count must be at least 4 frames");
+static_assert(netcom::Settings::MaximumMapSize >= 1, "Maximum map size must be at least 1 pair");
+static_assert(netcom::Settings::MaximumBinarySize < netcom::Settings::MaximumMessageSize,
+              "Maximum binary size must be below the maximum message size");
+static_assert(netcom::Settings::MaximumStringSize < netcom::Settings::MaximumBinarySize,
+              "Maximum string size must be below the maximum binary size");
+static_assert(netcom::Settings::MaximumExtensionSize < netcom::Settings::MaximumBinarySize,
+              "Maximum extension size must be below the maximum binary size");
+static_assert(netcom::Settings::MaximumNestingDepth >= 2,
+              "Maximum nesting depth must be at least 2 levels");
 static_assert(netcom::Settings::IO_THREAD_COUNT >= 1, "I/O thread count must be at least 1 thread");
 static_assert(netcom::Settings::SOCKET_LINGER_TIMEOUT_MSEC >= std::chrono::milliseconds::zero(),
               "Socket linger timeout must be finite and not negative");
