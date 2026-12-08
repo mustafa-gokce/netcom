@@ -265,6 +265,7 @@ add_library(${PROJECT_NAME}_transport_lib
     transport/include/Socket.h transport/src/Socket.cpp
 
     transport/include/Poller.h transport/src/Poller.cpp
+    transport/include/ThreadPipe.h transport/src/ThreadPipe.cpp
 )
 target_link_libraries(${PROJECT_NAME}_transport_lib PRIVATE
     ${PROJECT_NAME}_settings
