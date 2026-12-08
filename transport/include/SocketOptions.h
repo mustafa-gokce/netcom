@@ -4,8 +4,10 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <vector>
 
+#include "../../core/include/Definitions.h"
 #include "../../core/include/Settings.h"
 
 namespace netcom::SocketOptions {
@@ -14,6 +16,7 @@ namespace netcom::SocketOptions {
  * Every stable option that netcom sets on a socket, named after its zmq::sockopt option.
  * The defaults come from Settings.
  * Socket applies them in open() before the socket binds or connects.
+ * The security fields apply only to their mechanism.
  * The keepalive periods are rounded up to whole seconds, because libzmq counts them in seconds.
  * NOTE: a heartbeat timeout drops a reader whose receive queue stays full, its own timeout when it sends heartbeats.
  * The messages in the buffers of the connection are lost with it.
@@ -62,6 +65,12 @@ struct SocketOptions
         = Settings::TCP_KEEPALIVE_INTERVAL_PERIOD_MSEC; // time between two keepalive probes
     int tcpKeepaliveCount
         = Settings::TCP_KEEPALIVE_COUNT; // unanswered keepalive probes that drop a connection
+
+    Definitions::MechanismType mechanismType
+        = Definitions::MechanismType::NONE; // security mechanism of the socket
+    bool plainServer = false;               // socket is the PLAIN server of its connections
+    std::string plainUserName;              // user name of a PLAIN client
+    std::string plainPassword;              // password of a PLAIN client, never logged
 };
 
 } // namespace netcom::SocketOptions
