@@ -40,6 +40,9 @@ MESSAGEPACK_API_TESTS = r'^tests/test_ApiMessagePack[A-Za-z]*\.cpp$'
 # sources that print to the standard streams: the log functions and their test
 OUTPUT_SOURCES = r'^(core/src/Utils\.cpp|tests/test_Utils\.cpp)$'
 
+# boundary files of the throwing facilities, the only library files with try and catch
+BOUNDARY_SOURCES = r'^(transport/src/Socket\.cpp|message/src/MessageReader\.cpp|message/src/MessageStreamReader\.cpp)$'
+
 # platform sources of the one platform pair
 PLATFORM_SOURCES = r'^apps/common/src/(posix|windows)/'
 
@@ -173,6 +176,8 @@ IDIOM_RULES = (
     ('R-111', 'integer timeout or period constant', r'constexpr u?int\w* \w*(TIMEOUT|PERIOD)', 'all', 'code', None,
      None),
     ('R-127', 'exception', r'\bthrow\b', 'all', 'code', None, None),
+    ('R-258', 'try or catch outside the boundary files', r'\btry\b|\bcatch \(', 'all', 'code', None,
+     BOUNDARY_SOURCES),
     ('R-259', 'platform macro outside the platform sources', r'\b(_WIN32|_WIN64|__linux__|__APPLE__|__MINGW32__)\b',
      'all', 'code', None, PLATFORM_SOURCES),
     ('R-190', 'unseeded or platform random source', r'random_device|\bstd::rand\b|\bsrand\(', 'all', 'code', None,
