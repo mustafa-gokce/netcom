@@ -104,6 +104,7 @@ TEST_CASE_METHOD(TestSettings,
 
     // check the liveness durations
     REQUIRE(Settings::HEARTBEAT_TIMEOUT_MSEC > Settings::HEARTBEAT_PERIOD_MSEC);
+    REQUIRE(Settings::PEER_DEACTIVATION_PERIOD_MSEC > Settings::HEARTBEAT_TIMEOUT_MSEC);
     REQUIRE(Settings::RECONNECT_MAXIMUM_PERIOD_MSEC >= Settings::RECONNECT_PERIOD_MSEC);
 
     // check that a test waits longer than a request
