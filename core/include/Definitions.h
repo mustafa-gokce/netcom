@@ -64,6 +64,25 @@ std::string_view fromTransportType(TransportType transportType);
 TransportType toTransportType(std::string_view transportType);
 
 /*
+ * Thread command type.
+ */
+enum class ThreadCommandType : uint8_t {
+    UNKNOWN = 0, // unknown thread command
+    STOP = 1,    // thread must stop its loop
+    STATUS = 2,  // thread must report its status
+};
+
+/*
+ * Thread command type to integer.
+ */
+uint8_t fromThreadCommandType(ThreadCommandType threadCommandType);
+
+/*
+ * Integer to thread command type.
+ */
+ThreadCommandType toThreadCommandType(uint8_t threadCommandType);
+
+/*
  * Socket status type.
  */
 enum class SocketStatusType : uint8_t {

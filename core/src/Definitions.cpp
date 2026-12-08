@@ -122,6 +122,27 @@ TransportType toTransportType(const std::string_view transportType)
     return TransportType::UNKNOWN;
 }
 
+uint8_t fromThreadCommandType(const ThreadCommandType threadCommandType)
+{
+    return static_cast<uint8_t>(threadCommandType);
+}
+
+ThreadCommandType toThreadCommandType(const uint8_t threadCommandType)
+{
+    switch (static_cast<ThreadCommandType>(threadCommandType)) {
+    case ThreadCommandType::STOP: {
+        return ThreadCommandType::STOP;
+    }
+    case ThreadCommandType::STATUS: {
+        return ThreadCommandType::STATUS;
+    }
+    case ThreadCommandType::UNKNOWN:
+    default: {
+        return ThreadCommandType::UNKNOWN;
+    }
+    }
+}
+
 std::string_view fromSocketStatusType(const SocketStatusType socketStatusType)
 {
     switch (socketStatusType) {
