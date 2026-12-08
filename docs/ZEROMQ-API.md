@@ -99,6 +99,48 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 
 | Item | Status | Test tag | Lecture | Example |
 |------|--------|----------|---------|---------|
+| `ZMQ_DONTWAIT` | stable | `[ApiMessage]` | L012 | 04 |
+| `ZMQ_GROUP_MAX_LENGTH` | stable | `[ApiMessage]` | L012 | 04 |
+| `ZMQ_MORE` | stable | `[ApiMessage]` | L012 | 04 |
+| `ZMQ_SHARED` | stable | `[ApiMessage]` | L012 | 04 |
+| `ZMQ_SNDMORE` | stable | `[ApiMessage]` | L012 | 04 |
+| `zmq_fd_t` | stable | `[ApiMessage]` | L012 | 04 |
+| `zmq_free_fn` | stable | `[ApiMessage]` | L012 | 04 |
+| `zmq_msg_close` | stable | `[ApiMessage]` | L012 | 04 |
+| `zmq_msg_copy` | stable | `[ApiMessage]` | L012 | 04 |
+| `zmq_msg_data` | stable | `[ApiMessage]` | L012 | 04 |
+| `zmq_msg_get` | stable | `[ApiMessage]` | L012 | 04 |
+| `zmq_msg_gets` | stable | `[ApiMessage]` | L012 | 04 |
+| `zmq_msg_init` | stable | `[ApiMessage]` | L012 | 04 |
+| `zmq_msg_init_data` | stable | `[ApiMessage]` | L012 | 04 |
+| `zmq_msg_init_size` | stable | `[ApiMessage]` | L012 | 04 |
+| `zmq_msg_more` | stable | `[ApiMessage]` | L012 | 04 |
+| `zmq_msg_move` | stable | `[ApiMessage]` | L012 | 04 |
+| `zmq_msg_recv` | stable | `[ApiMessage]` | L012 | 04 |
+| `zmq_msg_send` | stable | `[ApiMessage]` | L012 | 04 |
+| `zmq_msg_set` | stable | `[ApiMessage]` | L012 | 04 |
+| `zmq_msg_size` | stable | `[ApiMessage]` | L012 | 04 |
+| `zmq_msg_t` | stable | `[ApiMessage]` | L012 | 04 |
+| `zmq_recv` | stable | `[ApiMessage]` | L012 | 04 |
+| `zmq_send` | stable | `[ApiMessage]` | L012 | 04 |
+| `zmq_send_const` | stable | `[ApiMessage]` | L012 | 04 |
+| `buffer` | stable | `[ApiMessage]` | L012 | 04 |
+| `const_buffer` | stable | `[ApiMessage]` | L012 | 04 |
+| `fd_t` | stable | `[ApiMessage]` | L012 | 04 |
+| `free_fn` | stable | `[ApiMessage]` | L012 | 04 |
+| `from_handle` | stable | `[ApiMessage]` | L012 | 04 |
+| `literals::operator""_zbuf` | stable | `[ApiMessage]` | L012 | 04 |
+| `message_t` | stable | `[ApiMessage]` | L012 | 04 |
+| `mutable_buffer` | stable | `[ApiMessage]` | L012 | 04 |
+| `recv_buffer_result_t` | stable | `[ApiMessage]` | L012 | 04 |
+| `recv_buffer_size` | stable | `[ApiMessage]` | L012 | 04 |
+| `recv_flags` | stable | `[ApiMessage]` | L012 | 04 |
+| `recv_result_t` | stable | `[ApiMessage]` | L012 | 04 |
+| `send_flags` | stable | `[ApiMessage]` | L012 | 04 |
+| `send_result_t` | stable | `[ApiMessage]` | L012 | 04 |
+| `socket_ref` | stable | `[ApiMessage]` | L012 | 04 |
+| `str_buffer` | stable | `[ApiMessage]` | L012 | 04 |
+| `swap` | stable | `[ApiMessage]` | L012 | 04 |
 
 ## Transports and endpoints
 
