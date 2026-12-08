@@ -960,13 +960,214 @@ TEST_CASE_METHOD(TestSocket,
     REQUIRE(getIntegerOption(handle, ZMQ_LINGER)
             == static_cast<int>(Settings::SOCKET_LINGER_TIMEOUT_MSEC.count()));
     REQUIRE_FALSE(getIntegerOption(handle, ZMQ_LINGER) == -1);
+    REQUIRE(getIntegerOption(handle, ZMQ_SNDHWM) == Settings::SEND_HIGH_WATER_MARK);
+    REQUIRE(getIntegerOption(handle, ZMQ_RCVHWM) == Settings::RECEIVE_HIGH_WATER_MARK);
     REQUIRE(getInt64Option(handle, ZMQ_MAXMSGSIZE)
             == static_cast<int64_t>(Settings::MaximumMessageSize));
     REQUIRE(getIntegerOption(handle, ZMQ_RECONNECT_IVL)
             == static_cast<int>(Settings::RECONNECT_PERIOD_MSEC.count()));
     REQUIRE(getIntegerOption(handle, ZMQ_RECONNECT_IVL_MAX)
             == static_cast<int>(Settings::RECONNECT_MAXIMUM_PERIOD_MSEC.count()));
+    REQUIRE(getIntegerOption(handle, ZMQ_IMMEDIATE) == 0);
     REQUIRE(getIntegerOption(handle, ZMQ_IPV6) == 0);
+}
+
+TEST_CASE_METHOD(TestSocket,
+                 "Options of subscribers read back as they were set",
+                 "[Socket][testSubscriberOptions]")
+{
+    // set the options that a subscriber knows
+    SocketOptions::SocketOptions socketOptions;
+    socketOptions.conflate = true;
+    socketOptions.invertMatching = true;
+    Socket::Socket subscriberSocket(*context, Definitions::SocketType::SUB, "subscriber");
+    REQUIRE(subscriberSocket.open(socketOptions) == Definitions::SocketStatusType::OPENED);
+
+    // read them back
+    REQUIRE(getIntegerOption(subscriberSocket.getHandle(), ZMQ_CONFLATE) == 1);
+    REQUIRE(getIntegerOption(subscriberSocket.getHandle(), ZMQ_INVERT_MATCHING) == 1);
+    subscriberSocket.close();
+}
+
+TEST_CASE_METHOD(TestSocket,
+                 "Options of publishers are accepted by an XPUB socket",
+                 "[Socket][testPublisherOptions]")
+{
+    // set the stable xpub options of SocketOptions
+    SocketOptions::SocketOptions socketOptions;
+    socketOptions.xpubVerbose = true;
+    socketOptions.xpubManual = true;
+    socketOptions.xpubNodrop = true;
+    socketOptions.xpubWelcomeMessage = {'h', 'i'};
+    Socket::Socket publisherSocket(*context, Definitions::SocketType::XPUB, "publisher");
+    REQUIRE(publisherSocket.open(socketOptions) == Definitions::SocketStatusType::OPENED);
+    REQUIRE(publisherSocket.getOpened());
+    publisherSocket.close();
+}
+
+TEST_CASE_METHOD(TestSocket,
+                 "Verbose XPUB sees a repeated subscription that the plain one hides",
+                 "[Socket][testXpubVerbose]")
+{
+    // open a verbose publisher and two subscribers of the same prefix
+    SocketOptions::SocketOptions socketOptions;
+    socketOptions.xpubVerbose = true;
+    Socket::Socket publisherSocket(*context, Definitions::SocketType::XPUB, "publisher");
+    Socket::Socket firstSocket(*context, Definitions::SocketType::SUB, "first");
+    Socket::Socket secondSocket(*context, Definitions::SocketType::SUB, "second");
+    const std::string endpoint = TestSupport::getUniqueInprocEndpoint("socket");
+    REQUIRE(publisherSocket.open(socketOptions) == Definitions::SocketStatusType::OPENED);
+    REQUIRE(firstSocket.open() == Definitions::SocketStatusType::OPENED);
+    REQUIRE(secondSocket.open() == Definitions::SocketStatusType::OPENED);
+    REQUIRE(publisherSocket.bind(endpoint) == Definitions::SocketStatusType::BOUND);
+    REQUIRE(firstSocket.connect(endpoint) == Definitions::SocketStatusType::CONNECTED);
+    REQUIRE(secondSocket.connect(endpoint) == Definitions::SocketStatusType::CONNECTED);
+
+    // both subscriptions reach the publisher
+    REQUIRE(firstSocket.subscribe("T") == Definitions::SocketStatusType::OPENED);
+    std::vector<zmq::message_t> frames;
+    REQUIRE(receiveMessage(publisherSocket, frames));
+    REQUIRE(secondSocket.subscribe("T") == Definitions::SocketStatusType::OPENED);
+    REQUIRE(receiveMessage(publisherSocket, frames));
+    REQUIRE(frames.at(0).to_string()
+            == std::string("\x01"
+                           "T",
+                           2));
+    secondSocket.close();
+    firstSocket.close();
+    publisherSocket.close();
+}
+
+TEST_CASE_METHOD(TestSocket,
+                 "Welcome message of an XPUB reaches a subscriber of the welcome text",
+                 "[Socket][testXpubWelcomeMessage]")
+{
+    // open a publisher with a welcome message and a subscriber of its prefix
+    const std::string welcomeText = "welcome";
+    SocketOptions::SocketOptions socketOptions;
+    socketOptions.xpubWelcomeMessage.assign(welcomeText.cbegin(), welcomeText.cend());
+    Socket::Socket publisherSocket(*context, Definitions::SocketType::XPUB, "publisher");
+    Socket::Socket subscriberSocket(*context, Definitions::SocketType::SUB, "subscriber");
+    const std::string endpoint = TestSupport::getUniqueInprocEndpoint("socket");
+    REQUIRE(publisherSocket.open(socketOptions) == Definitions::SocketStatusType::OPENED);
+    REQUIRE(subscriberSocket.open() == Definitions::SocketStatusType::OPENED);
+    REQUIRE(subscriberSocket.subscribe(welcomeText) == Definitions::SocketStatusType::OPENED);
+    REQUIRE(publisherSocket.bind(endpoint) == Definitions::SocketStatusType::BOUND);
+    REQUIRE(subscriberSocket.connect(endpoint) == Definitions::SocketStatusType::CONNECTED);
+
+    // the publisher attaches the subscriber when it handles the subscription, and greets it then
+    std::vector<zmq::message_t> frames;
+    REQUIRE(receiveMessage(publisherSocket, frames));
+    REQUIRE(getTexts(frames) == std::vector<std::string>({"\x01" + welcomeText}));
+    REQUIRE(receiveMessage(subscriberSocket, frames));
+    REQUIRE(getTexts(frames) == std::vector<std::string>({welcomeText}));
+    subscriberSocket.close();
+    publisherSocket.close();
+}
+
+TEST_CASE_METHOD(TestSocket,
+                 "Manual XPUB applies a subscription only when it subscribes itself",
+                 "[Socket][testXpubManual]")
+{
+    // open a manual publisher and a subscriber
+    SocketOptions::SocketOptions socketOptions;
+    socketOptions.xpubManual = true;
+    Socket::Socket publisherSocket(*context, Definitions::SocketType::XPUB, "publisher");
+    Socket::Socket subscriberSocket(*context, Definitions::SocketType::SUB, "subscriber");
+    const std::string endpoint = TestSupport::getUniqueInprocEndpoint("socket");
+    REQUIRE(publisherSocket.open(socketOptions) == Definitions::SocketStatusType::OPENED);
+    REQUIRE(subscriberSocket.open() == Definitions::SocketStatusType::OPENED);
+    REQUIRE(publisherSocket.bind(endpoint) == Definitions::SocketStatusType::BOUND);
+    REQUIRE(subscriberSocket.connect(endpoint) == Definitions::SocketStatusType::CONNECTED);
+
+    // the subscription reaches the publisher, which applies it for the subscriber by hand
+    REQUIRE(subscriberSocket.subscribe("T") == Definitions::SocketStatusType::OPENED);
+    std::vector<zmq::message_t> frames;
+    REQUIRE(receiveMessage(publisherSocket, frames));
+    REQUIRE(publisherSocket.subscribe("T") == Definitions::SocketStatusType::OPENED);
+
+    // a message of the prefix reaches the subscriber
+    frames = getFrames({"T data"});
+    REQUIRE(sendMessage(publisherSocket, frames));
+    REQUIRE(receiveMessage(subscriberSocket, frames));
+    REQUIRE(getTexts(frames) == std::vector<std::string>({"T data"}));
+
+    // an XPUB that is not manual refuses to subscribe itself
+    Socket::Socket plainPublisherSocket(*context, Definitions::SocketType::XPUB, "plain publisher");
+    REQUIRE(plainPublisherSocket.open() == Definitions::SocketStatusType::OPENED);
+    REQUIRE(plainPublisherSocket.subscribe("T") == Definitions::SocketStatusType::OPTION_FAILED);
+    plainPublisherSocket.close();
+    subscriberSocket.close();
+    publisherSocket.close();
+}
+
+TEST_CASE_METHOD(TestSocket,
+                 "Probing dealer announces itself to the router with an empty message",
+                 "[Socket][testProbeRouter]")
+{
+    // connect a probing dealer to a router
+    const std::vector<uint8_t> routingId = {'p', 'r', 'o', 'b', 'e'};
+    SocketOptions::SocketOptions socketOptions;
+    socketOptions.probeRouter = true;
+    socketOptions.routingId = routingId;
+    Socket::Socket routerSocket(*context, Definitions::SocketType::ROUTER, "router");
+    Socket::Socket dealerSocket(*context, Definitions::SocketType::DEALER, "dealer");
+    const std::string endpoint = TestSupport::getUniqueInprocEndpoint("socket");
+    REQUIRE(routerSocket.open() == Definitions::SocketStatusType::OPENED);
+    REQUIRE(dealerSocket.open(socketOptions) == Definitions::SocketStatusType::OPENED);
+    REQUIRE(routerSocket.bind(endpoint) == Definitions::SocketStatusType::BOUND);
+    REQUIRE(dealerSocket.connect(endpoint) == Definitions::SocketStatusType::CONNECTED);
+
+    // the router learns the routing id before the dealer sent anything of its own
+    std::vector<zmq::message_t> frames;
+    REQUIRE(receiveMessage(routerSocket, frames));
+    REQUIRE(frames.size() == static_cast<size_t>(2));
+    REQUIRE(frames.at(0).to_string() == std::string(routingId.cbegin(), routingId.cend()));
+    REQUIRE(frames.at(1).size() == static_cast<size_t>(0));
+    dealerSocket.close();
+    routerSocket.close();
+}
+
+TEST_CASE_METHOD(TestSocket,
+                 "Router with the handover option gives a routing id to its newest peer",
+                 "[Socket][testRouterHandover]")
+{
+    // connect a dealer with a fixed routing id to a router with handover
+    const std::vector<uint8_t> routingId = {'p', 'e', 'e', 'r'};
+    const std::string routingIdText(routingId.cbegin(), routingId.cend());
+    SocketOptions::SocketOptions routerOptions;
+    routerOptions.routerHandover = true;
+    SocketOptions::SocketOptions dealerOptions;
+    dealerOptions.routingId = routingId;
+    Socket::Socket routerSocket(*context, Definitions::SocketType::ROUTER, "router");
+    Socket::Socket firstSocket(*context, Definitions::SocketType::DEALER, "first");
+    Socket::Socket secondSocket(*context, Definitions::SocketType::DEALER, "second");
+    const std::string endpoint = TestSupport::getUniqueInprocEndpoint("socket");
+    REQUIRE(routerSocket.open(routerOptions) == Definitions::SocketStatusType::OPENED);
+    REQUIRE(firstSocket.open(dealerOptions) == Definitions::SocketStatusType::OPENED);
+    REQUIRE(routerSocket.bind(endpoint) == Definitions::SocketStatusType::BOUND);
+    REQUIRE(firstSocket.connect(endpoint) == Definitions::SocketStatusType::CONNECTED);
+    std::vector<zmq::message_t> frames = getFrames({"from first"});
+    REQUIRE(sendMessage(firstSocket, frames));
+    REQUIRE(receiveMessage(routerSocket, frames));
+    REQUIRE(getTexts(frames) == std::vector<std::string>({routingIdText, "from first"}));
+
+    // a second dealer of the same routing id takes it over, a router without handover ignores it
+    REQUIRE(secondSocket.open(dealerOptions) == Definitions::SocketStatusType::OPENED);
+    REQUIRE(secondSocket.connect(endpoint) == Definitions::SocketStatusType::CONNECTED);
+    frames = getFrames({"from second"});
+    REQUIRE(sendMessage(secondSocket, frames));
+    REQUIRE(receiveMessage(routerSocket, frames));
+    REQUIRE(getTexts(frames) == std::vector<std::string>({routingIdText, "from second"}));
+
+    // the router reaches the second dealer under the routing id
+    frames = getFrames({routingIdText, "to second"});
+    REQUIRE(sendMessage(routerSocket, frames));
+    REQUIRE(receiveMessage(secondSocket, frames));
+    REQUIRE(getTexts(frames) == std::vector<std::string>({"to second"}));
+    secondSocket.close();
+    firstSocket.close();
+    routerSocket.close();
 }
 
 TEST_CASE_METHOD(TestSocket,
