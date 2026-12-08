@@ -626,6 +626,11 @@ TEST_CASE_METHOD(TestMessageWriter,
     REQUIRE(messageWriter.getValid());
     REQUIRE(getHexText(messageWriter) == "93 CD 01 2C A2 61 62 81 A1 6B C0");
     REQUIRE(messageWriter.getSize() == static_cast<size_t>(11));
+
+    // check that the inspector reads the bytes as one message
+    MessageInspector::MessageInspector inspector;
+    REQUIRE(inspector.inspect(messageWriter.getData(), messageWriter.getSize())
+            == Definitions::MessageStatusType::DECODED);
 }
 
 TEST_CASE_METHOD(TestMessageWriter,
@@ -803,4 +808,27 @@ TEST_CASE_METHOD(TestMessageWriter,
     // change the copy and check that the writer is unchanged
     bytes.at(0) = 0x55;
     REQUIRE(getHexText(messageWriter) == "01 02");
+}
+
+TEST_CASE_METHOD(TestMessageWriter,
+                 "Every written message is accepted by the inspector",
+                 "[MessageWriter][testInspectorAccepts]")
+{
+    // write messages of growing size
+    static constexpr size_t largestStringSize = 40;
+    static constexpr size_t binaryGrowth = 7;
+    static constexpr int64_t integerGrowth = -1000;
+    MessageInspector::MessageInspector inspector;
+    const std::vector<uint8_t> bytes(Settings::MaximumBinarySize, 0x09);
+    for (size_t size = 0; size <= largestStringSize; ++size) {
+        CAPTURE(size);
+        MessageWriter::MessageWriter writer;
+        writer.writeArray(3);
+        writer.writeString(std::string(size, 'a'));
+        writer.writeBinary(bytes.data(), size * binaryGrowth);
+        writer.writeInt(static_cast<int64_t>(size) * integerGrowth);
+        REQUIRE(writer.getValid());
+        REQUIRE(inspector.inspect(writer.getData(), writer.getSize())
+                == Definitions::MessageStatusType::DECODED);
+    }
 }
