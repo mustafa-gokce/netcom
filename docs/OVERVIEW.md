@@ -1,0 +1,150 @@
+# netcom overview
+
+This document is the map of the repository: which module holds what, who may include whom, where the exceptions of
+the library are caught, which thread owns a socket, how much of every module the tests must cover and which port every
+example and program uses by default. The commands for building and running are in [README.md](../README.md), the
+facts about the compilers and the capabilities of libzmq are in [PLATFORMS.md](PLATFORMS.md), the wire format is in
+[PROTOCOL.md](PROTOCOL.md) and the rules of the code are in [STYLE.md](STYLE.md).
+
+## Layout
+
+| Directory | What it holds |
+|---|---|
+| `core/` | Standard library only: settings, wire facts, clocks, logging, endpoints, retry rules, rate limits, CRC32 |
+| `message/` | MessagePack only: writer, reader, envelope, generic messages, journal |
+| `transport/` | ZeroMQ: context, socket, poller, reactor, thread pipe, worker base, monitor, proxy, capability report |
+| `security/` | CURVE keys and key files, ZAP handler, access policy, libsodium boundary |
+| `patterns/` | Request client, router server, worker pool, heartbeats, publisher and subscriber, control server |
+| `apps/` | `common` (command line, program runner, `netcom_cli`) |
+| `tests/` | One `test_<Feature>.cpp` for each class, `test_Api<Area>.cpp` for the stable API, `TestSupport` and `MockClock` |
+| `examples/` | One short program with a guide for each lecture that has a demo, listed in `examples/README.md` |
+| `tools/` | Scripts of the gates and the runners, `analysis/` for the style and format checks |
+| `docs/` | This document and its neighbours |
+| `dep/` | Git submodules, never modified |
+
+Every library directory has `include/` and `src/`. File names are the PascalCase names of their class, and a stem is
+used once in the whole repository. The only build file of the library and its programs is `CMakeLists.txt` at the top,
+the consumer projects under `examples/` bring their own.
+
+## Modules and the include graph
+
+An arrow means "may include". Nothing includes a module above it, and `tools/analysis/check_style.py` checks the
+`#include` lines of the five modules and of `apps/` against this graph.
+
+```
+                   apps/common  ->  patterns  ->  security  ->  transport  ->  message  ->  core
+                                       |             |              |             |
+                                       +-------------+--------------+-------------+------------>  core
+```
+
+| Module | CMake target | Alias | May include | Third-party headers |
+|---|---|---|---|---|
+| core | `netcom_core_lib` | `netcom::core` | the standard library | none |
+| message | `netcom_message_lib` | `netcom::message` | core | msgpack-c |
+| transport | `netcom_transport_lib` | `netcom::transport` | core, message | libzmq, cppzmq |
+| security | `netcom_security_lib` | `netcom::security` | core, transport | libzmq, cppzmq, libsodium |
+| patterns | `netcom_patterns_lib` | `netcom::patterns` | core, message, transport, security | libzmq, cppzmq, msgpack-c |
+| apps/common | `netcom_common_lib` | | every library module | libzmq, cppzmq, msgpack-c, libsodium |
+
+The tests, the examples and the fuzz targets may include every module. A header never includes a header of a module
+above its own, and a `.cpp` includes its own header first.
+
+The classes of the transport module and their one-line jobs:
+
+| Class | Job |
+|---|---|
+| `Context` | The one object that every thread gets by reference, applies the I/O thread count and the socket limit |
+| `Socket` | One socket of one thread, the only place that catches `zmq::error_t`, every failure is a status |
+| `SocketOptions` | Every stable option of a socket, applied in `Socket::open()` before the socket binds or connects |
+| `Poller` | `zmq_poll` over the sockets of the calling thread, through the C API with an explicit check |
+| `Reactor` | The loop of a socket owner: poll, hand over the messages, call `maintain()` with the time of the clock |
+| `ThreadPipe` | An inproc `PAIR` between two threads that carries `STOP` and `STATUS` |
+| `GenericWorker` | The base of a thread that owns sockets and runs a reactor over them |
+| `Monitor` | `zmq_socket_monitor` of one socket into an inproc `PAIR` that the owner thread reads through its reactor |
+| `Proxy` | `zmq_proxy_steerable` in its own worker with an optional capture and control socket |
+| `Capability` | The version and the capabilities of the linked libzmq |
+
+## Boundaries
+
+Netcom has no exceptions of its own. A failure is a `bool`, an empty value or a status type whose zero value is
+`UNKNOWN`. The constructor of `Context` does not catch the `zmq::error_t` of a libzmq context that cannot be created.
+A throwing facility has exactly one boundary, a file that catches its exception and turns it into a status (rule R-258):
+
+| Facility | Boundary | What it catches |
+|---|---|---|
+| cppzmq (`zmq::error_t`) | `transport/src/Socket.cpp` | every error of `open`, `bind`, `connect`, `send`, `receive` and the options |
+| msgpack-c (`unpack_error`, `parse_error`, `insufficient_bytes`, the size overflow family) | `message/src/MessageReader.cpp` and `message/src/MessageStreamReader.cpp` | every error of unpacking and `std::bad_alloc` from unpacking, the readers check the type of an object before they read it and never call `as<T>()` |
+
+Every other ZeroMQ call goes through the C API on the handle of the socket, with an explicit check of `-1`:
+`zmq_poll` in `Poller`, `zmq_socket_monitor` in `Monitor`, `zmq_proxy_steerable` in `Proxy`, `zmq_ctx_set` in
+`Context`, the key functions in `CurveKeys`, `zmq_has` and `zmq_version` in `Capability`. libsodium (`Crypto`) is
+called the same way. `try` and `catch` stand in the boundary files only, and
+`check_style.py` holds the list. The examples that teach a throwing API are the listed exceptions of
+`tools/analysis/style_exceptions.txt`.
+
+## Thread rules
+
+These rules hold for every class of the library (rule R-257):
+
+1. **One socket, one thread.** A `Socket` remembers the thread that opened it. Every call from another thread that uses
+   the ZeroMQ socket is refused with one warning, with `WRONG_THREAD` where the call returns a status, and `getHandle()`
+   of such a thread is null. Any thread may open a closed socket, and the thread that opens it becomes its owner.
+2. **Threads talk through inproc only.** `ThreadPipe` joins an owner thread and its worker, the worker pool of the
+   patterns module joins its threads through an inproc `DEALER` and `ROUTER`. No socket travels through a queue,
+   a lock or a lambda capture.
+3. **The context is the only shared object.** `Context` is created once and handed to everything by reference. Every
+   socket is closed before the context is destroyed, because its destructor waits for them.
+4. **Sockets are created in `open()`,** never in an initializer list or a constructor, so a failure is a status and the
+   thread that calls `open()` is the owner on purpose. A worker opens its sockets in its own thread.
+5. **Events are read where the socket lives.** A `Monitor` starts in the thread that owns the monitored socket, and
+   the reactor of that thread reads the events from its `PAIR` socket and hands them to a `MonitorHandler`. libzmq
+   sends every event with a blocking send, so the reactor keeps reading, and the monitor is closed before the monitored
+   socket.
+6. **A lock guards pure state only.** No lock is held across a socket call, and a handler is always called in the
+   thread that runs the reactor.
+7. **A thread is joined before the objects that it uses are destroyed.** `GenericWorker::stop()` sends `STOP` through
+   the thread pipe and joins, and a leaf class calls it in its own destructor.
+8. **Linger is finite.** `SocketOptions::lingerTimeout` defaults to `Settings::SOCKET_LINGER_TIMEOUT_MSEC`, the value
+   `-1` that libzmq reads as "wait for ever" is refused with `OPTION_FAILED`, and a test sets it to zero.
+9. **Tests wait for conditions.** A test never sleeps for a guessed time. It waits with `TestSupport::waitFor` up to
+   `Settings::TEST_WAIT_TIMEOUT_MSEC`, or it moves a `MockClock`. An inproc or ipc address that a test binds is a
+   unique name and a TCP address has a wildcard port. A test that needs a TCP port twice or before its bind takes the
+   number from a wildcard bind and binds it again, and another process can take the port in between.
+
+## Build values
+
+The values above the `DO NOT EDIT BELOW` banner of `CMakeLists.txt` are the limits of every message and the switch of
+the draft API. Both ends of a link must build with the same values, because they are the contract with the peer.
+
+| Value | Default | Meaning |
+|---|---|---|
+| `MAXIMUM_MESSAGE_SIZE` | 65536 | Bytes of one frame, also the maximum message size of every socket |
+| `MAXIMUM_FRAME_COUNT` | 8 | Frames of one multipart message |
+| `MAXIMUM_ARRAY_SIZE` | 4096 | Elements of one MessagePack array |
+| `MAXIMUM_MAP_SIZE` | 64 | Pairs of one MessagePack map |
+| `MAXIMUM_STRING_SIZE` | 4096 | Bytes of one string |
+| `MAXIMUM_BINARY_SIZE` | 61440 | Bytes of one binary, below the message size so the envelope has room |
+| `MAXIMUM_EXTENSION_SIZE` | 16 | Bytes of one extension |
+| `MAXIMUM_NESTING_DEPTH` | 8 | Levels of nested objects |
+| `MAXIMUM_PENDING_REQUESTS` | 64 | Requests in flight of one client |
+| `LET_USE_DRAFT_API` | OFF | Builds libzmq with its draft API |
+
+`Settings` turns them into constants and `static_assert`s tie them together, for example the binary limit is below the
+message size.
+
+
+## Quality gates
+
+| Gate | Command | What it proves |
+|---|---|---|
+| Unit and integration tests | `build/netcom_test` | The classes, on inproc and on `tcp://127.0.0.1:*` |
+| Examples | `tools/run_examples.sh build` | Every example ends with exit code 0, answers `--help` with its usage and exit code 0 and an unknown option with its usage on the standard error and exit code 64 |
+| netcom_cli | `tests/e2e/netcom_cli_test.sh build` | Real processes: help, misuse, capabilities, dump, keygen, ping, control, send and listen |
+| Consumers | `tools/run_consumers.sh` | The three consumer projects build without warnings and run |
+| Style | `python3 tools/analysis/check_style.py` | Comments, countable idioms, the include graph and the boundaries |
+| Format | `tools/analysis/check_format.sh` | Every file equals the output of clang-format 18 |
+| Sanitizers | `tools/run_sanitizer_test.sh` | AddressSanitizer and UndefinedBehaviorSanitizer find nothing |
+| Thread sanitizer | `tools/run_thread_sanitizer_test.sh --repeat 10` | Ten runs in a row without a data race |
+| Small limits | `tools/run_small_limit_test.sh` | The same suite with the small message limits |
+| Static analysis | `tools/run_static_analysis.sh` | clang-tidy and cppcheck |
+| Coverage | `tools/run_coverage.sh` | Every module reaches its floor below |
