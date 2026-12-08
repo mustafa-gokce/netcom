@@ -260,6 +260,7 @@ add_library(${PROJECT_NAME}_transport_lib
     transport/include/Capability.h transport/src/Capability.cpp
     transport/include/Context.h transport/src/Context.cpp
     transport/include/SocketOptions.h
+    transport/include/Socket.h transport/src/Socket.cpp
 )
 target_link_libraries(${PROJECT_NAME}_transport_lib PRIVATE
     ${PROJECT_NAME}_settings

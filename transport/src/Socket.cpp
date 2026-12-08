@@ -1,0 +1,766 @@
+#include "../include/Socket.h"
+
+#include <cerrno>
+#include <limits>
+
+#include "../../core/include/Utils.h"
+
+namespace netcom::Socket {
+
+namespace {
+
+/*
+ * Get the cppzmq socket type of a socket type.
+ * Get false when the socket type is unknown.
+ */
+[[nodiscard]] bool getZmqSocketType(const Definitions::SocketType socketType,
+                                    zmq::socket_type &zmqSocketType)
+{
+    switch (socketType) {
+    case Definitions::SocketType::PAIR: {
+        zmqSocketType = zmq::socket_type::pair;
+        break;
+    }
+    case Definitions::SocketType::PUB: {
+        zmqSocketType = zmq::socket_type::pub;
+        break;
+    }
+    case Definitions::SocketType::SUB: {
+        zmqSocketType = zmq::socket_type::sub;
+        break;
+    }
+    case Definitions::SocketType::REQ: {
+        zmqSocketType = zmq::socket_type::req;
+        break;
+    }
+    case Definitions::SocketType::REP: {
+        zmqSocketType = zmq::socket_type::rep;
+        break;
+    }
+    case Definitions::SocketType::DEALER: {
+        zmqSocketType = zmq::socket_type::dealer;
+        break;
+    }
+    case Definitions::SocketType::ROUTER: {
+        zmqSocketType = zmq::socket_type::router;
+        break;
+    }
+    case Definitions::SocketType::PULL: {
+        zmqSocketType = zmq::socket_type::pull;
+        break;
+    }
+    case Definitions::SocketType::PUSH: {
+        zmqSocketType = zmq::socket_type::push;
+        break;
+    }
+    case Definitions::SocketType::XPUB: {
+        zmqSocketType = zmq::socket_type::xpub;
+        break;
+    }
+    case Definitions::SocketType::XSUB: {
+        zmqSocketType = zmq::socket_type::xsub;
+        break;
+    }
+    case Definitions::SocketType::STREAM: {
+        zmqSocketType = zmq::socket_type::stream;
+        break;
+    }
+    case Definitions::SocketType::UNKNOWN:
+    default: {
+        return false;
+    }
+    }
+
+    // socket type converted successfully
+    return true;
+}
+
+/*
+ * Get the socket status of an error number of libzmq, any other error number gets the other status.
+ */
+[[nodiscard]] Definitions::SocketStatusType getFailedStatus(
+    const int errorNumber, const Definitions::SocketStatusType otherSocketStatusType)
+{
+    switch (errorNumber) {
+    case ETERM: {
+        return Definitions::SocketStatusType::TERMINATED;
+    }
+    case EAGAIN: {
+        return Definitions::SocketStatusType::WOULD_BLOCK;
+    }
+    case EHOSTUNREACH: {
+        return Definitions::SocketStatusType::UNROUTABLE;
+    }
+    case EFSM: {
+        return Definitions::SocketStatusType::WRONG_STATE;
+    }
+    default: {
+        return otherSocketStatusType;
+    }
+    }
+}
+
+/*
+ * Get the text that names a socket in the log lines, with its endpoint when it has one.
+ */
+[[nodiscard]] std::string getSocketText(const std::string &name, const std::string &endpoint)
+{
+    // socket must have an endpoint to show
+    if (endpoint.empty()) {
+        return "socket " + name;
+    }
+
+    // expose the name with the endpoint
+    return "socket " + name + " on " + endpoint;
+}
+
+/*
+ * Warn the user that an operation of a socket failed, the error text of libzmq holds no secret.
+ */
+void warnAboutError(const std::string &name,
+                    const std::string_view operation,
+                    const zmq::error_t &error)
+{
+    // warn the user
+    const std::string warningMessage = "Socket " + name + " can not " + std::string(operation)
+                                       + " (" + std::string(error.what()) + ")";
+    Utils::logWarning(warningMessage);
+}
+
+/*
+ * Get a duration as a count of milliseconds that fits into an integer option.
+ * Get false when the duration is negative or too long.
+ */
+[[nodiscard]] bool getMillisecondCount(const std::chrono::milliseconds duration, int &count)
+{
+    // duration must fit the option
+    if (duration < std::chrono::milliseconds::zero()
+        || duration > std::chrono::milliseconds(std::numeric_limits<int>::max())) {
+        return false;
+    }
+
+    // duration converted successfully
+    count = static_cast<int>(duration.count());
+    return true;
+}
+
+/*
+ * Get the endpoint that a socket was last bound or connected to, empty when it has none.
+ */
+[[nodiscard]] std::string getEndpointText(zmq::socket_t &socket)
+{
+    // try to read the last endpoint
+    try {
+        return socket.get(zmq::sockopt::last_endpoint);
+    }
+
+    // socket of a shut down context has no readable endpoint
+    catch ([[maybe_unused]] const zmq::error_t &error) {
+        return {};
+    }
+}
+
+} // namespace
+
+Socket::Socket(Context::Context &context,
+               const Definitions::SocketType socketType,
+               const std::string_view name)
+    : context(context)
+    , socketType(socketType)
+    , name(name)
+    , socket(nullptr)
+    , ownerThreadId()
+    , opened(false)
+    , incomingMessageCounter(0)
+    , outgoingMessageCounter(0)
+{}
+
+Socket::~Socket()
+{
+    // invoke clean up procedure
+    this->cleanUp();
+}
+
+Definitions::SocketStatusType Socket::open(const SocketOptions::SocketOptions &socketOptions)
+{
+    // open socket must belong to the calling thread
+    if (this->socket != nullptr && !this->getCalledInOwnerThread()) {
+        return Definitions::SocketStatusType::WRONG_THREAD;
+    }
+
+    // close the open socket, so that a client can open a fresh one
+    this->cleanUp();
+
+    // socket type must be known
+    zmq::socket_type zmqSocketType = zmq::socket_type::pair;
+    if (!getZmqSocketType(this->socketType, zmqSocketType)) {
+        // warn the user
+        const std::string warningMessage = "Socket " + this->name
+                                           + " can not open with an unknown socket type";
+        Utils::logWarning(warningMessage);
+
+        // do not proceed further
+        return Definitions::SocketStatusType::UNKNOWN;
+    }
+
+    // try to create the socket in the calling thread
+    try {
+        this->socket.reset(new zmq::socket_t(this->context.getContext(), zmqSocketType));
+    }
+
+    // socket can not be created
+    catch (const zmq::error_t &error) {
+        // warn the user
+        warnAboutError(this->name, "open", error);
+
+        // do not proceed further
+        this->socket.reset(nullptr);
+        return getFailedStatus(error.num(), Definitions::SocketStatusType::OPTION_FAILED);
+    }
+
+    // calling thread becomes the owner
+    this->ownerThreadId = std::this_thread::get_id();
+    this->opened = true;
+
+    // options must apply before the socket binds or connects
+    const Definitions::SocketStatusType optionStatusType = this->applyOptions(socketOptions);
+    if (optionStatusType != Definitions::SocketStatusType::OPENED) {
+        this->cleanUp();
+        return optionStatusType;
+    }
+
+    // socket opened successfully
+    return Definitions::SocketStatusType::OPENED;
+}
+
+Definitions::SocketStatusType Socket::bind(const std::string &endpoint)
+{
+    // socket must be open
+    if (this->socket == nullptr) {
+        return Definitions::SocketStatusType::NOT_OPENED;
+    }
+
+    // calling thread must own the socket
+    if (!this->getCalledInOwnerThread()) {
+        return Definitions::SocketStatusType::WRONG_THREAD;
+    }
+
+    // notify the user
+    const std::string startingDebugMessage = "Starting the " + getSocketText(this->name, endpoint);
+    Utils::logDebug(startingDebugMessage);
+
+    // try to bind the socket
+    try {
+        this->socket->bind(endpoint);
+    }
+
+    // socket can not be bound
+    catch (const zmq::error_t &error) {
+        // warn the user
+        warnAboutError(this->name, "bind " + endpoint, error);
+
+        // do not proceed further
+        return getFailedStatus(error.num(), Definitions::SocketStatusType::BIND_FAILED);
+    }
+
+    // notify the user with the port that the system picked
+    const std::string startedDebugMessage = "Started the "
+                                            + getSocketText(this->name,
+                                                            getEndpointText(*this->socket));
+    Utils::logDebug(startedDebugMessage);
+
+    // socket bound successfully
+    return Definitions::SocketStatusType::BOUND;
+}
+
+Definitions::SocketStatusType Socket::connect(const std::string &endpoint)
+{
+    // socket must be open
+    if (this->socket == nullptr) {
+        return Definitions::SocketStatusType::NOT_OPENED;
+    }
+
+    // calling thread must own the socket
+    if (!this->getCalledInOwnerThread()) {
+        return Definitions::SocketStatusType::WRONG_THREAD;
+    }
+
+    // notify the user
+    const std::string startingDebugMessage = "Starting the " + getSocketText(this->name, endpoint);
+    Utils::logDebug(startingDebugMessage);
+
+    // try to connect the socket
+    try {
+        this->socket->connect(endpoint);
+    }
+
+    // socket can not be connected
+    catch (const zmq::error_t &error) {
+        // warn the user
+        warnAboutError(this->name, "connect to " + endpoint, error);
+
+        // do not proceed further
+        return getFailedStatus(error.num(), Definitions::SocketStatusType::CONNECT_FAILED);
+    }
+
+    // notify the user, libzmq makes the connection in the background
+    const std::string startedDebugMessage = "Started the " + getSocketText(this->name, endpoint);
+    Utils::logDebug(startedDebugMessage);
+
+    // socket connected successfully
+    return Definitions::SocketStatusType::CONNECTED;
+}
+
+Definitions::SocketStatusType Socket::unbind(const std::string &endpoint)
+{
+    // socket must be open
+    if (this->socket == nullptr) {
+        return Definitions::SocketStatusType::NOT_OPENED;
+    }
+
+    // calling thread must own the socket
+    if (!this->getCalledInOwnerThread()) {
+        return Definitions::SocketStatusType::WRONG_THREAD;
+    }
+
+    // try to unbind the socket
+    try {
+        this->socket->unbind(endpoint);
+    }
+
+    // socket can not be unbound
+    catch (const zmq::error_t &error) {
+        // warn the user
+        warnAboutError(this->name, "unbind " + endpoint, error);
+
+        // do not proceed further
+        return getFailedStatus(error.num(), Definitions::SocketStatusType::BIND_FAILED);
+    }
+
+    // notify the user
+    const std::string debugMessage = "Unbound the " + getSocketText(this->name, endpoint);
+    Utils::logDebug(debugMessage);
+
+    // socket unbound successfully
+    return Definitions::SocketStatusType::OPENED;
+}
+
+Definitions::SocketStatusType Socket::disconnect(const std::string &endpoint)
+{
+    // socket must be open
+    if (this->socket == nullptr) {
+        return Definitions::SocketStatusType::NOT_OPENED;
+    }
+
+    // calling thread must own the socket
+    if (!this->getCalledInOwnerThread()) {
+        return Definitions::SocketStatusType::WRONG_THREAD;
+    }
+
+    // try to disconnect the socket
+    try {
+        this->socket->disconnect(endpoint);
+    }
+
+    // socket can not be disconnected
+    catch (const zmq::error_t &error) {
+        // warn the user
+        warnAboutError(this->name, "disconnect from " + endpoint, error);
+
+        // do not proceed further
+        return getFailedStatus(error.num(), Definitions::SocketStatusType::CONNECT_FAILED);
+    }
+
+    // notify the user
+    const std::string debugMessage = "Disconnected the " + getSocketText(this->name, endpoint);
+    Utils::logDebug(debugMessage);
+
+    // socket disconnected successfully
+    return Definitions::SocketStatusType::OPENED;
+}
+
+Definitions::SocketStatusType Socket::subscribe(const std::string_view prefix)
+{
+    // socket must be open
+    if (this->socket == nullptr) {
+        return Definitions::SocketStatusType::NOT_OPENED;
+    }
+
+    // calling thread must own the socket
+    if (!this->getCalledInOwnerThread()) {
+        return Definitions::SocketStatusType::WRONG_THREAD;
+    }
+
+    // try to subscribe to the prefix, the copy gives an empty prefix a valid pointer
+    const std::string prefixBytes(prefix);
+    try {
+        this->socket->set(zmq::sockopt::subscribe,
+                          zmq::const_buffer(prefixBytes.data(), prefixBytes.size()));
+    }
+
+    // socket can not subscribe, it is no subscriber
+    catch (const zmq::error_t &error) {
+        // warn the user
+        warnAboutError(this->name, "subscribe", error);
+
+        // do not proceed further
+        return getFailedStatus(error.num(), Definitions::SocketStatusType::OPTION_FAILED);
+    }
+
+    // socket subscribed successfully
+    return Definitions::SocketStatusType::OPENED;
+}
+
+Definitions::SocketStatusType Socket::unsubscribe(const std::string_view prefix)
+{
+    // socket must be open
+    if (this->socket == nullptr) {
+        return Definitions::SocketStatusType::NOT_OPENED;
+    }
+
+    // calling thread must own the socket
+    if (!this->getCalledInOwnerThread()) {
+        return Definitions::SocketStatusType::WRONG_THREAD;
+    }
+
+    // try to unsubscribe from the prefix, the copy gives an empty prefix a valid pointer
+    const std::string prefixBytes(prefix);
+    try {
+        this->socket->set(zmq::sockopt::unsubscribe,
+                          zmq::const_buffer(prefixBytes.data(), prefixBytes.size()));
+    }
+
+    // socket can not unsubscribe, it is no subscriber
+    catch (const zmq::error_t &error) {
+        // warn the user
+        warnAboutError(this->name, "unsubscribe", error);
+
+        // do not proceed further
+        return getFailedStatus(error.num(), Definitions::SocketStatusType::OPTION_FAILED);
+    }
+
+    // socket unsubscribed successfully
+    return Definitions::SocketStatusType::OPENED;
+}
+
+Definitions::SocketStatusType Socket::send(std::vector<zmq::message_t> &frames,
+                                           const bool nonBlocking)
+{
+    // socket must be open
+    if (this->socket == nullptr) {
+        return Definitions::SocketStatusType::NOT_OPENED;
+    }
+
+    // calling thread must own the socket
+    if (!this->getCalledInOwnerThread()) {
+        return Definitions::SocketStatusType::WRONG_THREAD;
+    }
+
+    // message must have a frame
+    if (frames.empty()) {
+        // warn the user
+        const std::string warningMessage = "Socket " + this->name
+                                           + " can not send a message without a frame";
+        Utils::logWarning(warningMessage);
+
+        // do not proceed further
+        return Definitions::SocketStatusType::SEND_FAILED;
+    }
+
+    // send every frame, also after a break-off, so that libzmq ends a broken message at its end
+    const zmq::send_flags waitFlag = nonBlocking ? zmq::send_flags::dontwait
+                                                 : zmq::send_flags::none;
+    bool messageBrokeOff = false;
+    size_t frameIndex = 0;
+    while (frameIndex < frames.size()) {
+        // every frame but the last one announces another frame
+        const bool lastFrame = frameIndex + 1 == frames.size();
+        const zmq::send_flags frameFlags = lastFrame ? waitFlag
+                                                     : (waitFlag | zmq::send_flags::sndmore);
+
+        // try to send the frame
+        try {
+            const zmq::send_result_t sentSize = this->socket->send(frames.at(frameIndex),
+                                                                   frameFlags);
+
+            // first frame must not block, the whole message stays with the caller then
+            if (!sentSize.has_value() && frameIndex == 0) {
+                return Definitions::SocketStatusType::WOULD_BLOCK;
+            }
+
+            // NOTE: a later frame blocks only when the peer left, libzmq drops the frames after it
+            if (!sentSize.has_value()) {
+                messageBrokeOff = true;
+            }
+        }
+
+        // frame can not be sent, a shut down context is the ordered stop and no failure
+        catch (const zmq::error_t &error) {
+            // warn the user
+            if (error.num() != ETERM) {
+                warnAboutError(this->name, "send", error);
+            }
+
+            // do not proceed further
+            return getFailedStatus(error.num(), Definitions::SocketStatusType::SEND_FAILED);
+        }
+        ++frameIndex;
+    }
+
+    // a message that broke off is a failure, libzmq may also drop the rest of one without telling
+    if (messageBrokeOff) {
+        // warn the user
+        const std::string warningMessage = "Socket " + this->name
+                                           + " lost the peer in the middle of a message";
+        Utils::logWarning(warningMessage);
+
+        // do not proceed further
+        return Definitions::SocketStatusType::SEND_FAILED;
+    }
+
+    // keep track of messages
+    ++this->outgoingMessageCounter;
+
+    // message sent successfully
+    return Definitions::SocketStatusType::SENT;
+}
+
+Definitions::SocketStatusType Socket::receive(std::vector<zmq::message_t> &frames,
+                                              const bool nonBlocking)
+{
+    // start with no frame
+    frames.clear();
+
+    // socket must be open
+    if (this->socket == nullptr) {
+        return Definitions::SocketStatusType::NOT_OPENED;
+    }
+
+    // calling thread must own the socket
+    if (!this->getCalledInOwnerThread()) {
+        return Definitions::SocketStatusType::WRONG_THREAD;
+    }
+
+    // receive every frame of the message, libzmq delivers the frames of a message together
+    const zmq::recv_flags waitFlag = nonBlocking ? zmq::recv_flags::dontwait
+                                                 : zmq::recv_flags::none;
+    bool moreFrames = true;
+    size_t receivedFrameCount = 0;
+    while (moreFrames) {
+        // keep every frame of the message
+        frames.emplace_back();
+        zmq::message_t &frame = frames.back();
+        const zmq::recv_flags frameFlags = receivedFrameCount == 0 ? waitFlag
+                                                                   : zmq::recv_flags::dontwait;
+
+        // try to receive the frame
+        try {
+            const zmq::recv_result_t receivedSize = this->socket->recv(frame, frameFlags);
+
+            // a message must be waiting
+            if (!receivedSize.has_value() && receivedFrameCount == 0) {
+                frames.clear();
+                return Definitions::SocketStatusType::WOULD_BLOCK;
+            }
+
+            // next frame of the message must be there
+            if (!receivedSize.has_value()) {
+                // warn the user
+                const std::string warningMessage = "Socket " + this->name
+                                                   + " received a message that broke off";
+                Utils::logWarning(warningMessage);
+
+                // do not proceed further
+                frames.clear();
+                return Definitions::SocketStatusType::RECEIVE_FAILED;
+            }
+        }
+
+        // frame can not be received, a shut down context is the ordered stop and no failure
+        catch (const zmq::error_t &error) {
+            // warn the user
+            if (error.num() != ETERM) {
+                warnAboutError(this->name, "receive", error);
+            }
+
+            // do not proceed further
+            frames.clear();
+            return getFailedStatus(error.num(), Definitions::SocketStatusType::RECEIVE_FAILED);
+        }
+
+        // go on with the next frame of the message
+        moreFrames = frame.more();
+        ++receivedFrameCount;
+    }
+
+    // keep track of messages
+    ++this->incomingMessageCounter;
+
+    // message received successfully
+    return Definitions::SocketStatusType::RECEIVED;
+}
+
+void Socket::close()
+{
+    // socket must be open
+    if (this->socket == nullptr) {
+        return;
+    }
+
+    // calling thread must own the socket
+    if (!this->getCalledInOwnerThread()) {
+        return;
+    }
+
+    // invoke clean up procedure
+    this->cleanUp();
+}
+
+bool Socket::getOpened() const
+{
+    // expose whether the socket is open
+    return this->opened;
+}
+
+Definitions::SocketType Socket::getSocketType() const
+{
+    // expose the socket type
+    return this->socketType;
+}
+
+std::string Socket::getName() const
+{
+    // expose the name
+    return this->name;
+}
+
+std::string Socket::getLastEndpoint() const
+{
+    // socket must be open
+    if (this->socket == nullptr) {
+        return {};
+    }
+
+    // calling thread must own the socket
+    if (!this->getCalledInOwnerThread()) {
+        return {};
+    }
+
+    // expose the last endpoint
+    return getEndpointText(*this->socket);
+}
+
+void *Socket::getHandle() const
+{
+    // socket must be open
+    if (this->socket == nullptr) {
+        return nullptr;
+    }
+
+    // calling thread must own the socket
+    if (!this->getCalledInOwnerThread()) {
+        return nullptr;
+    }
+
+    // expose the handle
+    return this->socket->handle();
+}
+
+uint64_t Socket::getIncomingMessageCounter() const
+{
+    // expose the received messages
+    return this->incomingMessageCounter;
+}
+
+uint64_t Socket::getOutgoingMessageCounter() const
+{
+    // expose the sent messages
+    return this->outgoingMessageCounter;
+}
+
+bool Socket::getCalledInOwnerThread() const
+{
+    // calling thread must be the owner
+    if (this->ownerThreadId != std::this_thread::get_id()) {
+        // warn the user
+        const std::string warningMessage = "Socket " + this->name
+                                           + " refused a call from a thread that does not own it";
+        Utils::logWarning(warningMessage);
+
+        // do not proceed further
+        return false;
+    }
+
+    // calling thread checked successfully
+    return true;
+}
+
+Definitions::SocketStatusType Socket::applyOptions(const SocketOptions::SocketOptions &socketOptions)
+{
+    // durations must fit the integer options, so the linger timeout is never infinite
+    int lingerCount = 0;
+    if (!getMillisecondCount(socketOptions.lingerTimeout, lingerCount)) {
+        // warn the user
+        const std::string warningMessage = "Socket " + this->name
+                                           + " can not take a negative or too long timeout";
+        Utils::logWarning(warningMessage);
+
+        // do not proceed further
+        return Definitions::SocketStatusType::OPTION_FAILED;
+    }
+
+    // maximum message size must fit the option
+    if (socketOptions.maximumMessageSize
+        > static_cast<size_t>(std::numeric_limits<int64_t>::max())) {
+        // warn the user
+        const std::string warningMessage = "Socket " + this->name
+                                           + " can not take a maximum message size of "
+                                           + std::to_string(socketOptions.maximumMessageSize);
+        Utils::logWarning(warningMessage);
+
+        // do not proceed further
+        return Definitions::SocketStatusType::OPTION_FAILED;
+    }
+
+    // try to apply the options
+    try {
+        this->socket->set(zmq::sockopt::linger, lingerCount);
+        this->socket->set(zmq::sockopt::maxmsgsize,
+                          static_cast<int64_t>(socketOptions.maximumMessageSize));
+    }
+
+    // option can not be applied, the socket type does not know it or libzmq refuses the value
+    catch (const zmq::error_t &error) {
+        // warn the user
+        warnAboutError(this->name, "apply an option", error);
+
+        // do not proceed further
+        return getFailedStatus(error.num(), Definitions::SocketStatusType::OPTION_FAILED);
+    }
+
+    // options applied successfully
+    return Definitions::SocketStatusType::OPENED;
+}
+
+void Socket::cleanUp()
+{
+    // socket must be open
+    if (this->socket == nullptr) {
+        return;
+    }
+
+    // notify the user
+    const std::string socketText = getSocketText(this->name, getEndpointText(*this->socket));
+    const std::string closingDebugMessage = "Closing the " + socketText;
+    Utils::logDebug(closingDebugMessage);
+
+    // close the socket, its linger timeout decides what happens to unsent messages
+    this->socket.reset(nullptr);
+    this->opened = false;
+
+    // notify the user
+    const std::string closedDebugMessage = "Closed the " + socketText;
+    Utils::logDebug(closedDebugMessage);
+}
+
+} // namespace netcom::Socket
