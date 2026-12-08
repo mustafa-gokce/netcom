@@ -14,7 +14,7 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 | `ECONNABORTED` | stable | `[ApiUtilities]` | L010 | - |
 | `ECONNREFUSED` | stable | `[ApiUtilities]` | L010 | - |
 | `ECONNRESET` | stable | `[ApiUtilities]` | L010 | - |
-| `EFSM` | stable | `[ApiUtilities]` | L010 | - |
+| `EFSM` | stable | `[ApiUtilities]` | L010 | 07 |
 | `EHOSTUNREACH` | stable | `[ApiUtilities]` | L010 | - |
 | `EINPROGRESS` | stable | `[ApiUtilities]` | L010 | - |
 | `EMSGSIZE` | stable | `[ApiUtilities]` | L010 | - |
@@ -170,6 +170,7 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 | `ZMQ_MECHANISM` | stable | `[ApiOptions]` | L013 | - |
 | `ZMQ_NULL` | stable | `[ApiOptions]` | L013 | - |
 | `ZMQ_RCVMORE` | stable | `[ApiOptions]`, `[ApiMultipart]` | L014 | 06 |
+| `ZMQ_RCVTIMEO` | stable | `[ApiOptions]`, `[ApiRequestReply]` | L015 | 07 |
 | `ZMQ_SOCKS_PROXY` | stable | `[ApiOptions]` | L013 | - |
 | `ZMQ_THREAD_SAFE` | stable | `[ApiOptions]` | L013 | - |
 | `ZMQ_TYPE` | stable | `[ApiOptions]` | L013 | - |
@@ -192,6 +193,7 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 | `sockopt::linger` | stable | `[ApiContext]`, `[ApiOptions]` | L011 | 03 |
 | `sockopt::mechanism` | stable | `[ApiOptions]` | L013 | - |
 | `sockopt::rcvmore` | stable | `[ApiOptions]`, `[ApiMultipart]` | L014 | 06 |
+| `sockopt::rcvtimeo` | stable | `[ApiOptions]`, `[ApiRequestReply]` | L015 | 07 |
 | `sockopt::socket_type` | stable | `[ApiOptions]` | L013 | - |
 | `sockopt::socks_proxy` | stable | `[ApiOptions]` | L013 | - |
 | `sockopt::thread_safe` | stable | `[ApiOptions]` | L013 | - |
@@ -217,6 +219,12 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 
 | Item | Status | Test tag | Lecture | Example |
 |------|--------|----------|---------|---------|
+| `ZMQ_REP` | stable | `[ApiRequestReply]`, `[ApiOptions]` | L015 | 07 |
+| `ZMQ_REQ` | stable | `[ApiRequestReply]`, `[ApiOptions]` | L015 | 07 |
+| `ZMQ_REQ_CORRELATE` | stable | `[ApiRequestReply]`, `[ApiOptions]` | L015 | 07 |
+| `ZMQ_REQ_RELAXED` | stable | `[ApiRequestReply]`, `[ApiOptions]` | L015 | 07 |
+| `sockopt::req_correlate` | stable | `[ApiRequestReply]`, `[ApiOptions]` | L015 | 07 |
+| `sockopt::req_relaxed` | stable | `[ApiRequestReply]`, `[ApiOptions]` | L015 | 07 |
 
 ## Dealer and router
 
