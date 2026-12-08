@@ -282,6 +282,7 @@ add_library(${PROJECT_NAME}_message_lib
     message/include/ControlMessages.h message/src/ControlMessages.cpp
 
     message/include/MessageJournal.h
+    message/include/MessageStreamReader.h message/src/MessageStreamReader.cpp
 )
 target_link_libraries(${PROJECT_NAME}_message_lib PRIVATE
     ${PROJECT_NAME}_settings
