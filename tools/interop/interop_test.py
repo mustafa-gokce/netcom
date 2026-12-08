@@ -1,0 +1,413 @@
+"""Check the MessagePack and ZeroMQ wire of netcom against pip msgpack and pyzmq.
+
+    build/venv/bin/python tools/interop/interop_test.py BUILD_DIRECTORY
+
+BUILD_DIRECTORY is the build directory of netcom. The packages of requirements.txt are installed once in a venv:
+
+    python3 -m venv build/venv
+    build/venv/bin/pip install --require-hashes -r tools/interop/requirements.txt
+
+This directory is the only place of netcom with pip packages (see
+README.md); every other script uses the standard library only, and tools/msgpack_reference.py is the reference codec
+that the C++ tests compare with. Here a third implementation, the msgpack package of PyPI, reads
+and writes the same bytes:
+
+    golden format       every file of tests/test_data/format: pip msgpack decodes the value the reference names, writes
+                        the same bytes where the file is in its shortest form, and refuses every rejected input
+    golden protocol     every released envelope of tests/test_data/protocol: fields, body and bytes
+    value matrix        boundary values of the format in both directions between pip msgpack and the reference codec:
+                        integer and length boundaries, floats, NaN, empty containers, nesting, timestamps in the three
+                        layouts and before 1970, an unknown extension type, non-ASCII strings
+    python surprises    tuple becomes list, float 32 becomes float 64, strict_map_key, the decoder limits, duplicate
+                        map keys and integers above 64 bits; each case passes when Python behaves as described
+    zeromq others       DEALER/ROUTER, PUB/SUB and CURVE are not written yet, they report skipped with the reason
+
+Every case prints ok, FAILED with the reason, or skipped with the reason, never nothing. The exit code is 0 when no case
+failed, 1 when one did or the pip packages are missing.
+"""
+
+import argparse
+import math
+import os
+import sys
+from collections import namedtuple
+
+# the pip packages of requirements.txt, main reports when they are missing
+try:
+    import msgpack
+    import zmq
+    MISSING_PACKAGE = None
+except ImportError as error:
+    MISSING_PACKAGE = str(error)
+
+# root of the repository, two levels above this file
+SOURCE_DIRECTORY = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+# golden files of the C++ tests
+FORMAT_DIRECTORY = os.path.join(SOURCE_DIRECTORY, 'tests', 'test_data', 'format')
+PROTOCOL_DIRECTORY = os.path.join(SOURCE_DIRECTORY, 'tests', 'test_data', 'protocol')
+
+# programs of the build directory that the cases run
+CLI_PROGRAM = 'netcom_cli'
+
+
+# an extension of a type that MessagePack reserves, pip msgpack's ExtType only holds the types 0 to 127
+ReservedExtension = namedtuple('ReservedExtension', 'code data')
+
+
+class Results:
+    """The outcome of every case, printed as it is known."""
+
+    def __init__(self):
+        self.failed = 0
+        self.passed = 0
+        self.skipped = 0
+
+    def check(self, name, condition, reason=''):
+        """Print ok or FAILED with the reason for a case, return the condition."""
+        if condition:
+            self.passed += 1
+            print('ok       %s' % name)
+        else:
+            self.failed += 1
+            print('FAILED   %s%s' % (name, ': ' + reason if reason else ''))
+        return condition
+
+    def skip(self, name, reason):
+        """Print a skipped case with its reason."""
+        self.skipped += 1
+        print('skipped  %s: %s' % (name, reason))
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# conversion between pip msgpack and the reference codec
+
+
+def from_pip(value, reference):
+    """Return a value of pip msgpack in the types of the reference codec, so that reference.same compares them."""
+    if isinstance(value, (msgpack.ExtType, ReservedExtension)):
+        return reference.Ext(value.code, value.data)
+    if isinstance(value, msgpack.Timestamp):
+        return reference.Timestamp(value.seconds, value.nanoseconds)
+    if isinstance(value, dict):
+        return reference.Map((from_pip(key, reference), from_pip(element, reference)) for key, element in value.items())
+    if isinstance(value, (list, tuple)):
+        return [from_pip(element, reference) for element in value]
+    return value
+
+
+def to_pip(value, reference):
+    """Return a value of the reference codec in the types that pip msgpack packs the same way."""
+    if isinstance(value, reference.Ext):
+        return msgpack.ExtType(value.type, value.data)
+    if isinstance(value, reference.Timestamp):
+        return msgpack.Timestamp(value.seconds, value.nanoseconds)
+    if isinstance(value, (dict, reference.Map)):
+        return {to_pip(key, reference): to_pip(element, reference) for key, element in reference.as_pairs(value)}
+    if isinstance(value, list):
+        return [to_pip(element, reference) for element in value]
+    return value
+
+
+def as_float32(value, reference):
+    """Return the value with every float 64 read from a float 32 typed as Float32 again, for reference.same."""
+    if isinstance(value, float):
+        return reference.Float32(value)
+    return value
+
+
+def get_extension(code, data):
+    """Return an extension that pip msgpack reads, of a reserved type as well."""
+    if code < 0:
+        return ReservedExtension(code, data)
+    return msgpack.ExtType(code, data)
+
+
+def unpack_pip(data):
+    """Return the value of bytes as pip msgpack reads them with every key type and every extension type allowed."""
+    return msgpack.unpackb(data, raw=False, strict_map_key=False, ext_hook=get_extension)
+
+
+def pack_pip(value):
+    """Return the bytes of a value as pip msgpack writes them: str as str, bytes as bin, the shortest forms."""
+    return msgpack.packb(value, use_bin_type=True)
+
+
+def has_pip_form(value, reference):
+    """Get whether pip msgpack can write a value as the reference does: no float 32, reserved type or duplicate key."""
+    if isinstance(value, reference.Float32):
+        return False
+    if isinstance(value, reference.Ext) and value.type < 0:
+        return False
+    if isinstance(value, (dict, reference.Map)):
+        pairs = reference.as_pairs(value)
+        if len(set(key for key, _ in pairs)) != len(pairs):
+            return False
+        return all(has_pip_form(key, reference) and has_pip_form(element, reference) for key, element in pairs)
+    if isinstance(value, list):
+        return all(has_pip_form(element, reference) for element in value)
+    return True
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# golden files
+
+
+def read_file(path):
+    """Return the bytes of a file."""
+    with open(path, 'rb') as source:
+        return source.read()
+
+
+def check_golden_format(results, reference):
+    """Decode, write and refuse the golden files of the format families with pip msgpack."""
+    for entry in reference.get_format_entries():
+        name = 'golden format %s' % entry.name
+        path = os.path.join(FORMAT_DIRECTORY, entry.name + '.msgpack')
+        if not os.path.exists(path):
+            results.check(name, False, 'file %s is missing' % path)
+            continue
+        data = read_file(path)
+        if data != entry.data:
+            results.check(name, False, 'the file differs from the reference, run tools/msgpack_reference.py')
+            continue
+
+        # a rejected input must be refused
+        if entry.error is not None:
+            try:
+                value = unpack_pip(data)
+                results.check(name, False, 'accepted %r, the reference refuses it with %s' % (value, entry.error))
+            except ValueError as error:
+                results.check(name, True, '%s: %s' % (type(error).__name__, error))
+            continue
+
+        # the value is the one the reference names, a float 32 compared in its own width
+        decoded = from_pip(unpack_pip(data), reference)
+        if entry.name.startswith('float32_'):
+            decoded = as_float32(decoded, reference)
+        expected = entry.value
+        if entry.name == 'map_duplicate_keys':
+            expected = reference.Map([expected[-1]])
+        if not results.check(name + ' decode', reference.same(decoded, expected), 'decoded %.60r' % (decoded,)):
+            continue
+
+        # pip msgpack writes the same bytes when the file is in the shortest form of a value that it can write
+        if reference.encode(expected) == data and has_pip_form(expected, reference):
+            written = pack_pip(to_pip(expected, reference))
+            results.check(name + ' write', written == data, 'wrote %s' % reference.get_hex_text(written[:24]))
+
+
+def check_golden_protocol(results, reference):
+    """Read and write the released envelopes with pip msgpack."""
+    for specification in reference.get_envelope_specifications():
+        name = 'golden protocol %s' % specification.name
+        path = os.path.join(PROTOCOL_DIRECTORY, 'envelope-v1-%s.msgpack' % specification.name)
+        if not os.path.exists(path):
+            results.check(name, False, 'file %s is missing' % path)
+            continue
+        data = read_file(path)
+
+        # the five fields of version 1
+        fields = unpack_pip(data)
+        expected = [reference.ENVELOPE_VERSION, specification.message_type, specification.request_id,
+                    specification.sent_time, specification.body]
+        results.check(name + ' decode', fields == expected, 'decoded %.60r' % (fields,))
+
+        # the body is a document of its own, empty for an empty body
+        if specification.body:
+            body = from_pip(unpack_pip(fields[4]), reference)
+            results.check(name + ' body', reference.same(body, reference.decode(specification.body)),
+                          'body %.60r' % (body,))
+
+        # pip msgpack writes the released bytes
+        results.check(name + ' write', pack_pip(expected) == data, 'the written bytes differ')
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# value matrix
+
+
+def get_matrix_values(reference):
+    """Return the boundary values of the format as (name, value of the reference codec)."""
+    values = []
+
+    # integers at every boundary of a format
+    for number in (0, 127, 128, 255, 256, 65535, 65536, (1 << 32) - 1, 1 << 32, (1 << 63) - 1, 1 << 63, (1 << 64) - 1,
+                   -1, -32, -33, -128, -129, -32768, -32769, -(1 << 31), -(1 << 31) - 1, -(1 << 63)):
+        values.append(('integer %d' % number, number))
+
+    # floats, NaN and infinities are compared by their bits
+    for number in (1.5, 0.1, -0.0, float('nan'), float('inf'), float('-inf'), sys.float_info.max):
+        values.append(('float %r' % number, number))
+
+    # nil, bool and empty containers
+    values.extend([('nil', None), ('false', False), ('true', True), ('empty array', []), ('empty map', {}),
+                   ('empty str', ''), ('empty bin', b'')])
+
+    # str and bin at the boundaries of fixstr, str 8, 16 and 32
+    for length in (31, 32, 255, 256, 65535, 65536):
+        values.append(('str of %d' % length, 'a' * length))
+        values.append(('bin of %d' % length, bytes(index % 251 for index in range(length))))
+
+    # arrays and maps at the boundaries of fixarray, array 16 and 32
+    for length in (15, 16, 65535, 65536):
+        values.append(('array of %d' % length, list(range(length))))
+        values.append(('map of %d' % length, {'k%d' % index: index for index in range(length)}))
+
+    # nesting of the maximum depth of the default build
+    nested = [1]
+    for _ in range(7):
+        nested = [nested]
+    values.append(('nested depth 8', nested))
+    values.append(('nested maps', {'outer': {'inner': {'leaf': [1, 2.5, None, 'x', b'\x00']}}}))
+
+    # timestamps in the 32, 64 and 96 bit layouts, before 1970 as well
+    for seconds, nanoseconds in ((0, 0), ((1 << 32) - 1, 0), (1700000000, 123456789), ((1 << 34) - 1, 999999999),
+                                 (1 << 34, 0), (-1, 500000000), (-(1 << 63), 0)):
+        values.append(('timestamp %d.%09d' % (seconds, nanoseconds), reference.Timestamp(seconds, nanoseconds)))
+
+    # an extension type that no reader knows and the money type of the protocol
+    values.append(('unknown extension 42', reference.Ext(42, b'\x01\x02\x03')))
+    values.append(('money extension 1', reference.Ext(1, b'EUR' + bytes(8))))
+
+    # non-ASCII text in UTF-8
+    values.append(('utf-8 text', 'héllo € \U0001f600 日本'))
+    return values
+
+
+def check_value_matrix(results, reference):
+    """Write every boundary value with one codec and read it with the other, in both directions."""
+    for name, value in get_matrix_values(reference):
+        reference_bytes = reference.encode(value)
+        pip_bytes = pack_pip(to_pip(value, reference))
+
+        # both codecs pick the same form, float 64 for a float and else the shortest, so the bytes are the same
+        results.check('matrix %s same bytes' % name, pip_bytes == reference_bytes,
+                      'pip %s, reference %s' % (reference.get_hex_text(pip_bytes[:12]),
+                                                reference.get_hex_text(reference_bytes[:12])))
+
+        # pip msgpack to the reference codec
+        decoded = reference.decode(pip_bytes)
+        results.check('matrix %s pip to reference' % name, reference.same(decoded, reference.logical(value)),
+                      'decoded %.60r' % (decoded,))
+
+        # the reference codec to pip msgpack
+        decoded = from_pip(unpack_pip(reference_bytes), reference)
+        results.check('matrix %s reference to pip' % name, reference.same(decoded, reference.logical(value)),
+                      'decoded %.60r' % (decoded,))
+
+
+def check_python_surprises(results, reference):
+    """Show the behaviour of pip msgpack that a C++ peer must know, each case passes when it holds."""
+
+    # a tuple comes back as a list
+    results.check('surprise tuple comes back as list', msgpack.unpackb(pack_pip((1, 2))) == [1, 2], 'not [1, 2]')
+
+    # a float 32 of C++ becomes a float 64 in Python, 0.1f is not 0.1
+    widened = msgpack.unpackb(reference.encode(reference.Float32(0.1)))
+    results.check('surprise float32 0.1 is read as %r' % widened,
+                  widened != 0.1 and math.isclose(widened, 0.1, rel_tol=1e-7), 'unexpected value')
+
+    # integer map keys are refused unless strict_map_key is off
+    integer_keys = reference.encode(reference.Map([(1, 'one'), (2, 'two')]))
+    try:
+        msgpack.unpackb(integer_keys)
+        results.check('surprise strict_map_key refuses integer keys', False, 'the default accepted them')
+    except ValueError:
+        results.check('surprise strict_map_key refuses integer keys', True)
+    results.check('surprise strict_map_key=False reads integer keys',
+                  msgpack.unpackb(integer_keys, strict_map_key=False) == {1: 'one', 2: 'two'}, 'wrong map')
+
+    # the limits of the decoder refuse a container above them
+    try:
+        msgpack.unpackb(reference.encode(list(range(16))), max_array_len=10)
+        results.check('surprise max_array_len refuses 16 elements', False, 'the limit did not hold')
+    except ValueError:
+        results.check('surprise max_array_len refuses 16 elements', True)
+
+    # a reserved extension type other than the timestamp -1 needs an ext_hook, ExtType holds only the types 0 to 127
+    try:
+        msgpack.unpackb(reference.encode(reference.Ext(-2, b'\x00')))
+        results.check('surprise reserved extension type -2 needs an ext_hook', False, 'the default read it')
+    except ValueError:
+        results.check('surprise reserved extension type -2 needs an ext_hook', True)
+
+    # duplicate keys are not an error, the last value wins
+    duplicate = msgpack.unpackb(reference.encode(reference.Map([('a', 1), ('a', 2)])))
+    results.check('surprise duplicate key keeps the last value', duplicate == {'a': 2}, 'read %r' % (duplicate,))
+
+    # an integer outside the 64 bit range can not be written
+    for number in (1 << 64, -(1 << 63) - 1):
+        try:
+            pack_pip(number)
+            results.check('surprise %d is refused' % number, False, 'it was written')
+        except OverflowError:
+            results.check('surprise %d is refused' % number, True)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# ZeroMQ
+
+
+def get_program(build_directory, name):
+    """Return the path of a program of the build directory, None when it is not built."""
+    for file_name in (name, name + '.exe'):
+        path = os.path.join(build_directory, file_name)
+        if os.path.isfile(path):
+            return path
+    return None
+
+
+def check_zeromq_others(results, build_directory):
+    """Report the ZeroMQ cases that need netcom_cli."""
+    program = get_program(build_directory, CLI_PROGRAM)
+    for name in ('zeromq DEALER/ROUTER envelopes', 'zeromq PUB/SUB topics', 'zeromq CURVE'):
+        if name == 'zeromq CURVE' and not zmq.has('curve'):
+            results.skip(name, 'pyzmq wheel without CURVE')
+        elif program is None:
+            results.skip(name, '%s is not built in %s' % (CLI_PROGRAM, build_directory))
+        else:
+            results.skip(name, 'the %s cases are not written yet' % CLI_PROGRAM)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# command line
+
+
+def main():
+    """Run every case and print the counts, return 0 when no case failed."""
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('build_directory', help='build directory of netcom, for example build')
+    arguments = parser.parse_args()
+    build_directory = os.path.abspath(arguments.build_directory)
+    if not os.path.isdir(build_directory):
+        print('interop_test: %s is no directory' % build_directory, file=sys.stderr)
+        return 1
+
+    # the pip packages must be installed
+    if MISSING_PACKAGE is not None:
+        print('interop_test: %s, install tools/interop/requirements.txt in a venv' % MISSING_PACKAGE, file=sys.stderr)
+        return 1
+
+    # load the reference codec
+    sys.path.insert(0, os.path.join(SOURCE_DIRECTORY, 'tools'))
+    import msgpack_reference
+
+    # name the versions under test
+    print('msgpack %s, pyzmq %s, libzmq %s, CURVE %s' % ('.'.join(str(part) for part in msgpack.version),
+                                                         zmq.__version__, zmq.zmq_version(),
+                                                         'yes' if zmq.has('curve') else 'no'))
+
+    # run the cases
+    results = Results()
+    check_golden_format(results, msgpack_reference)
+    check_golden_protocol(results, msgpack_reference)
+    check_value_matrix(results, msgpack_reference)
+    check_python_surprises(results, msgpack_reference)
+    check_zeromq_others(results, build_directory)
+    print('%d passed, %d failed, %d skipped' % (results.passed, results.failed, results.skipped))
+    return 1 if results.failed else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
