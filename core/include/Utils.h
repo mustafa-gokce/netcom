@@ -1,7 +1,9 @@
 #ifndef NETCOM_UTILS_H
 #define NETCOM_UTILS_H
 
+#include <cstdint>
 #include <string>
+#include <string_view>
 
 namespace netcom::Utils {
 
@@ -9,6 +11,11 @@ namespace netcom::Utils {
  * Print a result line to standard output.
  */
 void printLine(const std::string &line);
+
+/*
+ * Print a line to standard error without a timestamp, such as the usage text of a wrong command line.
+ */
+void printErrorLine(const std::string &line);
 
 /*
  * Print a debug message with a timestamp to standard error.
@@ -19,6 +26,23 @@ void logDebug(const std::string &debugMessage);
  * Print a warning message with a timestamp to standard error.
  */
 void logWarning(const std::string &warningMessage);
+/*
+ * Parse a decimal or 0x prefixed hexadecimal text to a 16 bit integer.
+ * Get false when the text is no such number.
+ */
+[[nodiscard]] bool parseUint16(std::string_view text, uint16_t &value);
+
+/*
+ * Parse a decimal or 0x prefixed hexadecimal text to a 32 bit integer.
+ * Get false when the text is no such number.
+ */
+[[nodiscard]] bool parseUint32(std::string_view text, uint32_t &value);
+
+/*
+ * Parse a decimal or 0x prefixed hexadecimal text to a 64 bit integer.
+ * Get false when the text is no such number.
+ */
+[[nodiscard]] bool parseUint64(std::string_view text, uint64_t &value);
 
 /*
  * Get a value as decimal text with the decimal count.
