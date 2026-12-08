@@ -96,5 +96,6 @@ An unknown option or argument, such as `build/netcom_example_13_threaded_server 
 ## Where this is used
 
 - `tests/test_ApiDealerRouter.cpp`: the envelope of ROUTER and DEALER through the libzmq API.
+- `tests/test_ApiProxy.cpp` and `tests/test_Proxy.cpp`: `zmq_proxy`, `zmq_proxy_steerable` and the `Proxy` class of netcom.
 - `RouterServer` and `WorkerPool` (example 31) are this server as a library, with peer limits and workers that ask for work.
 - Lectures: L018 (this example) and L044 (the router server).
