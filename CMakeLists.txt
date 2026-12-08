@@ -79,6 +79,19 @@ set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
 # build the libraries of this directory and libsodium as static, libzmq follows BUILD_SHARED and BUILD_STATIC below
 set(BUILD_SHARED_LIBS OFF)
 
+# get the small message limits of the small limit test build
+if (DEFINED ENV{NETCOM_TEST_SMALL_LIMITS} AND "$ENV{NETCOM_TEST_SMALL_LIMITS}")
+    set(MAXIMUM_MESSAGE_SIZE 1024)
+    set(MAXIMUM_FRAME_COUNT 4)
+    set(MAXIMUM_ARRAY_SIZE 16)
+    set(MAXIMUM_MAP_SIZE 8)
+    set(MAXIMUM_STRING_SIZE 128)
+    set(MAXIMUM_BINARY_SIZE 768)
+    set(MAXIMUM_EXTENSION_SIZE 16)
+    set(MAXIMUM_NESTING_DEPTH 4)
+    set(MAXIMUM_PENDING_REQUESTS 4)
+endif()
+
 # find the install directories and the thread library
 include(GNUInstallDirs)
 find_package(Threads REQUIRED)
