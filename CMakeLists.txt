@@ -271,6 +271,7 @@ add_library(${PROJECT_NAME}_transport_lib
     transport/include/GenericWorker.h transport/src/GenericWorker.cpp
 
     transport/include/MonitorHandler.h transport/src/MonitorHandler.cpp
+    transport/include/Monitor.h transport/src/Monitor.cpp
 )
 target_link_libraries(${PROJECT_NAME}_transport_lib PRIVATE
     ${PROJECT_NAME}_settings
