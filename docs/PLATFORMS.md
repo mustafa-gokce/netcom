@@ -49,6 +49,27 @@ result is fixed at configure time, not read from the kernel at run time, so a bu
 The draft API is off by default. The CMake of libzmq turns drafts on when the top project is a git checkout, unless
 the CMake line `ENABLE_DRAFTS` says otherwise, and the capability test is the guard against that.
 
+## Transports per platform
+
+| Transport | Endpoint | Linux | Windows (MinGW 7.3.0) |
+|---|---|---|---|
+| in-process | `inproc://name` | yes | yes |
+| TCP | `tcp://127.0.0.1:*` | yes, the wildcard port is read back from `last_endpoint` | yes |
+| TCP over IPv6 | `tcp://[::1]:*` with the `ipv6` option | yes where the host has `::1` | yes where the host has `::1` |
+| inter-process | `ipc:///path` | yes, see the path limit below | no, `zmq_has("ipc")` is 0 and bind or connect fails with `EPROTONOSUPPORT` |
+| TIPC, PGM, NORM, VMCI | | not used by netcom | not used by netcom |
+
+A Linux host that offers no `::1`, such as a minimal container, skips the IPv6 cases of `tests/test_ApiTransport.cpp`.
+Each such case reports its skip with the reason.
+
+### Inter-process paths
+
+- The path of an `ipc://` endpoint must fit `sun_path`, 108 bytes on Linux including the terminating zero.
+- A name that starts with `@` is a Linux abstract socket and leaves no file behind.
+- libzmq 4.3.5 deletes the file on the path before a bind (unless `ZMQ_USE_FD` is set), so a leftover socket file does
+  not block a restart, and a second program that binds the same path takes it over without an error. Give every server a
+  path of its own, or an abstract name.
+
 ## Windows notes
 
 - With MinGW 7.3.0 libzmq is built without `ipc` (measured): its CMake builds `ipc` on Windows only when it can include
