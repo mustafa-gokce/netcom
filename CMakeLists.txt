@@ -422,6 +422,7 @@ endfunction()
 # create fuzz executables (only in the main project with the fuzzer flags passed from outside)
 if (NETCOM_IS_MAIN_PROJECT AND CMAKE_CXX_FLAGS MATCHES "fuzzer-no-link")
     add_fuzzer(envelope Envelope)
+    add_fuzzer(message_inspector MessageInspector)
 endif()
 
 # create test executable for auto tests
