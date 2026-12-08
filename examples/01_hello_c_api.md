@@ -38,7 +38,7 @@ Find `// set the linger and the receive timeout, so no call waits forever`. The 
 
 Find `// reply socket binds to a port that the system picks, request socket connects to it`. The program asks for `tcp://127.0.0.1:*`, built by `Endpoint::getTcpWildcardEndpoint()` from `Settings::LOOPBACK_ADDRESS`. The `*` makes the system pick a free port, and `getLastEndpoint()` reads the real endpoint back, so the example never collides with another program.
 
-Find `// keep three rounds in lock step`. In every round the request socket sends `Hello`, the reply socket receives it and sends `World`, and the request socket receives that. A REQ socket allows exactly this order: send, receive, send, receive.
+Find `// keep three rounds in lock step`. In every round the request socket sends `Hello`, the reply socket receives it and sends `World`, and the request socket receives that. A REQ socket allows exactly this order: send, receive, send, receive. Example 07 shows what happens when you break it.
 
 ## Step 4: Read the end
 
@@ -100,5 +100,6 @@ An unknown option or argument, such as `build/netcom_example_01_hello_c_api --un
 ## Where this is used
 
 - `tests/test_ApiUtilities.cpp`: the C API calls of this lecture with explicit `-1` checks.
+- `tests/test_ApiRequestReply.cpp`: the lock step of REQ and REP in detail.
 - `docs/ZEROMQ-API.md`: one row per API item with its test tag, its lecture and its example.
 - Lectures: L010 (this example), L011 (the context and the lifecycle in detail) and L015 (REQ and REP).
