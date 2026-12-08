@@ -878,6 +878,65 @@ Definitions::SocketStatusType Socket::applyOptions(const SocketOptions::SocketOp
         return getFailedStatus(error.num(), Definitions::SocketStatusType::OPTION_FAILED);
     }
 
+    // apply the security options
+    return this->applySecurityOptions(socketOptions);
+}
+
+Definitions::SocketStatusType Socket::applySecurityOptions(
+    const SocketOptions::SocketOptions &socketOptions)
+{
+    // mechanism must be one that netcom builds
+    if (socketOptions.mechanismType != Definitions::MechanismType::NONE
+        && socketOptions.mechanismType != Definitions::MechanismType::PLAIN) {
+        // warn the user
+        const std::string warningMessage = "Socket " + this->name
+                                           + " can not use the security mechanism "
+                                           + std::string(Definitions::fromMechanismType(
+                                               socketOptions.mechanismType));
+        Utils::logWarning(warningMessage);
+
+        // do not proceed further
+        return Definitions::SocketStatusType::OPTION_FAILED;
+    }
+
+    // PLAIN client needs a user name and a password
+    const bool plainClientCredentialsGiven = !socketOptions.plainUserName.empty()
+                                             && !socketOptions.plainPassword.empty();
+    if (socketOptions.mechanismType == Definitions::MechanismType::PLAIN
+        && !socketOptions.plainServer && !plainClientCredentialsGiven) {
+        // warn the user
+        const std::string warningMessage = "Socket " + this->name
+                                           + " can not use incomplete PLAIN credentials";
+        Utils::logWarning(warningMessage);
+
+        // do not proceed further
+        return Definitions::SocketStatusType::OPTION_FAILED;
+    }
+
+    // try to apply the options of the mechanism
+    try {
+        // PLAIN server checks the credentials of its clients
+        if (socketOptions.mechanismType == Definitions::MechanismType::PLAIN
+            && socketOptions.plainServer) {
+            this->socket->set(zmq::sockopt::plain_server, true);
+        }
+
+        // PLAIN client sends its own credentials
+        else if (socketOptions.mechanismType == Definitions::MechanismType::PLAIN) {
+            this->socket->set(zmq::sockopt::plain_username, socketOptions.plainUserName);
+            this->socket->set(zmq::sockopt::plain_password, socketOptions.plainPassword);
+        }
+    }
+
+    // security option can not be applied, libzmq refuses the value
+    catch (const zmq::error_t &error) {
+        // warn the user
+        warnAboutError(this->name, "apply a security option", error);
+
+        // do not proceed further
+        return getFailedStatus(error.num(), Definitions::SocketStatusType::OPTION_FAILED);
+    }
+
     // options applied successfully
     return Definitions::SocketStatusType::OPENED;
 }

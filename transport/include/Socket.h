@@ -165,6 +165,13 @@ private:
         const SocketOptions::SocketOptions &socketOptions);
 
     /*
+     * Apply the options of the security mechanism to the created socket.
+     * The keys and the password are never logged.
+     */
+    [[nodiscard]] Definitions::SocketStatusType applySecurityOptions(
+        const SocketOptions::SocketOptions &socketOptions);
+
+    /*
      * Close the socket in the calling thread without the owner check, the destructor uses it too.
      */
     void cleanUp();
