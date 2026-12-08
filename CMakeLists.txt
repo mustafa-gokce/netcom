@@ -290,6 +290,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_main.cpp
         tests/test_Capability.cpp
 
+        tests/test_CommandLine.cpp
         tests/test_CliApplication.cpp
     )
     target_compile_definitions(${PROJECT_NAME}_test PRIVATE
