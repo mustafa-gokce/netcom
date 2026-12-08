@@ -1,0 +1,5 @@
+# Teaching exceptions of the examples for tools/analysis/check_style.py (rule R-260).
+# One line per exception: path rule-id reason. Only files under examples/ may be listed, only for the idioms that an
+# example teaches (MSGPACK_DEFINE and the other MSGPACK_* macros, adaptor specialisations, as<T>() and convert() with
+# the try and catch they need, FetchContent in the consumer project that fetches netcom); each such example says on
+# screen why the library does it differently.
