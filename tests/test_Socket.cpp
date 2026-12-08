@@ -696,6 +696,36 @@ TEST_CASE_METHOD(TestSocket,
 }
 
 TEST_CASE_METHOD(TestSocket,
+                 "Router and dealer exchange a message with the routing id of the dealer",
+                 "[Socket][testRouterDealer]")
+{
+    // open a router and a dealer with a routing id of its own
+    SocketOptions::SocketOptions dealerOptions;
+    dealerOptions.routingId = {'d', '1'};
+    Socket::Socket routerSocket(*context, Definitions::SocketType::ROUTER, "router");
+    Socket::Socket dealerSocket(*context, Definitions::SocketType::DEALER, "dealer");
+    const std::string endpoint = TestSupport::getUniqueInprocEndpoint("socket");
+    REQUIRE(routerSocket.open() == Definitions::SocketStatusType::OPENED);
+    REQUIRE(dealerSocket.open(dealerOptions) == Definitions::SocketStatusType::OPENED);
+    REQUIRE(routerSocket.bind(endpoint) == Definitions::SocketStatusType::BOUND);
+    REQUIRE(dealerSocket.connect(endpoint) == Definitions::SocketStatusType::CONNECTED);
+
+    // the router sees the routing id in front of the payload
+    std::vector<zmq::message_t> frames = getFrames({"request"});
+    REQUIRE(sendMessage(dealerSocket, frames));
+    REQUIRE(receiveMessage(routerSocket, frames));
+    REQUIRE(getTexts(frames) == std::vector<std::string>({"d1", "request"}));
+
+    // the router answers to the same routing id
+    frames = getFrames({"d1", "answer"});
+    REQUIRE(sendMessage(routerSocket, frames));
+    REQUIRE(receiveMessage(dealerSocket, frames));
+    REQUIRE(getTexts(frames) == std::vector<std::string>({"answer"}));
+    dealerSocket.close();
+    routerSocket.close();
+}
+
+TEST_CASE_METHOD(TestSocket,
                  "Request socket that sends twice gets WRONG_STATE",
                  "[Socket][testWrongStateRequest]")
 {
