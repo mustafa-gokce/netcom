@@ -35,7 +35,7 @@ Find `// an old message with fewer elements`. `ArrayPoint3` adds the member `z` 
 
 Find `// a map without the new key`. The map form works the same way for a missing key: the member keeps its value. Here the keys are the contract, so you can reorder the members, but you must not rename a key.
 
-Find `// MSGPACK_ADD_ENUM checks only the underlying type`. The byte `63` is the number 99, which no `ColorType` has. The conversion accepts it and gives a `ColorType` with the value 99, so a reader must check the range itself.
+Find `// MSGPACK_ADD_ENUM checks only the underlying type`. The byte `63` is the number 99, which no `ColorType` has. The conversion accepts it and gives a `ColorType` with the value 99, so a reader must check the range itself. Example 27 writes an enum adaptor that refuses such a number.
 
 ## Step 4: Read why the library does not do this
 
