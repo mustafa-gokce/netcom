@@ -268,6 +268,7 @@ add_library(${PROJECT_NAME}_transport_lib
     transport/include/ReactorHandler.h transport/src/ReactorHandler.cpp
     transport/include/Reactor.h transport/src/Reactor.cpp
     transport/include/ThreadPipe.h transport/src/ThreadPipe.cpp
+    transport/include/GenericWorker.h transport/src/GenericWorker.cpp
 )
 target_link_libraries(${PROJECT_NAME}_transport_lib PRIVATE
     ${PROJECT_NAME}_settings
