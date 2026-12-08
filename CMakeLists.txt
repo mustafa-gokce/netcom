@@ -352,6 +352,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_ApiMessage.cpp
         tests/test_ApiTransport.cpp
         tests/test_ApiOptions.cpp
+        tests/test_ApiMultipart.cpp
 
         tests/test_Context.cpp
         tests/test_Socket.cpp
