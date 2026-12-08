@@ -22,6 +22,7 @@ and writes the same bytes:
                         map keys and integers above 64 bits; each case passes when Python behaves as described
     journal             files of netcom_example_29_message_journal read by pip msgpack and binascii.crc32, and files of
                         pip msgpack read and continued by the example, a torn tail included
+    zeromq REQ/REP      a pyzmq REQ socket asks the ControlServer of netcom_example_33_heartbeat_control
     zeromq others       DEALER/ROUTER, PUB/SUB and CURVE are not written yet, they report skipped with the reason
 
 Every case prints ok, FAILED with the reason, or skipped with the reason, never nothing. The exit code is 0 when no case
@@ -32,9 +33,12 @@ import argparse
 import binascii
 import math
 import os
+import queue
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 from collections import namedtuple
 
 # the pip packages of requirements.txt, main reports when they are missing
@@ -54,6 +58,7 @@ PROTOCOL_DIRECTORY = os.path.join(SOURCE_DIRECTORY, 'tests', 'test_data', 'proto
 
 # programs of the build directory that the cases run
 JOURNAL_PROGRAM = 'netcom_example_29_message_journal'
+CONTROL_PROGRAM = 'netcom_example_33_heartbeat_control'
 CLI_PROGRAM = 'netcom_cli'
 
 # journal of example 29: record type and wall time of the first record
@@ -63,7 +68,15 @@ FIRST_WALL_TIME = 1700000000000
 # bytes of a journal record that a crash leaves behind in the torn tail cases
 TORN_SIZE = 7
 
-# seconds that a program may take to end
+# control messages of docs/PROTOCOL.md, sections 3 and 4
+STATISTICS_COMMAND = 2
+UNSUPPORTED_MESSAGE_TYPE = 9
+UNKNOWN_MESSAGE_TYPE = 0x7FFF
+
+# seconds that a program may take to start, to answer and to end
+START_TIMEOUT = 10
+ANSWER_TIMEOUT_MSEC = 5000
+CONTROL_RUN_SECONDS = 3
 END_TIMEOUT = 20
 
 
@@ -481,6 +494,104 @@ def check_journal(results, build_directory, reference):
 # ZeroMQ
 
 
+def read_lines(stream, lines):
+    """Put every line of a stream into a queue, None at its end."""
+    for line in stream:
+        lines.put(line.rstrip('\n'))
+    lines.put(None)
+
+
+def wait_for_line(lines, prefix):
+    """Return the first line that starts with the prefix, None when the program ends or does not print it in time."""
+    while True:
+        try:
+            line = lines.get(timeout=START_TIMEOUT)
+        except queue.Empty:
+            return None
+        if line is None or line.startswith(prefix):
+            return line
+
+
+def get_envelope(message_type, request_id, body):
+    """Return the bytes of an envelope of version 1 with the wall time of now."""
+    return pack_pip([1, message_type, request_id, int(time.time() * 1000), body])
+
+
+def is_envelope(answer, message_type, request_id):
+    """Get whether an answer is an envelope of version 1 with the message type and the request id."""
+    return isinstance(answer, list) and len(answer) == 5 and answer[:3] == [1, message_type, request_id]
+
+
+def ask(socket, envelope):
+    """Send an envelope on a REQ socket and return the decoded answer, None when it does not come in time."""
+    socket.send(envelope)
+    try:
+        return unpack_pip(socket.recv())
+    except zmq.Again:
+        return None
+
+
+def check_control(results, build_directory, reference):
+    """Ask the ControlServer of example 33 with a pyzmq REQ socket: the statistics and an unknown message type."""
+    program = get_program(build_directory, CONTROL_PROGRAM)
+    if program is None:
+        results.skip('zeromq REQ/REP', '%s is not built in %s' % (CONTROL_PROGRAM, build_directory))
+        return
+
+    # the program binds a free port and prints it
+    process = subprocess.Popen([program, '--seconds', str(CONTROL_RUN_SECONDS), '--endpoint', 'tcp://127.0.0.1:*'],
+                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, universal_newlines=True)
+    lines = queue.Queue()
+    reader = threading.Thread(target=read_lines, args=(process.stdout, lines))
+    reader.daemon = True
+    reader.start()
+    started = 'Started ControlServer on '
+    line = wait_for_line(lines, started)
+    if not results.check('zeromq REQ/REP server started', line is not None, 'no "%s" line' % started.strip()):
+        process.kill()
+        process.wait()
+        return
+    endpoint = line[len(started):]
+
+    # the socket gives up an answer that does not come and drops what it did not send
+    context = zmq.Context()
+    socket = context.socket(zmq.REQ)
+    socket.setsockopt(zmq.LINGER, 0)
+    socket.setsockopt(zmq.RCVTIMEO, ANSWER_TIMEOUT_MSEC)
+    socket.setsockopt(zmq.SNDTIMEO, ANSWER_TIMEOUT_MSEC)
+    socket.setsockopt(zmq.REQ_RELAXED, 1)
+    socket.setsockopt(zmq.REQ_CORRELATE, 1)
+    socket.connect(endpoint)
+    try:
+        # STATISTICS is answered with the counters of the program
+        request_id = 77
+        answer = ask(socket, get_envelope(reference.CONTROL_REQUEST, request_id, pack_pip([STATISTICS_COMMAND])))
+        valid = is_envelope(answer, reference.CONTROL_RESPONSE, request_id)
+        body = unpack_pip(answer[4]) if valid else None
+        names = [statistic[0] for statistic in body[2]] if valid and len(body) == 3 else []
+        results.check('zeromq REQ/REP statistics', valid and body[0] == STATISTICS_COMMAND and body[1] == 'running'
+                      and names == ['expired_peers', 'known_peers'], 'answer %.80r' % (answer,))
+
+        # a message type that the control endpoint does not implement is refused with its request id
+        request_id = 78
+        answer = ask(socket, get_envelope(UNKNOWN_MESSAGE_TYPE, request_id, pack_pip([STATISTICS_COMMAND])))
+        valid = is_envelope(answer, reference.ERROR_RESPONSE, request_id)
+        body = unpack_pip(answer[4]) if valid else None
+        results.check('zeromq REQ/REP unknown message type', valid and body == [UNSUPPORTED_MESSAGE_TYPE, request_id],
+                      'answer %.80r' % (answer,))
+    finally:
+        socket.close()
+        context.term()
+
+    # the program stops itself when its run time is over
+    try:
+        exit_code = process.wait(timeout=CONTROL_RUN_SECONDS + END_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        exit_code = process.wait()
+    results.check('zeromq REQ/REP server ended', exit_code == 0, 'exit code %d' % exit_code)
+
+
 def check_zeromq_others(results, build_directory):
     """Report the ZeroMQ cases that need netcom_cli."""
     program = get_program(build_directory, CLI_PROGRAM)
@@ -528,6 +639,7 @@ def main():
     check_value_matrix(results, msgpack_reference)
     check_python_surprises(results, msgpack_reference)
     check_journal(results, build_directory, msgpack_reference)
+    check_control(results, build_directory, msgpack_reference)
     check_zeromq_others(results, build_directory)
     print('%d passed, %d failed, %d skipped' % (results.passed, results.failed, results.skipped))
     return 1 if results.failed else 0
