@@ -1,6 +1,7 @@
 """Compare the version numbers of CMakeLists.txt, THIRD-PARTY.md, README.md and the submodules.
 
     python3 tools/check_versions.py [--source-directory DIRECTORY] [--strict]
+    python3 tools/check_versions.py --no-boost BUILD_DIRECTORY
     python3 tools/check_versions.py --self-test
 
 netcom's own version is APP_VERSION_MAJOR, APP_VERSION_MINOR and APP_VERSION_BUILD of CMakeLists.txt. A release changes
@@ -17,11 +18,21 @@ Three other places must agree with the table:
     configure.ac of libsodium)
 A submodule that is not checked out cannot be asked for its tag and headers, that is only noted unless --strict is
 given. Each version is printed, the exit code is 1 when one of them differs.
+
+--no-boost checks a configured build directory instead: msgpack-c is used without Boost, so no Boost header or library
+is in it. The compile database (configure with -DCMAKE_EXPORT_COMPILE_COMMANDS=ON) must define MSGPACK_NO_BOOST in
+every command that has the include directory of msgpack-c, and no command may define MSGPACK_USE_BOOST or name a Boost
+include directory. No link line (CMakeFiles/*/link.txt of a Makefile build, build.ninja of a Ninja build, the *.rsp
+response files of MinGW) may name a Boost library, and after a build no dependency file (*.d, depend.make,
+compiler_depend.make, the deps of ninja) may list a Boost header. The exit code is 1 when one of them does.
 """
 
 import argparse
+import json
 import os
 import re
+import shlex
+import subprocess
 import sys
 import tempfile
 
@@ -60,6 +71,23 @@ HEADER_VERSIONS = {
                     '#define CATCH_VERSION_PATCH ([0-9]+)')),
     'dep/libsodium-cmake/libsodium': ('configure.ac', (r'AC_INIT\(\[libsodium\],\[([0-9.]+)\]',)),
 }
+
+
+# the definition msgpack-cxx carries when MSGPACK_USE_BOOST is OFF, and the one that turns Boost on
+NO_BOOST_DEFINITION = 'MSGPACK_NO_BOOST'
+USE_BOOST_DEFINITION = 'MSGPACK_USE_BOOST'
+
+# the include directory of msgpack-c, in the source tree and in the build tree
+MSGPACK_INCLUDE_DIRECTORY = 'dep/msgpack-c/include'
+
+# the options of a compile command that take an include directory
+INCLUDE_OPTIONS = ('-I', '-isystem', '-iquote', '-idirafter')
+
+# a path component of Boost: its header directory, a release directory, a library or a link option
+BOOST_COMPONENT_PATTERN = re.compile(r'^(?:boost|boost[_-][0-9].*|(?:lib|-l)?boost_[a-z]\w*.*)$')
+
+# the names of the dependency files a build leaves beside its object files
+DEPENDENCY_FILE_NAMES = ('depend.make', 'compiler_depend.make')
 
 
 def read_text(source_directory, relative_path):
@@ -250,6 +278,156 @@ def check(source_directory, strict):
     return lines, failures
 
 
+# ---------------------------------------------------------------------------------------------------------------------
+# no Boost in a build
+
+
+def is_boost_path(path):
+    """Return True when a path has a component named after Boost: boost, boost_1_83_0, libboost_system.a."""
+    return any(BOOST_COMPONENT_PATTERN.match(component) for component in re.split(r'[\\/]', path.lower()))
+
+
+def split_arguments(text):
+    """Return the arguments of a command line or of a response file."""
+    return shlex.split(text, posix=os.name != 'nt')
+
+
+def get_command_arguments(entry):
+    """Return the arguments of an entry of compile_commands.json, the response files (@file of MinGW) read in."""
+    arguments = list(entry['arguments']) if 'arguments' in entry else split_arguments(entry.get('command', ''))
+    expanded = []
+    for argument in arguments:
+        path = os.path.join(entry.get('directory', ''), argument[1:])
+        if argument.startswith('@') and os.path.exists(path):
+            with open(path, encoding='utf-8', errors='replace') as source:
+                expanded += split_arguments(source.read())
+        else:
+            expanded.append(argument)
+    return expanded
+
+
+def get_option_values(arguments, options):
+    """Return the values of the options of a command line, given as -Ivalue or as -I value."""
+    values = []
+    for index, argument in enumerate(arguments):
+        for option in options:
+            if argument == option and index + 1 < len(arguments):
+                values.append(arguments[index + 1])
+            elif argument.startswith(option) and argument != option:
+                values.append(argument[len(option):])
+    return values
+
+
+def check_compile_commands(build_directory, lines, failures):
+    """Check the compile database: MSGPACK_NO_BOOST wherever msgpack-c is included, no Boost directory or switch."""
+    path = os.path.join(build_directory, 'compile_commands.json')
+    if not os.path.exists(path):
+        failures.append('%s holds no compile_commands.json, configure with -DCMAKE_EXPORT_COMPILE_COMMANDS=ON'
+                        % build_directory)
+        return
+    with open(path, encoding='utf-8') as source:
+        entries = json.load(source)
+    with_msgpack = 0
+    for entry in entries:
+        arguments = get_command_arguments(entry)
+        name = os.path.basename(entry.get('file', '?'))
+        definitions = [value.split('=')[0] for value in get_option_values(arguments, ('-D',))]
+        directories = [value.replace('\\', '/').rstrip('/') for value in get_option_values(arguments, INCLUDE_OPTIONS)]
+        for directory in directories:
+            if is_boost_path(directory):
+                failures.append('%s is compiled with the Boost include directory %s' % (name, directory))
+        if USE_BOOST_DEFINITION in definitions:
+            failures.append('%s is compiled with %s' % (name, USE_BOOST_DEFINITION))
+        if any(directory.endswith(MSGPACK_INCLUDE_DIRECTORY) for directory in directories):
+            with_msgpack += 1
+            if NO_BOOST_DEFINITION not in definitions:
+                failures.append('%s includes msgpack-c without %s' % (name, NO_BOOST_DEFINITION))
+    lines.append('compile_commands.json: %d commands, %d with the msgpack-c include directory' % (
+        len(entries), with_msgpack))
+    if not with_msgpack:
+        failures.append('no compile command has the msgpack-c include directory %s' % MSGPACK_INCLUDE_DIRECTORY)
+
+
+def read_link_lines(build_directory):
+    """Return the link lines of a Makefile or Ninja build as (file, line), the response files of MinGW included."""
+    link_lines = []
+    for directory, _, names in os.walk(build_directory):
+        for name in sorted(names):
+            if name == 'link.txt' or name.endswith('.rsp'):
+                path = os.path.join(directory, name)
+                with open(path, encoding='utf-8', errors='replace') as source:
+                    link_lines += [(path, line) for line in source.read().splitlines() if line.strip()]
+
+    # a link statement of ninja is a build line of a LINKER rule with its indented variables
+    ninja_file = os.path.join(build_directory, 'build.ninja')
+    if os.path.exists(ninja_file):
+        with open(ninja_file, encoding='utf-8', errors='replace') as source:
+            statement = None
+            for line in source.read().splitlines() + ['']:
+                if statement is not None and line.startswith(' '):
+                    statement += ' ' + line.split('=', 1)[-1]
+                    continue
+                if statement is not None:
+                    link_lines.append((ninja_file, statement))
+                    statement = None
+                if re.match(r'^build\s.*:\s*\w*_LINKER_\w*\s', line):
+                    statement = line
+    return link_lines
+
+
+def read_dependency_paths(build_directory):
+    """Return the headers the dependency files of a build list, and the number of files read."""
+    paths = set()
+    count = 0
+    for directory, _, names in os.walk(build_directory):
+        for name in names:
+            if name.endswith('.d') or name in DEPENDENCY_FILE_NAMES:
+                count += 1
+                with open(os.path.join(directory, name), encoding='utf-8', errors='replace') as source:
+                    paths.update(re.findall(r'[^\s:\\]*[\\/][^\s:]*\.(?:h|hpp|hxx|ipp)\b', source.read()))
+
+    # ninja keeps the dependencies in its own log, ninja -t deps prints them
+    if os.path.exists(os.path.join(build_directory, '.ninja_deps')):
+        try:
+            result = subprocess.run(['ninja', '-C', build_directory, '-t', 'deps'], stdout=subprocess.PIPE,
+                                    stderr=subprocess.PIPE, universal_newlines=True)
+        except OSError:
+            result = None
+        if result is not None and result.returncode == 0:
+            count += 1
+            paths.update(line.strip() for line in result.stdout.splitlines() if line.startswith('    '))
+    return paths, count
+
+
+def check_no_boost(build_directory):
+    """Return (lines to print, failures) of the check that no Boost header or library is in a build."""
+    lines = []
+    failures = []
+    if not os.path.isdir(build_directory):
+        return lines, ['%s is no build directory' % build_directory]
+    check_compile_commands(build_directory, lines, failures)
+
+    # link lines
+    link_lines = read_link_lines(build_directory)
+    for path, line in link_lines:
+        for argument in line.split():
+            if is_boost_path(argument):
+                failures.append('%s links %s' % (os.path.relpath(path, build_directory), argument))
+    lines.append('link lines: %d' % len(link_lines))
+    if not link_lines:
+        failures.append('%s has no link line (link.txt, a response file or build.ninja)' % build_directory)
+
+    # headers of a build that has run
+    paths, count = read_dependency_paths(build_directory)
+    boost_headers = sorted(path for path in paths if is_boost_path(path))
+    if boost_headers:
+        failures.append('the sources include %d Boost headers, the first is %s' % (len(boost_headers),
+                                                                                  boost_headers[0]))
+    if paths:
+        lines.append('dependency files: %d, %d headers' % (count, len(paths)))
+    else:
+        lines.append('dependency files: no header listed, the build has not run yet, headers not checked')
+    return lines, failures
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -270,6 +448,28 @@ def write_fixture_documents(source, commits, version='1.2.3', readme_extra=''):
                      '| dep/library | owner/library | v1.2.3 | %s | MIT |\n'
                      '| dep/wrapper | owner/wrapper | commit | %s | ISC |\n' % (
                          version, commits['library'], commits['wrapper']))
+
+
+def write_fixture_build(build, compile_flags='-DMSGPACK_NO_BOOST', link_line='g++ a.o -o tool libsodium.a',
+                        headers='/src/dep/msgpack-c/include/msgpack.hpp'):
+    """Write the compile database, a link line, a response file and a dependency file of a fixture build."""
+    target_directory = os.path.join(build, 'CMakeFiles', 'tool.dir')
+    os.makedirs(target_directory, exist_ok=True)
+    entries = [
+        {'directory': build, 'file': '/src/a.cpp',
+         'command': 'g++ %s -isystem /src/dep/msgpack-c/include -o a.o -c /src/a.cpp' % compile_flags},
+        {'directory': build, 'file': '/src/b.c', 'arguments': ['gcc', '-I/src/dep/libzmq/include', '-c', '/src/b.c']},
+        {'directory': build, 'file': '/src/c.cpp',
+         'command': 'g++ @CMakeFiles/tool.dir/includes_CXX.rsp -c /src/c.cpp'},
+    ]
+    with open(os.path.join(build, 'compile_commands.json'), 'w', encoding='utf-8') as output:
+        json.dump(entries, output)
+    with open(os.path.join(target_directory, 'includes_CXX.rsp'), 'w', encoding='utf-8') as output:
+        output.write('-DMSGPACK_NO_BOOST -isystem /src/dep/msgpack-c/include\n')
+    with open(os.path.join(target_directory, 'link.txt'), 'w', encoding='utf-8') as output:
+        output.write(link_line + '\n')
+    with open(os.path.join(target_directory, 'a.cpp.o.d'), 'w', encoding='utf-8') as output:
+        output.write('a.o: /src/a.cpp \\\n %s \\\n /usr/include/c++/7/vector /usr/include/stdio.h\n' % headers)
 
 
 def self_test():
@@ -357,6 +557,34 @@ def self_test():
         if len(found) != 1 or 'APP_VERSION_MAJOR' not in found[0]:
             failures.append('missing CMakeLists.txt: %r' % found)
 
+    # a build without Boost passes, each way Boost can come in fails
+    if not (is_boost_path('/usr/include/boost') and is_boost_path('C:/local/boost_1_83_0/include') and
+            is_boost_path('libboost_system-mt.a') and is_boost_path('-lboost_filesystem') and
+            not is_boost_path('/data/builds/boosted/dep/msgpack-c/include') and not is_boost_path('-lsodium')):
+        failures.append('is_boost_path')
+    with tempfile.TemporaryDirectory() as build:
+        write_fixture_build(build)
+        lines, found = check_no_boost(build)
+        if found or lines != ['compile_commands.json: 3 commands, 2 with the msgpack-c include directory',
+                              'link lines: 2', 'dependency files: 1, 2 headers']:
+            failures.append('build without Boost: %r %r' % (lines, found))
+        for arguments, expected in (
+                ({'compile_flags': ''}, 'a.cpp includes msgpack-c without MSGPACK_NO_BOOST'),
+                ({'compile_flags': '-DMSGPACK_NO_BOOST -DMSGPACK_USE_BOOST'},
+                 'a.cpp is compiled with MSGPACK_USE_BOOST'),
+                ({'compile_flags': '-DMSGPACK_NO_BOOST -I/usr/include/boost'},
+                 'a.cpp is compiled with the Boost include directory /usr/include/boost'),
+                ({'link_line': 'g++ a.o -o tool -lboost_system'}, 'links -lboost_system'),
+                ({'headers': '/usr/include/boost/optional.hpp'},
+                 'the sources include 1 Boost headers, the first is /usr/include/boost/optional.hpp')):
+            write_fixture_build(build, **arguments)
+            _, found = check_no_boost(build)
+            if not any(expected in failure for failure in found):
+                failures.append('build with Boost (%s): %r' % (expected, found))
+        os.remove(os.path.join(build, 'compile_commands.json'))
+        _, found = check_no_boost(build)
+        if not any('CMAKE_EXPORT_COMPILE_COMMANDS' in failure for failure in found):
+            failures.append('build without a compile database: %r' % found)
 
     # notify the user
     for failure in failures:
@@ -373,13 +601,20 @@ def main():
     parser.add_argument('--source-directory', default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                         help='root of the repository (default the repository of this tool)')
     parser.add_argument('--strict', action='store_true', help='a submodule that is not checked out is a failure')
+    parser.add_argument('--no-boost', metavar='BUILD_DIRECTORY',
+                        help='check a configured build directory for Boost instead of the versions')
     parser.add_argument('--self-test', action='store_true', help='run the built-in checks')
     arguments = parser.parse_args()
     if arguments.self_test:
         return self_test()
-    lines, failures = check(os.path.abspath(arguments.source_directory), arguments.strict)
-    failure_prefix = 'version mismatch'
-    success_text = 'versions match'
+    if arguments.no_boost is not None:
+        lines, failures = check_no_boost(os.path.abspath(arguments.no_boost))
+        failure_prefix = 'boost reachable'
+        success_text = 'no Boost header or library in this build'
+    else:
+        lines, failures = check(os.path.abspath(arguments.source_directory), arguments.strict)
+        failure_prefix = 'version mismatch'
+        success_text = 'versions match'
 
     # notify the user
     for line in lines:
