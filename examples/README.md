@@ -42,6 +42,7 @@ code 64. The runners check both answers of every example.
 | 17_poll_and_timers | L025 |  | Poll and Timers | zmq_poll over two sockets, zmq::timers and a clean stop on Ctrl-C | [guide](17_poll_and_timers.md), [source](17_poll_and_timers.cpp) |
 | 18_reactor | L026 | `--seconds SECONDS` | Reactor | The netcom Reactor and two GenericWorker threads, each with its own sockets and its own Reactor, and a timer on the Clock | [guide](18_reactor.md), [source](18_reactor.cpp) |
 | 19_monitor | L027 |  | Monitor | The monitor events of a server and a client that meet and part; with an ENDPOINT where nothing listens, reconnect intervals that double up to a maximum | [guide](19_monitor.md), [source](19_monitor.cpp) |
+| 20_msgpack_scalars | L030 |  | MessagePack Scalars | The bytes of nil, booleans, integers and floats in hex, one line each | [guide](20_msgpack_scalars.md), [source](20_msgpack_scalars.cpp) |
 
 ## Building the examples
 1. Open a terminal, on Windows PowerShell 7 with MinGW and Ninja on the path as README.md shows in the section "Building the project".
