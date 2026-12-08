@@ -359,6 +359,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_ApiMultipart.cpp
         tests/test_ApiRequestReply.cpp
         tests/test_ApiDealerRouter.cpp
+        tests/test_ApiPubSub.cpp
 
         tests/test_Context.cpp
         tests/test_Socket.cpp
