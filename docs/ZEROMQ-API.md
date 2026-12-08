@@ -45,7 +45,7 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 | `zmq_curve_keypair` | stable | `[ApiUtilities]` | L010 | - |
 | `zmq_curve_public` | stable | `[ApiUtilities]` | L010 | - |
 | `zmq_errno` | stable | `[ApiUtilities]` | L010 | 01 |
-| `zmq_has` | stable | `[ApiUtilities]` | L010 | - |
+| `zmq_has` | stable | `[ApiUtilities]` | L010 | 05 |
 | `zmq_sleep` | stable | `[ApiUtilities]` | L010 | - |
 | `zmq_stopwatch_intermediate` | stable | `[ApiUtilities]` | L010 | - |
 | `zmq_stopwatch_start` | stable | `[ApiUtilities]` | L010 | - |
@@ -71,6 +71,7 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 | `ZMQ_BLOCKY` | stable | `[ApiContext]` | L011 | 03 |
 | `ZMQ_IO_THREADS` | stable | `[ApiContext]` | L011 | 03 |
 | `ZMQ_IO_THREADS_DFLT` | stable | `[ApiContext]` | L011 | 03 |
+| `ZMQ_IPV6` | stable | `[ApiContext]`, `[ApiOptions]` | L011 | 03 |
 | `ZMQ_MAX_MSGSZ` | stable | `[ApiContext]` | L011 | 03 |
 | `ZMQ_MAX_SOCKETS` | stable | `[ApiContext]` | L011 | 03 |
 | `ZMQ_MAX_SOCKETS_DFLT` | stable | `[ApiContext]` | L011 | 03 |
@@ -146,11 +147,58 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 
 | Item | Status | Test tag | Lecture | Example |
 |------|--------|----------|---------|---------|
+| `zmq_bind` | stable | `[ApiContext]`, `[ApiTransport]` | L011 | 03 |
+| `zmq_connect` | stable | `[ApiContext]`, `[ApiTransport]` | L011 | 03 |
+| `zmq_disconnect` | stable | `[ApiTransport]` | L013 | 03 |
+| `zmq_unbind` | stable | `[ApiContext]`, `[ApiTransport]` | L011 | 03 |
 
 ## Socket options
 
 | Item | Status | Test tag | Lecture | Example |
 |------|--------|----------|---------|---------|
+| `ZMQ_BINDTODEVICE` | stable | `[ApiOptions]` | L013 | - |
+| `ZMQ_GSSAPI_NT_HOSTBASED` | stable | `[ApiOptions]` | L013 | - |
+| `ZMQ_GSSAPI_NT_USER_NAME` | stable | `[ApiOptions]` | L013 | - |
+| `ZMQ_GSSAPI_PLAINTEXT` | stable | `[ApiOptions]` | L013 | - |
+| `ZMQ_GSSAPI_PRINCIPAL` | stable | `[ApiOptions]` | L013 | - |
+| `ZMQ_GSSAPI_PRINCIPAL_NAMETYPE` | stable | `[ApiOptions]` | L013 | - |
+| `ZMQ_GSSAPI_SERVER` | stable | `[ApiOptions]` | L013 | - |
+| `ZMQ_GSSAPI_SERVICE_PRINCIPAL` | stable | `[ApiOptions]` | L013 | - |
+| `ZMQ_GSSAPI_SERVICE_PRINCIPAL_NAMETYPE` | stable | `[ApiOptions]` | L013 | - |
+| `ZMQ_LAST_ENDPOINT` | stable | `[ApiContext]`, `[ApiOptions]` | L011 | 03 |
+| `ZMQ_LINGER` | stable | `[ApiContext]`, `[ApiOptions]` | L011 | 03 |
+| `ZMQ_MECHANISM` | stable | `[ApiOptions]` | L013 | - |
+| `ZMQ_NULL` | stable | `[ApiOptions]` | L013 | - |
+| `ZMQ_SOCKS_PROXY` | stable | `[ApiOptions]` | L013 | - |
+| `ZMQ_THREAD_SAFE` | stable | `[ApiOptions]` | L013 | - |
+| `ZMQ_TYPE` | stable | `[ApiOptions]` | L013 | - |
+| `ZMQ_USE_FD` | stable | `[ApiOptions]` | L013 | - |
+| `ZMQ_VMCI_BUFFER_MAX_SIZE` | stable | `[ApiOptions]` | L013 | - |
+| `ZMQ_VMCI_BUFFER_MIN_SIZE` | stable | `[ApiOptions]` | L013 | - |
+| `ZMQ_VMCI_BUFFER_SIZE` | stable | `[ApiOptions]` | L013 | - |
+| `ZMQ_VMCI_CONNECT_TIMEOUT` | stable | `[ApiOptions]` | L013 | - |
+| `zmq_getsockopt` | stable | `[ApiOptions]` | L013 | - |
+| `zmq_setsockopt` | stable | `[ApiOptions]` | L013 | - |
+| `sockopt::bindtodevice` | stable | `[ApiOptions]` | L013 | - |
+| `sockopt::gssapi_plaintext` | stable | `[ApiOptions]` | L013 | - |
+| `sockopt::gssapi_principal` | stable | `[ApiOptions]` | L013 | - |
+| `sockopt::gssapi_principal_nametype` | stable | `[ApiOptions]` | L013 | - |
+| `sockopt::gssapi_server` | stable | `[ApiOptions]` | L013 | - |
+| `sockopt::gssapi_service_principal` | stable | `[ApiOptions]` | L013 | - |
+| `sockopt::gssapi_service_principal_nametype` | stable | `[ApiOptions]` | L013 | - |
+| `sockopt::ipv6` | stable | `[ApiOptions]` | L013 | 05 |
+| `sockopt::last_endpoint` | stable | `[ApiOptions]`, `[ApiTransport]` | L013 | 03 |
+| `sockopt::linger` | stable | `[ApiContext]`, `[ApiOptions]` | L011 | 03 |
+| `sockopt::mechanism` | stable | `[ApiOptions]` | L013 | - |
+| `sockopt::socket_type` | stable | `[ApiOptions]` | L013 | - |
+| `sockopt::socks_proxy` | stable | `[ApiOptions]` | L013 | - |
+| `sockopt::thread_safe` | stable | `[ApiOptions]` | L013 | - |
+| `sockopt::type` | stable | `[ApiOptions]` | L013 | - |
+| `sockopt::use_fd` | stable | `[ApiOptions]` | L013 | - |
+| `sockopt::vmci_buffer_max_size` | stable | `[ApiOptions]` | L013 | - |
+| `sockopt::vmci_buffer_min_size` | stable | `[ApiOptions]` | L013 | - |
+| `sockopt::vmci_buffer_size` | stable | `[ApiOptions]` | L013 | - |
+| `sockopt::vmci_connect_timeout` | stable | `[ApiOptions]` | L013 | - |
 
 ## Multipart messages
 
@@ -206,7 +254,13 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 
 | Item | Status | Test tag | Lecture | Example |
 |------|--------|----------|---------|---------|
+| `ZMQ_DELAY_ATTACH_ON_CONNECT` | deprecated | `[ApiOptions]` | L013 | - |
 | `ZMQ_FORWARDER` | deprecated | - | L131 | - |
+| `ZMQ_IPC_FILTER_GID` | deprecated | `[ApiOptions]` | L013 | - |
+| `ZMQ_IPC_FILTER_PID` | deprecated | `[ApiOptions]` | L013 | - |
+| `ZMQ_IPC_FILTER_UID` | deprecated | `[ApiOptions]` | L013 | - |
+| `ZMQ_IPV4ONLY` | deprecated | `[ApiOptions]` | L013 | - |
+| `ZMQ_NOBLOCK` | deprecated | `[ApiOptions]` | L013 | - |
 | `ZMQ_QUEUE` | deprecated | - | L131 | - |
 | `ZMQ_SRCFD` | deprecated | - | L131 | - |
 | `ZMQ_STREAMER` | deprecated | - | L131 | - |
