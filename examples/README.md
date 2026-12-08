@@ -49,6 +49,8 @@ code 64. The runners check both answers of every example.
 | 24_msgpack_stream_visitor | L035 |  | MessagePack Stream and Visitor | The streaming unpacker fed in chunks and a parse visitor that stops early | [guide](24_msgpack_stream_visitor.md), [source](24_msgpack_stream_visitor.cpp) |
 | 25_msgpack_define | L036 |  | MessagePack Define | MSGPACK_DEFINE as an array and as a map, each round trip checked by the program | [guide](25_msgpack_define.md), [source](25_msgpack_define.cpp) |
 | 26_msgpack_std_adaptors | L036 |  | MessagePack Standard Adaptors | The adaptors of the standard containers, std::optional and std::variant, checked round trips | [guide](26_msgpack_std_adaptors.md), [source](26_msgpack_std_adaptors.cpp) |
+| 27_msgpack_custom_adaptor | L037 |  | MessagePack Custom Adaptor | Adaptors for a strong id, money as extension 1 and an enum, checked round trips | [guide](27_msgpack_custom_adaptor.md), [source](27_msgpack_custom_adaptor.cpp) |
+| 28_msgpack_dynamic | L037 |  | MessagePack Dynamic | Dynamic objects of unknown layout walked by their type, checked round trips | [guide](28_msgpack_dynamic.md), [source](28_msgpack_dynamic.cpp) |
 
 ## Building the examples
 1. Open a terminal, on Windows PowerShell 7 with MinGW and Ninja on the path as README.md shows in the section "Building the project".
