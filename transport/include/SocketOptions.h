@@ -3,6 +3,8 @@
 
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
+#include <vector>
 
 #include "../../core/include/Settings.h"
 
@@ -19,7 +21,8 @@ struct SocketOptions
         = Settings::SOCKET_LINGER_TIMEOUT_MSEC; // wait for unsent messages on close, never infinite
     size_t maximumMessageSize = Settings::MaximumMessageSize; // largest incoming frame
 
-    bool routerMandatory = false; // unknown id: UNROUTABLE, full peer: WOULD_BLOCK or a wait
+    std::vector<uint8_t> routingId; // routing id of the socket, empty for a generated one
+    bool routerMandatory = false;   // unknown id: UNROUTABLE, full peer: WOULD_BLOCK or a wait
 
     bool ipv6 = false; // let TCP endpoints use IPv6 addresses
 };
