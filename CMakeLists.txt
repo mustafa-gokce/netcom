@@ -265,6 +265,8 @@ add_library(${PROJECT_NAME}_core_lib
     core/include/HostClock.h core/src/HostClock.cpp
     core/include/Utils.h core/src/Utils.cpp
     core/include/Endpoint.h core/src/Endpoint.cpp
+
+    core/include/CRC32.h core/src/CRC32.cpp
 )
 target_link_libraries(${PROJECT_NAME}_core_lib PRIVATE
     ${PROJECT_NAME}_settings
