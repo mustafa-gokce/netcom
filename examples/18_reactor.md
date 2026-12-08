@@ -103,4 +103,5 @@ An unknown option or argument, such as `build/netcom_example_18_reactor --unknow
 - `tests/test_Reactor.cpp`: the loop and the `STOP` of the thread pipe, with a `MockClock` instead of the time; `tests/test_Poller.cpp`: the poll status.
 - `tests/test_GenericWorker.cpp`: a worker that opens its sockets in its thread and refuses the main thread.
 - `tests/MockClock.h`: the clock of the tests, which only moves when a test advances it.
+- The workers of `WorkerPool` (example 31) and the `ControlServer` (example 33) are `GenericWorker` classes.
 - Lectures: L026 (this example) and L044 (the router server).
