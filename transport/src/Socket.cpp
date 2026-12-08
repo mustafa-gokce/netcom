@@ -727,6 +727,7 @@ Definitions::SocketStatusType Socket::applyOptions(const SocketOptions::SocketOp
         this->socket->set(zmq::sockopt::linger, lingerCount);
         this->socket->set(zmq::sockopt::maxmsgsize,
                           static_cast<int64_t>(socketOptions.maximumMessageSize));
+        this->socket->set(zmq::sockopt::ipv6, socketOptions.ipv6);
     }
 
     // option can not be applied, the socket type does not know it or libzmq refuses the value
