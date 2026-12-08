@@ -54,6 +54,7 @@ Packet Based Networking Library in Plain C++17 with ZeroMQ and MessagePack for L
 13. Run the tests with AddressSanitizer and UndefinedBehaviorSanitizer in `build-sanitizers`: `tools/run_sanitizer_test.sh`
 14. Run the tests three times with ThreadSanitizer in `build-thread-sanitizer`: `tools/run_thread_sanitizer_test.sh --repeat 3`
 15. Measure the line coverage of every library directory in `build-coverage`: `tools/run_coverage.sh`
+16. Fuzz every fuzz target for one minute each in `build-fuzz`: `fuzz/run_fuzzers.sh`
 
 ### Windows
 1. Open PowerShell 7 with the path of the build steps.
