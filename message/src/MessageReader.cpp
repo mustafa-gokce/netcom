@@ -445,6 +445,14 @@ Definitions::MessageStatusType MessageReader::open(const uint8_t *data, const si
         return Definitions::MessageStatusType::TOO_LARGE;
     }
 
+    // inspect the bytes without allocating an object
+    MessageInspector::MessageInspector messageInspector(this->messageLimits);
+    const Definitions::MessageStatusType inspectedMessageStatusType = messageInspector.inspect(data,
+                                                                                               size);
+    if (inspectedMessageStatusType != Definitions::MessageStatusType::DECODED) {
+        return inspectedMessageStatusType;
+    }
+
     // count the type byte in the extension limit as msgpack-c does
     size_t extensionSize = this->messageLimits.maximumExtensionSize;
     if (extensionSize < std::numeric_limits<size_t>::max()) {
