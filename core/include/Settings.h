@@ -14,8 +14,10 @@ constexpr size_t MaximumFrameCount = MAXIMUM_FRAME_COUNT;   // frames of one mes
 
 constexpr std::string_view LOOPBACK_ADDRESS = "127.0.0.1"; // address of this computer
 
-constexpr int IO_THREAD_COUNT = 1;         // I/O threads of a context
-constexpr int MAXIMUM_SOCKET_COUNT = 1023; // sockets of a context
+constexpr int IO_THREAD_COUNT = 1;            // I/O threads of a context
+constexpr int MAXIMUM_SOCKET_COUNT = 1023;    // sockets of a context
+constexpr int SEND_HIGH_WATER_MARK = 1000;    // queued outgoing messages of a peer
+constexpr int RECEIVE_HIGH_WATER_MARK = 1000; // queued incoming messages of a peer
 
 constexpr std::chrono::milliseconds POLL_PERIOD_MSEC = 100ms;            // longest wait of a poll
 constexpr std::chrono::milliseconds SOCKET_LINGER_TIMEOUT_MSEC = 1000ms; // wait for unsent output
