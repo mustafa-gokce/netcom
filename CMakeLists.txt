@@ -344,6 +344,7 @@ if (NETCOM_BUILD_BINARIES)
     add_example(22_msgpack_pack)
     add_example(23_msgpack_unpack)
     add_example(24_msgpack_stream_visitor)
+    add_example(25_msgpack_define)
 endif()
 
 # function to create a program executable from apps/FOLDER/programs/netcom_NAME.cpp and extra libraries
