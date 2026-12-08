@@ -4,6 +4,9 @@
 [submodule "dep/cppzmq"]
 	path = dep/cppzmq
 	url = https://github.com/zeromq/cppzmq.git
+[submodule "dep/msgpack-c"]
+	path = dep/msgpack-c
+	url = https://github.com/msgpack/msgpack-c.git
 [submodule "dep/libsodium-cmake"]
 	path = dep/libsodium-cmake
 	url = https://github.com/robinlinden/libsodium-cmake.git
