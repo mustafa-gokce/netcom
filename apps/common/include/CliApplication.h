@@ -6,6 +6,7 @@
 #include <string_view>
 #include <vector>
 
+#include "../../../message/include/Envelope.h"
 #include "../include/CommandLine.h"
 
 namespace netcom::CliApplication {
@@ -16,6 +17,7 @@ namespace netcom::CliApplication {
 enum class CommandType : uint8_t {
     UNKNOWN = 0,      // unknown command
     CAPABILITIES = 1, // print what the linked libzmq supports
+    DUMP = 7,         // print a MessagePack file as text
 };
 
 /*
@@ -27,6 +29,24 @@ std::string_view fromCommandType(CommandType commandType);
  * String to command type.
  */
 CommandType toCommandType(std::string_view commandType);
+
+/*
+ * Option type.
+ */
+enum class OptionType : uint8_t {
+    UNKNOWN = 0,   // unknown option
+    ENVELOPE = 12, // file of dump is an envelope
+};
+
+/*
+ * Option type to string.
+ */
+std::string_view fromOptionType(OptionType optionType);
+
+/*
+ * String to option type.
+ */
+OptionType toOptionType(std::string_view optionType);
 
 /*
  * Add the options of netcom_cli and the list of its commands to the option table.
@@ -62,6 +82,11 @@ public:
      */
     [[nodiscard]] int runCapabilities();
 
+    /*
+     * Print a MessagePack file as text, or as an envelope with its fields.
+     */
+    [[nodiscard]] int runDump(const std::string &path, bool envelopeWanted);
+
 public:
     /*
      * Get the lines that the commands printed, in their order.
@@ -73,6 +98,11 @@ private:
      * Print a line and keep it for the caller.
      */
     void addOutputLine(const std::string &line);
+
+    /*
+     * Print the fields of an envelope and the text of its body.
+     */
+    void addEnvelopeLines(const std::string &prefix, const Envelope::Envelope &envelope);
 
 private:
     std::vector<std::string> outputLines; // lines that the commands printed
