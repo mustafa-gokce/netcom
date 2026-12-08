@@ -350,6 +350,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_ApiMessage.cpp
 
         tests/test_Context.cpp
+        tests/test_Socket.cpp
 
         tests/test_CommandLine.cpp
         tests/test_CliApplication.cpp
