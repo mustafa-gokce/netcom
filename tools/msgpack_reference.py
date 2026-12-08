@@ -10,8 +10,8 @@
     python3 tools/msgpack_reference.py --repository DIRECTORY
     python3 tools/msgpack_reference.py --list
 
-The C++ library (msgpack-c) is the production implementation, this one cross-checks it and works from a
-shell without a build. It is written from the MessagePack specification
+The C++ library (msgpack-c behind MessageWriter and MessageReader) is the production implementation, this one
+cross-checks it and works from a shell without a build. It is written from the MessagePack specification
 (github.com/msgpack/msgpack/blob/master/spec.md) and shares no code with msgpack-c. The self-test checks it against
 byte strings typed from the specification, never against its own encoder alone.
 
@@ -34,6 +34,13 @@ LIMIT_EXCEEDED (depth, nodes, array, map, str, bin or ext limit), TRAILING_BYTES
 str, bin or ext is checked against the limit first and against the bytes that are left second, so a five byte message
 that declares four billion elements ends with LIMIT_EXCEEDED or TRUNCATED without allocating anything. A depth of 1 is
 one array or map, as msgpack-c's unpack_limit counts it.
+
+The same input in netcom's MessageReader (MessageStatusType of core/include/Definitions.h): TOO_LARGE, TRUNCATED,
+LIMIT_EXCEEDED and TRAILING_BYTES keep their names, INVALID_FORMAT is MALFORMED_PAYLOAD (msgpack::parse_error),
+INVALID_UTF8 and INVALID_TIMESTAMP pass msgpack-c's unpack and are refused by readString and readTimestamp. Two rules
+of msgpack-c differ from this decoder: a str, bin or ext is checked against its limit only once all its bytes have
+arrived (a truncated str above the limit is TRUNCATED there), and the ext limit counts the type byte (a fixext 16
+needs an ext limit of 17).
 """
 
 import argparse
