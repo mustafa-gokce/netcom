@@ -731,7 +731,11 @@ Definitions::SocketStatusType Socket::applyOptions(const SocketOptions::SocketOp
 {
     // durations must fit the integer options, so the linger timeout is never infinite
     int lingerCount = 0;
-    if (!getMillisecondCount(socketOptions.lingerTimeout, lingerCount)) {
+    int reconnectPeriodCount = 0;
+    int reconnectMaximumPeriodCount = 0;
+    if (!getMillisecondCount(socketOptions.lingerTimeout, lingerCount)
+        || !getMillisecondCount(socketOptions.reconnectPeriod, reconnectPeriodCount)
+        || !getMillisecondCount(socketOptions.reconnectMaximumPeriod, reconnectMaximumPeriodCount)) {
         // warn the user
         const std::string warningMessage = "Socket " + this->name
                                            + " can not take a negative or too long timeout";
@@ -759,6 +763,8 @@ Definitions::SocketStatusType Socket::applyOptions(const SocketOptions::SocketOp
         this->socket->set(zmq::sockopt::linger, lingerCount);
         this->socket->set(zmq::sockopt::maxmsgsize,
                           static_cast<int64_t>(socketOptions.maximumMessageSize));
+        this->socket->set(zmq::sockopt::reconnect_ivl, reconnectPeriodCount);
+        this->socket->set(zmq::sockopt::reconnect_ivl_max, reconnectMaximumPeriodCount);
         this->socket->set(zmq::sockopt::ipv6, socketOptions.ipv6);
 
         // routing id only when the socket has its own, libzmq generates one otherwise
