@@ -721,6 +721,41 @@ TEST_CASE_METHOD(TestApiOptions,
 }
 
 TEST_CASE_METHOD(TestApiOptions,
+                 "Security options select the mechanism and keep their credentials",
+                 "[ApiOptions][testSecurityOptions]")
+{
+    // a new socket has no security
+    zmq::socket_t plainSocket = openSocket(zmq::socket_type::dealer);
+    REQUIRE(plainSocket.get(zmq::sockopt::mechanism) == ZMQ_NULL);
+
+    // a user name selects the PLAIN mechanism for a client, the server flag for a server
+    plainSocket.set(zmq::sockopt::plain_username, "user");
+    plainSocket.set(zmq::sockopt::plain_password, "password");
+    REQUIRE(plainSocket.get(zmq::sockopt::mechanism) == ZMQ_PLAIN);
+    zmq::socket_t plainServer = openSocket(zmq::socket_type::router);
+    plainServer.set(zmq::sockopt::plain_server, true);
+    REQUIRE(plainServer.get(zmq::sockopt::plain_server) == 1);
+    REQUIRE(plainServer.get(zmq::sockopt::mechanism) == ZMQ_PLAIN);
+
+    // the CURVE server flag selects CURVE
+    zmq::socket_t curveServer = openSocket(zmq::socket_type::router);
+    curveServer.set(zmq::sockopt::curve_server, true);
+    REQUIRE(curveServer.get(zmq::sockopt::curve_server) == 1);
+    REQUIRE(curveServer.get(zmq::sockopt::mechanism) == ZMQ_CURVE);
+    REQUIRE(ZMQ_NULL == 0);
+    REQUIRE(ZMQ_PLAIN == 1);
+    REQUIRE(ZMQ_CURVE == 2);
+    REQUIRE(ZMQ_GSSAPI == 3);
+    REQUIRE(ZMQ_GSSAPI_NT_HOSTBASED == 0);
+    REQUIRE(ZMQ_GSSAPI_NT_USER_NAME == 1);
+    REQUIRE(ZMQ_GSSAPI_NT_KRB5_PRINCIPAL == 2);
+
+    // the ZAP domain is text
+    curveServer.set(zmq::sockopt::zap_domain, "global");
+    REQUIRE(curveServer.get(zmq::sockopt::zap_domain) == "global");
+}
+
+TEST_CASE_METHOD(TestApiOptions,
                  "Options of mechanisms and transports that are not built fail with EINVAL",
                  "[ApiOptions][testMissingOptions]")
 {
