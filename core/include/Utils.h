@@ -1,6 +1,7 @@
 #ifndef NETCOM_UTILS_H
 #define NETCOM_UTILS_H
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -26,6 +27,7 @@ void logDebug(const std::string &debugMessage);
  * Print a warning message with a timestamp to standard error.
  */
 void logWarning(const std::string &warningMessage);
+
 /*
  * Parse a decimal or 0x prefixed hexadecimal text to a 16 bit integer.
  * Get false when the text is no such number.
@@ -48,6 +50,13 @@ void logWarning(const std::string &warningMessage);
  * Get a value as decimal text with the decimal count.
  */
 [[nodiscard]] std::string getDecimalText(double value, int decimalCount);
+
+/*
+ * Get the bytes as space separated upper case hex text.
+ * Get the value as upper case hex text with the digit count, empty for more than 16 digits.
+ */
+[[nodiscard]] std::string getHexText(const uint8_t *data, size_t size);
+[[nodiscard]] std::string getHexText(uint64_t value, size_t digitCount);
 
 } // namespace netcom::Utils
 

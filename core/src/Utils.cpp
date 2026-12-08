@@ -175,4 +175,50 @@ std::string getDecimalText(const double value, const int decimalCount)
     return valueAsStream.str();
 }
 
+std::string getHexText(const uint8_t *data, const size_t size)
+{
+    // data must exist
+    if (data == nullptr) {
+        return {};
+    }
+
+    // iterate over the bytes
+    static constexpr size_t byteDigitCount = 2;
+    std::string dataAsHexText;
+    std::for_each(data, data + size, [&dataAsHexText](const uint8_t byte) {
+        // separate the bytes by a space
+        if (!dataAsHexText.empty()) {
+            dataAsHexText.push_back(' ');
+        }
+
+        // add the two hex digits of the byte
+        dataAsHexText += getHexText(byte, byteDigitCount);
+    });
+
+    // expose the hex text
+    return dataAsHexText;
+}
+
+std::string getHexText(const uint64_t value, const size_t digitCount)
+{
+    // digit count must fit the value
+    static constexpr size_t bitsPerDigit = 4;
+    static constexpr size_t maximumDigitCount = 2 * sizeof(uint64_t);
+    if (digitCount > maximumDigitCount) {
+        return {};
+    }
+
+    // add the digits from the highest one
+    static constexpr std::string_view hexDigits = "0123456789ABCDEF";
+    static constexpr uint64_t digitMask = 0xF;
+    std::string valueAsHexText;
+    for (size_t index = digitCount; index > 0; --index) {
+        const uint64_t digit = (value >> (bitsPerDigit * (index - 1))) & digitMask;
+        valueAsHexText.push_back(hexDigits[static_cast<size_t>(digit)]);
+    }
+
+    // expose the hex text
+    return valueAsHexText;
+}
+
 } // namespace netcom::Utils
