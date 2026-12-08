@@ -587,6 +587,14 @@ if (NETCOM_BUILD_TESTS)
         --reporter xml::out=test_results.xml
         --reporter console
     )
+
+    # the end to end script of netcom_cli runs real processes, it needs the program and the example it talks to
+    if (NOT WIN32 AND NETCOM_BUILD_BINARIES)
+        add_test(
+            NAME ${PROJECT_NAME}_cli_test
+            COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/tests/e2e/netcom_cli_test.sh ${PROJECT_BINARY_DIR}
+        )
+    endif()
 endif()
 
 # enable the warnings and the optimizers of the main project
