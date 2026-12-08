@@ -58,7 +58,9 @@ fields. The events are `listen`, `profile`, `set`, `control`, `control-error`, `
 `partition-end`, `listen-failed` and `stop`.
 
 `--bytes FILE` writes the forwarded bytes, one line per chunk: `SECONDS CONNECTION c2s|s2c HEX`.
-The bytes that a black hole swallowed are not in the byte log; the `drop` events count them.
+`python3 tools/zmtp_dissect.py build/relay.bytes` turns them into the greeting, the handshake commands, the
+heartbeats and the frames of ZMTP 3.0 and 3.1. The bytes that a black hole swallowed are not in the byte log; the
+`drop` events count them.
 
 ## What TCP can and cannot do
 
