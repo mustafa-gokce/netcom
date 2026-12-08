@@ -249,6 +249,26 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 
 | Item | Status | Test tag | Lecture | Example |
 |------|--------|----------|---------|---------|
+| `ZMQ_INVERT_MATCHING` | stable | `[ApiPubSub]`, `[ApiOptions]` | L017 | - |
+| `ZMQ_PUB` | stable | `[ApiPubSub]`, `[ApiOptions]` | L017 | 09 |
+| `ZMQ_SUB` | stable | `[ApiPubSub]`, `[ApiOptions]` | L017 | 09 |
+| `ZMQ_SUBSCRIBE` | stable | `[ApiPubSub]`, `[ApiOptions]` | L017 | 09 |
+| `ZMQ_UNSUBSCRIBE` | stable | `[ApiPubSub]`, `[ApiOptions]` | L017 | 10 |
+| `ZMQ_XPUB` | stable | `[ApiPubSub]`, `[ApiOptions]` | L017 | 10 |
+| `ZMQ_XPUB_MANUAL` | stable | `[ApiPubSub]`, `[ApiOptions]` | L017 | - |
+| `ZMQ_XPUB_NODROP` | stable | `[ApiPubSub]`, `[ApiOptions]` | L017 | - |
+| `ZMQ_XPUB_VERBOSE` | stable | `[ApiPubSub]`, `[ApiOptions]` | L017 | - |
+| `ZMQ_XPUB_VERBOSER` | stable | `[ApiPubSub]`, `[ApiOptions]` | L017 | 10 |
+| `ZMQ_XPUB_WELCOME_MSG` | stable | `[ApiPubSub]`, `[ApiOptions]` | L017 | - |
+| `ZMQ_XSUB` | stable | `[ApiPubSub]`, `[ApiOptions]` | L017 | - |
+| `sockopt::invert_matching` | stable | `[ApiPubSub]`, `[ApiOptions]` | L017 | - |
+| `sockopt::subscribe` | stable | `[ApiPubSub]`, `[ApiOptions]` | L017 | 09 |
+| `sockopt::unsubscribe` | stable | `[ApiPubSub]`, `[ApiOptions]` | L017 | 10 |
+| `sockopt::xpub_manual` | stable | `[ApiPubSub]`, `[ApiOptions]` | L017 | - |
+| `sockopt::xpub_nodrop` | stable | `[ApiPubSub]`, `[ApiOptions]` | L017 | - |
+| `sockopt::xpub_verbose` | stable | `[ApiPubSub]`, `[ApiOptions]` | L017 | - |
+| `sockopt::xpub_verboser` | stable | `[ApiPubSub]`, `[ApiOptions]` | L017 | 10 |
+| `sockopt::xpub_welcome_msg` | stable | `[ApiPubSub]`, `[ApiOptions]` | L017 | - |
 
 ## Pipeline and pair
 
