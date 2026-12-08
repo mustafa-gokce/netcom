@@ -443,6 +443,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_GenericWorker.cpp
         tests/test_Monitor.cpp
         tests/test_SleepFree.cpp
+        tests/test_MessageWriter.cpp
         tests/test_MessageReader.cpp
 
         tests/test_CommandLine.cpp
