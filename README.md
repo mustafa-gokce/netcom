@@ -52,6 +52,7 @@ Packet Based Networking Library in Plain C++17 with ZeroMQ and MessagePack for L
 11. Run the layout, comment, idiom, cppcheck and clang-tidy gates: `CPPCHECK=~/.local/cppcheck-2.22.0/bin/cppcheck tools/run_static_analysis.sh build`
 12. Run the tests with AddressSanitizer and UndefinedBehaviorSanitizer in `build-sanitizers`: `tools/run_sanitizer_test.sh`
 13. Run the tests three times with ThreadSanitizer in `build-thread-sanitizer`: `tools/run_thread_sanitizer_test.sh --repeat 3`
+14. Measure the line coverage of every library directory in `build-coverage`: `tools/run_coverage.sh`
 
 ### Windows
 1. Open PowerShell 7 with the path of the build steps.
