@@ -38,6 +38,7 @@ TEST_CASE_METHOD(TestSettings,
     REQUIRE(Settings::MaximumBinarySize == static_cast<size_t>(MAXIMUM_BINARY_SIZE));
     REQUIRE(Settings::MaximumExtensionSize == static_cast<size_t>(MAXIMUM_EXTENSION_SIZE));
     REQUIRE(Settings::MaximumNestingDepth == static_cast<size_t>(MAXIMUM_NESTING_DEPTH));
+    REQUIRE(Settings::MaximumPendingRequests == static_cast<size_t>(MAXIMUM_PENDING_REQUESTS));
 }
 
 TEST_CASE_METHOD(TestSettings,
@@ -72,6 +73,7 @@ TEST_CASE_METHOD(TestSettings,
         REQUIRE(Settings::MaximumBinarySize == static_cast<size_t>(768));
         REQUIRE(Settings::MaximumExtensionSize == static_cast<size_t>(16));
         REQUIRE(Settings::MaximumNestingDepth == static_cast<size_t>(4));
+        REQUIRE(Settings::MaximumPendingRequests == static_cast<size_t>(4));
     }
 
     // check the normal set as one consistent set
@@ -83,6 +85,7 @@ TEST_CASE_METHOD(TestSettings,
         REQUIRE(Settings::MaximumBinarySize == static_cast<size_t>(61440));
         REQUIRE(Settings::MaximumExtensionSize == static_cast<size_t>(16));
         REQUIRE(Settings::MaximumNestingDepth == static_cast<size_t>(8));
+        REQUIRE(Settings::MaximumPendingRequests == static_cast<size_t>(64));
     }
 }
 
@@ -94,6 +97,10 @@ TEST_CASE_METHOD(TestSettings,
     REQUIRE(Settings::POLL_PERIOD_MSEC > 0ms);
     REQUIRE(Settings::SOCKET_LINGER_TIMEOUT_MSEC >= 0ms);
     REQUIRE(Settings::REQUEST_TIMEOUT_MSEC > Settings::POLL_PERIOD_MSEC);
+
+    // check the retry durations
+    REQUIRE(Settings::RETRY_BASE_DELAY_MSEC > 0ms);
+    REQUIRE(Settings::RETRY_MAXIMUM_DELAY_MSEC >= Settings::RETRY_BASE_DELAY_MSEC);
 
     // check the liveness durations
     REQUIRE(Settings::HEARTBEAT_TIMEOUT_MSEC > Settings::HEARTBEAT_PERIOD_MSEC);
