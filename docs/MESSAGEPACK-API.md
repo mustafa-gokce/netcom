@@ -137,7 +137,7 @@ The pack function, the packer and the buffer family, tested in `tests/test_ApiMe
 
 ## Unpacking
 
-Unpacking, the object tree, the zone, the limits and the exceptions, tested in `tests/test_ApiMessagePackUnpack.cpp` and shown by example 23. `msgpack::unpack` copies str, bin and ext into the zone by default. The ext limit of `msgpack::unpack_limit` counts the type byte. Without limits a declared count such as `DD FF FF FF FF` makes the zone allocate for every element, which ends in `std::bad_alloc` on a usual machine and stops a sanitizer build.
+Unpacking, the object tree, the zone, the limits and the exceptions, tested in `tests/test_ApiMessagePackUnpack.cpp` and shown by example 23. `msgpack::unpack` copies str, bin and ext into the zone by default. The ext limit of `msgpack::unpack_limit` counts the type byte, so `MessageReader` passes the extension size plus one. Without limits a declared count such as `DD FF FF FF FF` makes the zone allocate for every element, which ends in `std::bad_alloc` on a usual machine and stops a sanitizer build.
 
 | Item | Status | Test tag | Lecture | Example |
 |------|--------|----------|---------|---------|
