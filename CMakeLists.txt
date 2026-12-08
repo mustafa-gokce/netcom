@@ -332,6 +332,7 @@ if (NETCOM_BUILD_BINARIES)
     add_example(15_backpressure)
     add_example(16_heartbeats)
     add_example(17_poll_and_timers)
+    add_example(18_reactor)
 endif()
 
 # function to create a program executable from apps/FOLDER/programs/netcom_NAME.cpp and extra libraries
