@@ -272,7 +272,7 @@ target_link_libraries(${PROJECT_NAME}_core_lib PRIVATE
 
 # create message library
 add_library(${PROJECT_NAME}_message_lib
-    message/include/MessageInspector.h
+    message/include/MessageInspector.h message/src/MessageInspector.cpp
     message/include/MessageWriter.h message/src/MessageWriter.cpp
     message/include/MessageReader.h message/src/MessageReader.cpp
 
