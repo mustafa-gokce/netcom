@@ -250,14 +250,23 @@ target_link_libraries(${PROJECT_NAME}_transport_lib PRIVATE
     ${PROJECT_NAME}_core_lib
 )
 
+# create interface library of the module libraries
+add_library(${PROJECT_NAME}_modules INTERFACE)
+target_link_libraries(${PROJECT_NAME}_modules INTERFACE
+    ${PROJECT_NAME}_core_lib
+    ${PROJECT_NAME}_transport_lib
+)
+
 # create the common library
 if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
     # create common library of the programs, the examples and the tests
     add_library(${PROJECT_NAME}_common_lib
         apps/common/include/CommonSettings.h apps/common/src/CommonSettings.cpp
+        apps/common/include/CommandLine.h apps/common/src/CommandLine.cpp
     )
     target_link_libraries(${PROJECT_NAME}_common_lib PRIVATE
         ${PROJECT_NAME}_settings
+        ${PROJECT_NAME}_modules
     )
 endif()
 
