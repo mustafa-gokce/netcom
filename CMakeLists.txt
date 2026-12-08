@@ -516,6 +516,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_MessageStreamReader.cpp
         tests/test_RequestClient.cpp
         tests/test_RouterServer.cpp
+        tests/test_WorkerSelector.cpp
         tests/test_WorkerPool.cpp
 
         tests/test_CommandLine.cpp
