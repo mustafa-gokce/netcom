@@ -169,6 +169,7 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 | `ZMQ_LINGER` | stable | `[ApiContext]`, `[ApiOptions]` | L011 | 03 |
 | `ZMQ_MECHANISM` | stable | `[ApiOptions]` | L013 | - |
 | `ZMQ_NULL` | stable | `[ApiOptions]` | L013 | - |
+| `ZMQ_RCVMORE` | stable | `[ApiOptions]`, `[ApiMultipart]` | L014 | 06 |
 | `ZMQ_SOCKS_PROXY` | stable | `[ApiOptions]` | L013 | - |
 | `ZMQ_THREAD_SAFE` | stable | `[ApiOptions]` | L013 | - |
 | `ZMQ_TYPE` | stable | `[ApiOptions]` | L013 | - |
@@ -190,6 +191,7 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 | `sockopt::last_endpoint` | stable | `[ApiOptions]`, `[ApiTransport]` | L013 | 03 |
 | `sockopt::linger` | stable | `[ApiContext]`, `[ApiOptions]` | L011 | 03 |
 | `sockopt::mechanism` | stable | `[ApiOptions]` | L013 | - |
+| `sockopt::rcvmore` | stable | `[ApiOptions]`, `[ApiMultipart]` | L014 | 06 |
 | `sockopt::socket_type` | stable | `[ApiOptions]` | L013 | - |
 | `sockopt::socks_proxy` | stable | `[ApiOptions]` | L013 | - |
 | `sockopt::thread_safe` | stable | `[ApiOptions]` | L013 | - |
@@ -204,6 +206,12 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 
 | Item | Status | Test tag | Lecture | Example |
 |------|--------|----------|---------|---------|
+| `decode` | stable | `[ApiMultipart]` | L014 | 06 |
+| `encode` | stable | `[ApiMultipart]` | L014 | 06 |
+| `multipart_t` | stable | `[ApiMultipart]` | L014 | 06 |
+| `recv_multipart` | stable | `[ApiMultipart]` | L014 | 06 |
+| `recv_multipart_n` | stable | `[ApiMultipart]` | L014 | 06 |
+| `send_multipart` | stable | `[ApiMultipart]` | L014 | 06 |
 
 ## Request and reply
 
