@@ -32,6 +32,44 @@ TEST_CASE_METHOD(TestSettings,
     // check every limit against its build value
     REQUIRE(Settings::MaximumMessageSize == static_cast<size_t>(MAXIMUM_MESSAGE_SIZE));
     REQUIRE(Settings::MaximumFrameCount == static_cast<size_t>(MAXIMUM_FRAME_COUNT));
+    REQUIRE(Settings::MaximumArraySize == static_cast<size_t>(MAXIMUM_ARRAY_SIZE));
+    REQUIRE(Settings::MaximumMapSize == static_cast<size_t>(MAXIMUM_MAP_SIZE));
+    REQUIRE(Settings::MaximumStringSize == static_cast<size_t>(MAXIMUM_STRING_SIZE));
+    REQUIRE(Settings::MaximumBinarySize == static_cast<size_t>(MAXIMUM_BINARY_SIZE));
+    REQUIRE(Settings::MaximumExtensionSize == static_cast<size_t>(MAXIMUM_EXTENSION_SIZE));
+    REQUIRE(Settings::MaximumNestingDepth == static_cast<size_t>(MAXIMUM_NESTING_DEPTH));
+}
+
+TEST_CASE_METHOD(TestSettings,
+                 "Message limits are the normal or the small set",
+                 "[Settings][testLimitSet]")
+{
+    // check the size of one frame against the two sets of the builds
+    const bool normalLimits = Settings::MaximumMessageSize == static_cast<size_t>(65536);
+    const bool smallLimits = Settings::MaximumMessageSize == static_cast<size_t>(1024);
+    REQUIRE_FALSE(normalLimits == smallLimits);
+
+    // check the small set as one consistent set
+    if (smallLimits) {
+        REQUIRE(Settings::MaximumFrameCount == static_cast<size_t>(4));
+        REQUIRE(Settings::MaximumArraySize == static_cast<size_t>(16));
+        REQUIRE(Settings::MaximumMapSize == static_cast<size_t>(8));
+        REQUIRE(Settings::MaximumStringSize == static_cast<size_t>(128));
+        REQUIRE(Settings::MaximumBinarySize == static_cast<size_t>(768));
+        REQUIRE(Settings::MaximumExtensionSize == static_cast<size_t>(16));
+        REQUIRE(Settings::MaximumNestingDepth == static_cast<size_t>(4));
+    }
+
+    // check the normal set as one consistent set
+    if (normalLimits) {
+        REQUIRE(Settings::MaximumFrameCount == static_cast<size_t>(8));
+        REQUIRE(Settings::MaximumArraySize == static_cast<size_t>(4096));
+        REQUIRE(Settings::MaximumMapSize == static_cast<size_t>(64));
+        REQUIRE(Settings::MaximumStringSize == static_cast<size_t>(4096));
+        REQUIRE(Settings::MaximumBinarySize == static_cast<size_t>(61440));
+        REQUIRE(Settings::MaximumExtensionSize == static_cast<size_t>(16));
+        REQUIRE(Settings::MaximumNestingDepth == static_cast<size_t>(8));
+    }
 }
 
 TEST_CASE_METHOD(TestSettings,
