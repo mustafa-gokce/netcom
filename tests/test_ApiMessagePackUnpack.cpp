@@ -3,6 +3,7 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <new>
 #include <optional>
 #include <sstream>
 #include <stdexcept>
@@ -13,6 +14,7 @@
 #include <catch2/catch_all.hpp>
 #include <msgpack.hpp>
 
+#include "../core/include/Settings.h"
 #include "../core/include/Utils.h"
 
 #if not defined(MSGPACK_NO_BOOST)
@@ -53,6 +55,25 @@ public:
     ~TestApiMessagePackUnpack() = default;
 
     /*
+     * Get whether the address or the thread sanitizer is on, both stop the process on a huge allocation.
+     */
+    [[nodiscard]] static bool isSanitizerOn()
+    {
+        // GCC and recent Clang define the macros, older Clang answers through __has_feature
+#if defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_THREAD__)
+        return true;
+#elif defined(__has_feature)
+#if __has_feature(address_sanitizer) || __has_feature(thread_sanitizer)
+        return true;
+#else
+        return false;
+#endif
+#else
+        return false;
+#endif
+    }
+
+    /*
      * Get the bytes as upper case hex text.
      */
     [[nodiscard]] static std::string getHex(const std::string &bytes)
@@ -81,6 +102,20 @@ public:
 
         // expose the bytes
         return bytes;
+    }
+
+    /*
+     * Get the limits that the netcom reader gives to the unpacker, the ext limit counts the type byte.
+     */
+    [[nodiscard]] static msgpack::unpack_limit getNetcomLimit()
+    {
+        // expose the limits of the build settings
+        return msgpack::unpack_limit(Settings::MaximumArraySize,
+                                     Settings::MaximumMapSize,
+                                     Settings::MaximumStringSize,
+                                     Settings::MaximumBinarySize,
+                                     Settings::MaximumExtensionSize + 1,
+                                     Settings::MaximumNestingDepth);
     }
 
     /*
@@ -752,6 +787,107 @@ TEST_CASE_METHOD(TestApiMessagePackUnpack,
 }
 
 TEST_CASE_METHOD(TestApiMessagePackUnpack,
+                 "The default limits are 0xFFFFFFFF, which means none",
+                 "[ApiMessagePackUnpack][testDefaultLimits]")
+{
+    // read the six values of a default limit
+    const msgpack::unpack_limit defaultLimit;
+    REQUIRE(defaultLimit.array() == static_cast<size_t>(0xFFFFFFFF));
+    REQUIRE(defaultLimit.map() == static_cast<size_t>(0xFFFFFFFF));
+    REQUIRE(defaultLimit.str() == static_cast<size_t>(0xFFFFFFFF));
+    REQUIRE(defaultLimit.bin() == static_cast<size_t>(0xFFFFFFFF));
+    REQUIRE(defaultLimit.ext() == static_cast<size_t>(0xFFFFFFFF));
+    REQUIRE(defaultLimit.depth() == static_cast<size_t>(0xFFFFFFFF));
+
+    // read the limit that the build gives to the reader, the ext limit with its type byte
+    const msgpack::unpack_limit netcomLimit = getNetcomLimit();
+    REQUIRE(netcomLimit.array() == Settings::MaximumArraySize);
+    REQUIRE(netcomLimit.map() == Settings::MaximumMapSize);
+    REQUIRE(netcomLimit.str() == Settings::MaximumStringSize);
+    REQUIRE(netcomLimit.bin() == Settings::MaximumBinarySize);
+    REQUIRE(netcomLimit.ext() == Settings::MaximumExtensionSize + 1);
+    REQUIRE(netcomLimit.depth() == Settings::MaximumNestingDepth);
+
+    // without a limit even a very deep nesting unpacks
+    std::string deep(100000, static_cast<char>(0x91));
+    deep.push_back(static_cast<char>(0x01));
+    const msgpack::object_handle deepHandle = msgpack::unpack(deep.data(), deep.size());
+    REQUIRE(deepHandle.get().type == msgpack::type::object_type::ARRAY);
+
+    // the limit of the reader stops the same input at the depth that the build allows
+    REQUIRE_THROWS_AS(msgpack::unpack(deep.data(), deep.size(), nullptr, nullptr, netcomLimit),
+                      msgpack::depth_size_overflow);
+}
+
+TEST_CASE_METHOD(
+    TestApiMessagePackUnpack,
+    "Array and map counts meet the limit at once, str, bin and ext lengths with their bytes",
+    "[ApiMessagePackUnpack][testDeclaredSizes]")
+{
+    // an array of four billion elements in five bytes: the limit stops it before any allocation
+    const std::string hugeArray = getBytes("DD FF FF FF FF");
+    REQUIRE_THROWS_AS(msgpack::unpack(hugeArray.data(),
+                                      hugeArray.size(),
+                                      nullptr,
+                                      nullptr,
+                                      getNetcomLimit()),
+                      msgpack::array_size_overflow);
+
+    // the same for a map
+    const std::string hugeMap = getBytes("DF FF FF FF FF");
+    REQUIRE_THROWS_AS(msgpack::unpack(hugeMap.data(),
+                                      hugeMap.size(),
+                                      nullptr,
+                                      nullptr,
+                                      getNetcomLimit()),
+                      msgpack::map_size_overflow);
+
+    // a huge str, bin or ext header without its bytes is incomplete, its limit waits for the bytes
+    const std::string hugeStr = getBytes("DB FF FF FF FF");
+    REQUIRE_THROWS_AS(msgpack::unpack(hugeStr.data(),
+                                      hugeStr.size(),
+                                      nullptr,
+                                      nullptr,
+                                      getNetcomLimit()),
+                      msgpack::insufficient_bytes);
+    const std::string hugeBin = getBytes("C6 FF FF FF FF");
+    REQUIRE_THROWS_AS(msgpack::unpack(hugeBin.data(),
+                                      hugeBin.size(),
+                                      nullptr,
+                                      nullptr,
+                                      getNetcomLimit()),
+                      msgpack::insufficient_bytes);
+    const std::string hugeExt = getBytes("C9 FF FF FF FF 01");
+    REQUIRE_THROWS_AS(msgpack::unpack(hugeExt.data(),
+                                      hugeExt.size(),
+                                      nullptr,
+                                      nullptr,
+                                      getNetcomLimit()),
+                      msgpack::insufficient_bytes);
+}
+
+TEST_CASE_METHOD(TestApiMessagePackUnpack,
+                 "Without limits an array of four billion elements ends in bad_alloc",
+                 "[ApiMessagePackUnpack][testHugeCountWithoutLimits]")
+{
+    // the default limit allows the count, so the zone asks for memory that does not exist
+    const std::string hugeArray = getBytes("DD FF FF FF FF");
+
+    // a sanitizer stops the process on such an allocation instead of throwing
+    if (!isSanitizerOn()) {
+        REQUIRE_THROWS_AS(msgpack::unpack(hugeArray.data(), hugeArray.size()), std::bad_alloc);
+    }
+
+    // with the limits of the build the same bytes are an array_size_overflow
+    REQUIRE_THROWS_AS(msgpack::unpack(hugeArray.data(),
+                                      hugeArray.size(),
+                                      nullptr,
+                                      nullptr,
+                                      getNetcomLimit()),
+                      msgpack::array_size_overflow);
+}
+
+TEST_CASE_METHOD(TestApiMessagePackUnpack,
                  "The ext limit counts the type byte of the extension",
                  "[ApiMessagePackUnpack][testExtensionLimitCountsTypeByte]")
 {
@@ -765,4 +901,35 @@ TEST_CASE_METHOD(TestApiMessagePackUnpack,
                 .get()
                 .via.ext.size
             == static_cast<uint32_t>(16));
+}
+
+TEST_CASE_METHOD(
+    TestApiMessagePackUnpack,
+    "An array with exactly the maximum number of elements passes and one more is refused",
+    "[ApiMessagePackUnpack][testWideInputWithLimits]")
+{
+    // unpack an array with exactly the maximum number of elements, the count fits an array 16 header
+    REQUIRE(Settings::MaximumArraySize < static_cast<size_t>(0xFFFF));
+    std::string bytes = getBytes("DC");
+    bytes.push_back(static_cast<char>((Settings::MaximumArraySize >> 8) & 0xFF));
+    bytes.push_back(static_cast<char>(Settings::MaximumArraySize & 0xFF));
+    bytes.append(Settings::MaximumArraySize, static_cast<char>(0xC0));
+    const msgpack::object_handle handle = msgpack::unpack(bytes.data(),
+                                                          bytes.size(),
+                                                          nullptr,
+                                                          nullptr,
+                                                          getNetcomLimit());
+    REQUIRE(handle.get().via.array.size == static_cast<uint32_t>(Settings::MaximumArraySize));
+
+    // one element more is refused
+    std::string tooMany = getBytes("DC");
+    tooMany.push_back(static_cast<char>(((Settings::MaximumArraySize + 1) >> 8) & 0xFF));
+    tooMany.push_back(static_cast<char>((Settings::MaximumArraySize + 1) & 0xFF));
+    tooMany.append(Settings::MaximumArraySize + 1, static_cast<char>(0xC0));
+    REQUIRE_THROWS_AS(msgpack::unpack(tooMany.data(),
+                                      tooMany.size(),
+                                      nullptr,
+                                      nullptr,
+                                      getNetcomLimit()),
+                      msgpack::array_size_overflow);
 }
