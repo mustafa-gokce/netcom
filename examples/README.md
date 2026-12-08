@@ -40,6 +40,7 @@ code 64. The runners check both answers of every example.
 | 15_backpressure | L023 |  | Backpressure | High-water marks, a non-blocking send that returns WOULD_BLOCK and the conflate option | [guide](15_backpressure.md), [source](15_backpressure.cpp) |
 | 16_heartbeats | L024 |  | Heartbeats | ZMTP heartbeats, the handshake timeout and a dead peer found without application traffic | [guide](16_heartbeats.md), [source](16_heartbeats.cpp) |
 | 17_poll_and_timers | L025 |  | Poll and Timers | zmq_poll over two sockets, zmq::timers and a clean stop on Ctrl-C | [guide](17_poll_and_timers.md), [source](17_poll_and_timers.cpp) |
+| 18_reactor | L026 | `--seconds SECONDS` | Reactor | The netcom Reactor and two GenericWorker threads, each with its own sockets and its own Reactor, and a timer on the Clock | [guide](18_reactor.md), [source](18_reactor.cpp) |
 
 ## Building the examples
 1. Open a terminal, on Windows PowerShell 7 with MinGW and Ninja on the path as README.md shows in the section "Building the project".
