@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <fstream>
+#include <future>
 #include <memory>
 #include <string>
 #include <vector>
@@ -14,9 +15,14 @@
 #include "../apps/common/include/CommandLine.h"
 #include "../apps/common/include/CommonSettings.h"
 #include "../core/include/Definitions.h"
+#include "../core/include/HostClock.h"
+#include "../core/include/Settings.h"
 #include "../core/include/Utils.h"
 #include "../message/include/ControlMessages.h"
 #include "../message/include/Envelope.h"
+#include "../tests/TestSupport.h"
+#include "../transport/include/Context.h"
+#include "../transport/include/Socket.h"
 
 using namespace std::chrono_literals;
 using namespace netcom;
@@ -28,12 +34,18 @@ public:
      * Command line application test fixture.
      */
     TestCliApplication()
-        : cliApplication(nullptr)
+        : hostClock()
+        , context(nullptr)
+        , cliApplication(nullptr)
         , commandLine("netcom_cli", "1.0.0")
         , paths()
     {
+        // initialize context
+        this->context.reset(new Context::Context());
+
         // initialize application
-        this->cliApplication.reset(new CliApplication::CliApplication());
+        this->cliApplication.reset(
+            new CliApplication::CliApplication(*this->context, this->hostClock));
 
         // initialize the option table
         CliApplication::addOptions(this->commandLine);
@@ -47,6 +59,12 @@ public:
 
         // close application
         this->cliApplication.reset(nullptr);
+
+        // close context
+        this->context.reset(nullptr);
+
+        // keep the process running for the next tests
+        Utils::setRunning(true);
     }
 
     /*
@@ -83,6 +101,27 @@ public:
     }
 
     /*
+     * Get a TCP endpoint with a port that the system gave and that was given back.
+     */
+    [[nodiscard]] std::string getFreeEndpoint()
+    {
+        // bind the wildcard endpoint in a context of its own and read the port
+        Context::Context reserverContext;
+        Socket::Socket socket(reserverContext, Definitions::SocketType::PULL, "port reserver");
+        REQUIRE(socket.open() == Definitions::SocketStatusType::OPENED);
+        REQUIRE(socket.bind(TestSupport::getWildcardEndpoint())
+                == Definitions::SocketStatusType::BOUND);
+        const std::string endpoint = socket.getLastEndpoint();
+
+        // the endpoint is free again when the context is terminated
+        socket.close();
+        reserverContext.shutdown();
+
+        // expose the endpoint
+        return endpoint;
+    }
+
+    /*
      * Parse the arguments and run the command of the application.
      */
     [[nodiscard]] int runCommand(const std::vector<std::string> &arguments)
@@ -96,6 +135,19 @@ public:
         return this->cliApplication->run(this->commandLine);
     }
 
+    /*
+     * Get whether a line of the output starts with the text.
+     */
+    [[nodiscard]] static bool getLineStartsWith(const std::vector<std::string> &lines,
+                                                const std::string &text)
+    {
+        // search the lines
+        return std::any_of(lines.cbegin(), lines.cend(), [&text](const std::string &line) {
+            // compare the start of the line
+            return line.compare(0, text.size(), text) == 0;
+        });
+    }
+
     // delete copy and move operators
     TestCliApplication(const TestCliApplication &other) = delete;
     TestCliApplication &operator=(const TestCliApplication &other) = delete;
@@ -103,6 +155,8 @@ public:
     TestCliApplication &operator=(TestCliApplication &&other) noexcept = delete;
 
 protected:
+    HostClock::HostClock hostClock;                                 // clock of the application
+    std::unique_ptr<Context::Context> context;                      // context of the sockets
     std::unique_ptr<CliApplication::CliApplication> cliApplication; // application under test
     CommandLine::CommandLine commandLine; // option table of the application
     std::vector<std::string> paths;       // files that the test removes

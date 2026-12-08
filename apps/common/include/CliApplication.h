@@ -1,12 +1,18 @@
 #ifndef NETCOM_CLI_APPLICATION_H
 #define NETCOM_CLI_APPLICATION_H
 
+#include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "../../../core/include/Clock.h"
+#include "../../../core/include/Definitions.h"
 #include "../../../message/include/Envelope.h"
+#include "../../../patterns/include/SubscriberHandler.h"
+#include "../../../transport/include/Context.h"
 #include "../include/CommandLine.h"
 
 namespace netcom::CliApplication {
@@ -17,6 +23,8 @@ namespace netcom::CliApplication {
 enum class CommandType : uint8_t {
     UNKNOWN = 0,      // unknown command
     CAPABILITIES = 1, // print what the linked libzmq supports
+    SEND = 5,         // send heartbeat messages
+    LISTEN = 6,       // print received publications or messages
     DUMP = 7,         // print a MessagePack file as text
 };
 
@@ -35,6 +43,11 @@ CommandType toCommandType(std::string_view commandType);
  */
 enum class OptionType : uint8_t {
     UNKNOWN = 0,   // unknown option
+    TOPIC = 3,     // topic of the publications of send
+    COUNT = 4,     // messages that send sends
+    WAIT = 5,      // wait of send for the first subscription
+    LIMIT = 8,     // publications after which listen ends
+    SECONDS = 9,   // run time after which listen ends
     ENVELOPE = 12, // file of dump is an envelope
 };
 
@@ -53,15 +66,41 @@ OptionType toOptionType(std::string_view optionType);
  */
 void addOptions(CommandLine::CommandLine &commandLine);
 
-class CliApplication final
+/*
+ * Options of the listen command.
+ */
+struct ListenOptions
+{
+    Definitions::SocketType socketType = Definitions::SocketType::UNKNOWN; // SUB or PULL
+    std::string endpoint;    // endpoint that the listener connects to or binds
+    std::string prefix;      // topic prefix of a subscriber, empty for every topic
+    uint64_t limitCount = 0; // publications after which the listener ends, zero for no limit
+    uint64_t seconds = 0;    // run time after which the listener ends, zero for no limit
+};
+
+/*
+ * Options of the send command.
+ */
+struct SendOptions
+{
+    Definitions::SocketType socketType = Definitions::SocketType::UNKNOWN; // PUB or PUSH
+    std::string endpoint; // endpoint that the sender binds or connects to
+    std::string text;     // name that the heartbeat messages carry
+    std::string topic;    // topic of the publications
+    uint64_t count = 1;   // messages to send
+    std::chrono::milliseconds wait
+        = std::chrono::milliseconds::zero(); // wait for the first subscription
+};
+
+class CliApplication final : public SubscriberHandler::SubscriberHandler
 {
 public:
     /*
      * The commands of netcom_cli: capabilities, keygen, ping, control, send, listen and dump.
      * Each command prints its result lines, keeps them for the caller and gets 0 for success, 1 for a failed run and 64 for misuse.
      */
-    CliApplication();
-    ~CliApplication();
+    explicit CliApplication(Context::Context &context, const Clock::Clock &clock);
+    ~CliApplication() final;
 
     // delete copy constructor and copy assignment operator
     CliApplication(const CliApplication &) = delete;
@@ -83,15 +122,45 @@ public:
     [[nodiscard]] int runCapabilities();
 
     /*
+     * Send heartbeat messages through a publisher or a pusher.
+     */
+    [[nodiscard]] int runSend(const SendOptions &sendOptions);
+
+    /*
+     * Receive publications through a subscriber or messages through a puller and print them with the gaps.
+     */
+    [[nodiscard]] int runListen(const ListenOptions &listenOptions);
+
+    /*
      * Print a MessagePack file as text, or as an envelope with its fields.
      */
     [[nodiscard]] int runDump(const std::string &path, bool envelopeWanted);
+
+    /*
+     * Listen for a publication that the subscriber received.
+     */
+    void onReceivedPublication(const std::string &topic, const Envelope::Envelope &envelope) final;
+
+    /*
+     * Listen for a gap in the sequence of a topic.
+     */
+    void onReceivedGap(const std::string &topic, uint64_t firstMissing, uint64_t lastMissing) final;
 
 public:
     /*
      * Get the lines that the commands printed, in their order.
      */
     [[nodiscard]] const std::vector<std::string> &getOutputLines() const;
+
+    /*
+     * Get the number of publications and messages that the listener received.
+     */
+    [[nodiscard]] uint64_t getReceivedCount() const;
+
+    /*
+     * Get the number of publications that the listener missed.
+     */
+    [[nodiscard]] uint64_t getMissedCount() const;
 
 private:
     /*
@@ -104,8 +173,18 @@ private:
      */
     void addEnvelopeLines(const std::string &prefix, const Envelope::Envelope &envelope);
 
+    /*
+     * Count one received publication or message and print it.
+     */
+    void addReceived(const std::string &topic, const Envelope::Envelope &envelope);
+
 private:
+    Context::Context &context;            // reference to context
+    const Clock::Clock &clock;            // reference for clock
     std::vector<std::string> outputLines; // lines that the commands printed
+    uint64_t receivedCount;               // publications and messages that the listener received
+    uint64_t missedCount;                 // publications that the listener missed
+    std::chrono::milliseconds listenStartTime; // steady time at which the listener started
 };
 
 } // namespace netcom::CliApplication

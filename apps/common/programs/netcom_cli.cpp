@@ -1,5 +1,8 @@
 #include <string>
 
+#include "../../../core/include/HostClock.h"
+#include "../../../core/include/Utils.h"
+#include "../../../transport/include/Context.h"
 #include "../include/CliApplication.h"
 #include "../include/CommandLine.h"
 
@@ -21,7 +24,14 @@ int main(int argc, char *argv[])
         return exitCode;
     }
 
+    // a Ctrl-C ends a listener like its limit does
+    Utils::installStopHandlers();
+
+    // the context is declared first, so it is destroyed after every socket
+    Context::Context context;
+    HostClock::HostClock clock;
+    CliApplication::CliApplication cliApplication(context, clock);
+
     // run the command
-    CliApplication::CliApplication cliApplication;
     return cliApplication.run(commandLine);
 }
