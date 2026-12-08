@@ -83,6 +83,8 @@ jobs:
             fi
           done
           echo "programs with help: $count"
+      - name: Run every example
+        run: tools/run_examples.sh build-debug
       - name: End to end smoke of every script
         run: |
           shopt -s nullglob
@@ -169,6 +171,8 @@ jobs:
             --reporter console
       - name: Capabilities of the linked libraries
         run: build-debug/netcom_test '[Capability]' --order decl --reporter console
+      - name: Run every example
+        run: tools/run_examples.sh build-debug
       - name: End to end smoke of every script
         run: |
           shopt -s nullglob
@@ -271,6 +275,13 @@ jobs:
         with:
           # put this Python ahead of the one that MinGW 7.3.0 brings for its debugger
           python-version: '3.12'
+      - name: Run every example
+        run: |
+          pwsh -NoProfile -File tools/run_examples.ps1 build-debug 2>&1 | Tee-Object -Variable output
+          if ($LASTEXITCODE -ne 0) {
+            $output | Select-Object -Last 30 | ForEach-Object { Write-Output "::error::$_" }
+            exit 1
+          }
       - name: End to end smoke of every PowerShell twin
         run: |
           $scripts = @()
@@ -351,7 +362,7 @@ jobs:
         with:
           path: .ccache
           key: ccache-sanitizers-${{ steps.dependencies.outputs.pins }}
-      - name: Unit tests with AddressSanitizer and UndefinedBehaviorSanitizer
+      - name: Unit tests and examples with AddressSanitizer and UndefinedBehaviorSanitizer
         run: tools/run_sanitizer_test.sh --build-dir build-sanitizers
       - name: End to end smoke of every script with AddressSanitizer and UndefinedBehaviorSanitizer
         run: |
@@ -390,7 +401,7 @@ jobs:
         with:
           path: .ccache
           key: ccache-thread-sanitizer-${{ steps.dependencies.outputs.pins }}
-      - name: Unit tests three times with ThreadSanitizer
+      - name: Unit tests and threaded examples three times with ThreadSanitizer
         run: tools/run_thread_sanitizer_test.sh --build-dir build-thread-sanitizer --repeat 3
 
   static-analysis:
@@ -444,6 +455,17 @@ jobs:
             exit 0
           fi
           python3 tools/check_submodules.py --strict
+      - name: Check that every stable API item has a test
+        run: |
+          if [ ! -e tools/check_api_coverage.py ]; then
+            echo "skipped: tools/check_api_coverage.py does not exist yet"
+            exit 0
+          fi
+          if [ ! -e docs/ZEROMQ-API.md ] && [ ! -e docs/MESSAGEPACK-API.md ]; then
+            echo "skipped: docs/ZEROMQ-API.md and docs/MESSAGEPACK-API.md do not exist yet"
+            exit 0
+          fi
+          python3 tools/check_api_coverage.py
       - name: Show the help of every tool
         run: |
           shopt -s nullglob
