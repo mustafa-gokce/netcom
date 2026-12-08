@@ -1,4 +1,4 @@
-"""Check the MessagePack and ZeroMQ wire of netcom against pip msgpack and pyzmq.
+"""Check the MessagePack, journal and ZeroMQ wire of netcom against pip msgpack and pyzmq.
 
     build/venv/bin/python tools/interop/interop_test.py BUILD_DIRECTORY
 
@@ -20,6 +20,8 @@ and writes the same bytes:
                         layouts and before 1970, an unknown extension type, non-ASCII strings
     python surprises    tuple becomes list, float 32 becomes float 64, strict_map_key, the decoder limits, duplicate
                         map keys and integers above 64 bits; each case passes when Python behaves as described
+    journal             files of netcom_example_29_message_journal read by pip msgpack and binascii.crc32, and files of
+                        pip msgpack read and continued by the example, a torn tail included
     zeromq others       DEALER/ROUTER, PUB/SUB and CURVE are not written yet, they report skipped with the reason
 
 Every case prints ok, FAILED with the reason, or skipped with the reason, never nothing. The exit code is 0 when no case
@@ -27,9 +29,12 @@ failed, 1 when one did or the pip packages are missing.
 """
 
 import argparse
+import binascii
 import math
 import os
+import subprocess
 import sys
+import tempfile
 from collections import namedtuple
 
 # the pip packages of requirements.txt, main reports when they are missing
@@ -48,7 +53,18 @@ FORMAT_DIRECTORY = os.path.join(SOURCE_DIRECTORY, 'tests', 'test_data', 'format'
 PROTOCOL_DIRECTORY = os.path.join(SOURCE_DIRECTORY, 'tests', 'test_data', 'protocol')
 
 # programs of the build directory that the cases run
+JOURNAL_PROGRAM = 'netcom_example_29_message_journal'
 CLI_PROGRAM = 'netcom_cli'
+
+# journal of example 29: record type and wall time of the first record
+EVENT_RECORD_TYPE = 1
+FIRST_WALL_TIME = 1700000000000
+
+# bytes of a journal record that a crash leaves behind in the torn tail cases
+TORN_SIZE = 7
+
+# seconds that a program may take to end
+END_TIMEOUT = 20
 
 
 # an extension of a type that MessagePack reserves, pip msgpack's ExtType only holds the types 0 to 127
@@ -346,7 +362,7 @@ def check_python_surprises(results, reference):
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# ZeroMQ
+# journal
 
 
 def get_program(build_directory, name):
@@ -356,6 +372,113 @@ def get_program(build_directory, name):
         if os.path.isfile(path):
             return path
     return None
+
+
+def run_program(arguments, working_directory):
+    """Run a program to its end and return its exit code and standard output, the exit code -1 when it hangs."""
+    try:
+        completed = subprocess.run(arguments, cwd=working_directory, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                   universal_newlines=True, timeout=END_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        return -1, ''
+    return completed.returncode, completed.stdout
+
+
+def get_journal_record(sequence, wall_time, record_type, payload):
+    """Return a journal record written with pip msgpack and binascii.crc32, the layout of docs/PROTOCOL.md 7."""
+    head = pack_pip(sequence) + pack_pip(wall_time) + pack_pip(record_type) + pack_pip(payload)
+    return b'\x95' + head + pack_pip(binascii.crc32(head) & 0xFFFFFFFF)
+
+
+def get_event_record(number):
+    """Return the record of a number as example 29 writes it."""
+    return get_journal_record(number + 1, FIRST_WALL_TIME + number, EVENT_RECORD_TYPE, pack_pip([number, 'event']))
+
+
+def read_journal(data):
+    """Return the records of journal bytes read with pip msgpack, and the reason when a record is wrong."""
+    unpacker = msgpack.Unpacker(raw=False)
+    unpacker.feed(data)
+    records = []
+    offset = 0
+    for fields in unpacker:
+        end = unpacker.tell()
+        record = data[offset:end]
+        if not isinstance(fields, list) or len(fields) != 5:
+            return records, 'the record at %d is no array of 5' % offset
+        sequence, wall_time, record_type, payload, crc = fields
+
+        # the CRC32 covers the bytes between the array header and the CRC32 field
+        if binascii.crc32(record[1:len(record) - len(pack_pip(crc))]) & 0xFFFFFFFF != crc:
+            return records, 'the CRC32 of the record at %d does not hold' % offset
+
+        # every field is in its shortest form
+        if get_journal_record(sequence, wall_time, record_type, payload) != record:
+            return records, 'the record at %d is not written in the shortest form' % offset
+        records.append((sequence, wall_time, record_type, payload))
+        offset = end
+    return records, None
+
+
+def check_journal(results, build_directory, reference):
+    """Read journals of example 29 with pip msgpack, and let the example read and continue journals of pip msgpack."""
+    program = get_program(build_directory, JOURNAL_PROGRAM)
+    if program is None:
+        results.skip('journal', '%s is not built in %s' % (JOURNAL_PROGRAM, build_directory))
+        return
+    with tempfile.TemporaryDirectory(dir=build_directory) as directory:
+        # C++ to Python: every record of the example, its fields and its payload
+        record_count = 50
+        cpp_path = os.path.join(directory, 'cpp.journal')
+        exit_code, _ = run_program([program, 'write', cpp_path, str(record_count)], directory)
+        results.check('journal C++ writes %d records' % record_count, exit_code == 0, 'exit code %d' % exit_code)
+        records, error = read_journal(read_file(cpp_path)) if exit_code == 0 else ([], 'no file')
+        results.check('journal C++ to python records', error is None and len(records) == record_count,
+                      error or '%d records' % len(records))
+        expected = [(number + 1, FIRST_WALL_TIME + number, EVENT_RECORD_TYPE, pack_pip([number, 'event']))
+                    for number in range(record_count)]
+        results.check('journal C++ to python fields', records == expected, 'the fields differ')
+
+        # Python to C++: the same records with a torn tail, read by the example
+        python_path = os.path.join(directory, 'python.journal')
+        python_bytes = b''.join(get_event_record(number) for number in range(record_count))
+        results.check('journal python bytes equal the C++ bytes', python_bytes == read_file(cpp_path),
+                      'the bytes differ')
+        results.check('journal python bytes equal the reference', python_bytes == b''.join(
+            reference.encode_journal_record(number + 1, FIRST_WALL_TIME + number, EVENT_RECORD_TYPE,
+                                            pack_pip([number, 'event'])) for number in range(record_count)),
+                      'the bytes differ')
+        with open(python_path, 'wb') as target:
+            target.write(python_bytes + get_event_record(record_count)[:TORN_SIZE])
+        exit_code, output = run_program([program, 'read', python_path], directory)
+        lines = output.splitlines()
+        expected_lines = ['%d records' % record_count, 'first sequence 1, last sequence %d' % record_count,
+                          'torn tail %d bytes' % TORN_SIZE, 'skipped bytes %d' % TORN_SIZE]
+        results.check('journal python to C++ with a torn tail', exit_code == 0 and lines == expected_lines,
+                      'exit code %d, output %r' % (exit_code, lines))
+
+        # the example continues the file of Python after its torn tail
+        appended_count = 3
+        exit_code, _ = run_program([program, 'write', python_path, str(appended_count)], directory)
+        exit_code_read, output = run_program([program, 'read', python_path], directory)
+        lines = output.splitlines()
+        total_count = record_count + appended_count
+        expected_lines = ['%d records' % total_count, 'first sequence 1, last sequence %d' % total_count,
+                          'skipped bytes %d' % TORN_SIZE]
+        results.check('journal C++ continues the python file', exit_code == 0 and exit_code_read == 0
+                      and lines == expected_lines, 'exit codes %d %d, output %r' % (exit_code, exit_code_read, lines))
+
+        # Python reads the continued file: the torn bytes are found between the records
+        data = read_file(python_path)
+        tail_offset = len(python_bytes) + TORN_SIZE
+        tail_records, error = read_journal(data[tail_offset:])
+        results.check('journal python reads the continued records', error is None
+                      and [record[0] for record in tail_records] == list(range(record_count + 1, total_count + 1)),
+                      error or 'sequences %r' % [record[0] for record in tail_records])
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# ZeroMQ
 
 
 def check_zeromq_others(results, build_directory):
@@ -404,6 +527,7 @@ def main():
     check_golden_protocol(results, msgpack_reference)
     check_value_matrix(results, msgpack_reference)
     check_python_surprises(results, msgpack_reference)
+    check_journal(results, build_directory, msgpack_reference)
     check_zeromq_others(results, build_directory)
     print('%d passed, %d failed, %d skipped' % (results.passed, results.failed, results.skipped))
     return 1 if results.failed else 0
