@@ -436,6 +436,62 @@ TEST_CASE_METHOD(TestDefinitions,
 }
 
 TEST_CASE_METHOD(TestDefinitions,
+                 "Message type can be converted to integer",
+                 "[Definitions][fromMessageType]")
+{
+    // check every value by its number
+    REQUIRE(Definitions::fromMessageType(Definitions::MessageType::UNKNOWN) == 0x0000);
+    REQUIRE(Definitions::fromMessageType(Definitions::MessageType::HEARTBEAT) == 0x0001);
+    REQUIRE(Definitions::fromMessageType(Definitions::MessageType::ERROR_RESPONSE) == 0x0002);
+    REQUIRE(Definitions::fromMessageType(Definitions::MessageType::CONTROL_REQUEST) == 0x0003);
+    REQUIRE(Definitions::fromMessageType(Definitions::MessageType::CONTROL_RESPONSE) == 0x0004);
+}
+
+TEST_CASE_METHOD(TestDefinitions,
+                 "Message type can be converted from integer",
+                 "[Definitions][toMessageType]")
+{
+    // check every number
+    REQUIRE(Definitions::toMessageType(0x0000) == Definitions::MessageType::UNKNOWN);
+    REQUIRE(Definitions::toMessageType(0x0001) == Definitions::MessageType::HEARTBEAT);
+    REQUIRE(Definitions::toMessageType(0x0002) == Definitions::MessageType::ERROR_RESPONSE);
+    REQUIRE(Definitions::toMessageType(0x0003) == Definitions::MessageType::CONTROL_REQUEST);
+    REQUIRE(Definitions::toMessageType(0x0004) == Definitions::MessageType::CONTROL_RESPONSE);
+
+    // check numbers that name no value
+    REQUIRE(Definitions::toMessageType(0x0005) == Definitions::MessageType::UNKNOWN);
+    REQUIRE(Definitions::toMessageType(0x0006) == Definitions::MessageType::UNKNOWN);
+    REQUIRE(Definitions::toMessageType(0xFFFF) == Definitions::MessageType::UNKNOWN);
+}
+
+TEST_CASE_METHOD(TestDefinitions,
+                 "Message type can be shown as text",
+                 "[Definitions][getMessageTypeText]")
+{
+    // check every value by its name
+    REQUIRE(Definitions::getMessageTypeText(Definitions::MessageType::UNKNOWN) == "UNKNOWN");
+    REQUIRE(Definitions::getMessageTypeText(Definitions::MessageType::HEARTBEAT) == "HEARTBEAT");
+    REQUIRE(Definitions::getMessageTypeText(Definitions::MessageType::ERROR_RESPONSE)
+            == "ERROR_RESPONSE");
+    REQUIRE(Definitions::getMessageTypeText(Definitions::MessageType::CONTROL_REQUEST)
+            == "CONTROL_REQUEST");
+    REQUIRE(Definitions::getMessageTypeText(Definitions::MessageType::CONTROL_RESPONSE)
+            == "CONTROL_RESPONSE");
+
+    // check a number outside the enum
+    REQUIRE(Definitions::getMessageTypeText(Definitions::toMessageType(0xFFFF)) == "UNKNOWN");
+}
+
+TEST_CASE_METHOD(TestDefinitions,
+                 "Generic message types stay in the range of the library",
+                 "[Definitions][testGenericMessageTypeRange]")
+{
+    // check the highest generic message type against the range
+    REQUIRE(Definitions::fromMessageType(Definitions::MessageType::CONTROL_RESPONSE)
+            <= Definitions::MAXIMUM_GENERIC_MESSAGE_TYPE);
+}
+
+TEST_CASE_METHOD(TestDefinitions,
                  "Endpoint prefixes name their transports",
                  "[Definitions][testEndpointPrefixes]")
 {
