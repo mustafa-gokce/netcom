@@ -827,6 +827,7 @@ TEST_CASE_METHOD(TestSocket,
     REQUIRE_FALSE(getIntegerOption(handle, ZMQ_LINGER) == -1);
     REQUIRE(getInt64Option(handle, ZMQ_MAXMSGSIZE)
             == static_cast<int64_t>(Settings::MaximumMessageSize));
+    REQUIRE(getIntegerOption(handle, ZMQ_IPV6) == 0);
 }
 
 TEST_CASE_METHOD(TestSocket, "Zero linger is allowed and finite", "[Socket][testZeroLinger]")
