@@ -33,6 +33,9 @@ code 64. The runners check both answers of every example.
 | 08_dealer_router | L016 |  | DEALER and ROUTER | Requests in flight, routing by identity and the EHOSTUNREACH of router mandatory | [guide](08_dealer_router.md), [source](08_dealer_router.cpp) |
 | 09_pub_sub | L017 |  | Publish and Subscribe | Topics as byte prefixes, the empty subscription and the messages a late joiner misses | [guide](09_pub_sub.md), [source](09_pub_sub.cpp) |
 | 10_xpub_sync_start | L017 |  | XPUB Synchronized Start | A default XPUB that reports a shared prefix once, and a publisher that waits with `xpub_verboser` for the subscription of every subscriber before it sends | [guide](10_xpub_sync_start.md), [source](10_xpub_sync_start.cpp) |
+| 11_pipeline | L018 |  | Pipeline | A ventilator, workers and a sink on PUSH and PULL with a kill signal at the end | [guide](11_pipeline.md), [source](11_pipeline.cpp) |
+| 12_pair_threads | L018 |  | PAIR Threads | A relay race of three threads over inproc PAIR sockets, and the netcom ThreadPipe with STOP and STATUS | [guide](12_pair_threads.md), [source](12_pair_threads.cpp) |
+| 13_threaded_server | L018 |  | Threaded Server | A ROUTER front, an inproc DEALER back and worker threads with a socket each | [guide](13_threaded_server.md), [source](13_threaded_server.cpp) |
 
 ## Building the examples
 1. Open a terminal, on Windows PowerShell 7 with MinGW and Ninja on the path as README.md shows in the section "Building the project".
