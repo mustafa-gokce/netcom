@@ -43,6 +43,9 @@ TEST_CASE_METHOD(TestSettings,
     REQUIRE(Settings::SOCKET_LINGER_TIMEOUT_MSEC >= 0ms);
     REQUIRE(Settings::REQUEST_TIMEOUT_MSEC > Settings::POLL_PERIOD_MSEC);
 
+    // check the liveness durations
+    REQUIRE(Settings::RECONNECT_MAXIMUM_PERIOD_MSEC >= Settings::RECONNECT_PERIOD_MSEC);
+
     // check that a test waits longer than a request
     REQUIRE(Settings::TEST_WAIT_TIMEOUT_MSEC > Settings::REQUEST_TIMEOUT_MSEC);
 }
