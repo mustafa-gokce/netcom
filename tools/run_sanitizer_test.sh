@@ -3,7 +3,7 @@
 #
 # run_sanitizer_test.sh
 #
-# Build the project with AddressSanitizer and UndefinedBehaviorSanitizer and run every test on it.
+# Build the project with AddressSanitizer and UndefinedBehaviorSanitizer and run every test and every example on it.
 #
 # The sanitizer flags reach CMake from outside through CMAKE_C_FLAGS and CMAKE_CXX_FLAGS, so libzmq and libsodium
 # are instrumented with netcom. CC and CXX select the compilers.
@@ -53,3 +53,8 @@ cmake --build "${BUILD_DIRECTORY}" --parallel "${JOBS}"
 ASAN_OPTIONS="${ASAN_OPTIONS:-detect_leaks=1:halt_on_error=1}" \
     UBSAN_OPTIONS="${UBSAN_OPTIONS:-print_stacktrace=1:halt_on_error=1}" \
     "${BUILD_DIRECTORY}/netcom_test" --order decl --reporter console
+
+# run every example on the sanitized build
+ASAN_OPTIONS="${ASAN_OPTIONS:-detect_leaks=1:halt_on_error=1}" \
+    UBSAN_OPTIONS="${UBSAN_OPTIONS:-print_stacktrace=1:halt_on_error=1}" \
+    "${SOURCE_DIRECTORY}/tools/run_examples.sh" "${BUILD_DIRECTORY}"
