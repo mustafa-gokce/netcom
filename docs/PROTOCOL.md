@@ -2,7 +2,8 @@
 
 This document specifies the netcom message protocol: the envelope that frames every message, the generic messages, the
 error codes, the rules by which the protocol grows and the limits of a build. It is normative for
-the C++ library in `message/` and for the Python reference in `tools/msgpack_reference.py`.
+the C++ library in `message/` and for the Python reference in
+`tools/msgpack_reference.py`; the interop test in `tools/interop/` checks both against the pip package `msgpack`.
 
 The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 
@@ -70,6 +71,10 @@ CF 00 00 01 8B CF E5 68 7B          sent time 1700000000123 (uint 64: the value 
 C4 12                               bin 8 of 18 bytes
 82 A4 6E 61 6D 65 A4 70 69 6E 67 A5 63 6F 75 6E 74 03     the body
 ```
+
+The released envelopes are golden files in `tests/test_data/protocol/envelope-v1-*.msgpack`. The Python reference
+writes them (`tools/msgpack_reference.py --protocol`), `tests/test_MessageCompatibility.cpp` reads every one with the
+C++ reader and builds it again byte for byte, and `tools/interop/interop_test.py` decodes it with the pip package.
 
 ### 2.3 Extension types
 
@@ -166,7 +171,8 @@ each other.
    as such.
 4. **Numbers are never reused.** Message types, status codes and command numbers keep their meaning for ever.
 5. **Layouts are arrays.** A message is an array in the order of its fields, the smallest form. A map form of the
-   envelope costs 10 bytes more with one-letter keys and 44 bytes more with the names of the fields.
+   envelope costs 10 bytes more with one-letter keys and 44 bytes more with the names of the fields
+   (`tests/test_MessageCompatibility.cpp` prints the sizes of every golden message).
 6. **Every released message has a golden file.** The bytes of a released message never change. The test of a new version
    reads the golden files of the old ones.
 
