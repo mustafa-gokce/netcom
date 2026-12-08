@@ -107,4 +107,5 @@ An unknown option or argument, such as `build/netcom_example_16_heartbeats --unk
 
 - `tests/test_ApiHeartbeat.cpp`: the heartbeat and keepalive options set and read, and the handshake timeout of a STREAM peer.
 - `tools/hostile_relay.py` and `tools/zmtp_dissect.py`: the relay with the `blackhole` profile and the dissector of the bytes.
+- `HeartbeatTracker` (example 33) adds the application level: a peer that is silent for the peer deactivation period is gone, whatever TCP says.
 - Lectures: L024 (this example), L027 (the monitor events of the client) and L046 (heartbeat and control).
