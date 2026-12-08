@@ -761,6 +761,13 @@ Definitions::SocketStatusType Socket::applyOptions(const SocketOptions::SocketOp
                           static_cast<int64_t>(socketOptions.maximumMessageSize));
         this->socket->set(zmq::sockopt::ipv6, socketOptions.ipv6);
 
+        // routing id only when the socket has its own, libzmq generates one otherwise
+        if (!socketOptions.routingId.empty()) {
+            this->socket->set(zmq::sockopt::routing_id,
+                              zmq::const_buffer(socketOptions.routingId.data(),
+                                                socketOptions.routingId.size()));
+        }
+
         // options of a socket type only when they are on, the other types may refuse them or ignore them
         if (socketOptions.routerMandatory) {
             this->socket->set(zmq::sockopt::router_mandatory, true);
