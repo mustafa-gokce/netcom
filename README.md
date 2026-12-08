@@ -2,6 +2,63 @@
 
 Packet Based Networking Library in Plain C++17 with ZeroMQ and MessagePack for Linux and Windows
 
+## Building the project
+1. Clone the project with: `git clone https://github.com/mustafa-gokce/netcom.git`
+2. Go to the source directory.
+3. Populate dependencies: `git submodule update --init --recursive`
+4. Every dependency builds from its submodule under `dep/`, [THIRD-PARTY.md](THIRD-PARTY.md) lists them with their pins and licences: libzmq 4.3.5 with CURVE through libsodium 1.0.20, cppzmq 4.11.0, msgpack-c cpp-9.0.0 without Boost and Catch2 v3.7.1.
+
+### Linux
+1. Open a terminal.
+2. Install the tools, GCC 7 or newer or Clang: `sudo apt install build-essential cmake ninja-build python3 gdb git`
+3. Go to the source directory.
+4. `mkdir build && cd build`
+5. `cmake -S .. -B . -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON`
+6. `cmake --build .`
+7. Build with Clang in place of the default compiler: `cmake -S .. -B ../build-clang -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_CXX_FLAGS=-Wno-unknown-warning-option` and `cmake --build ../build-clang`
+8. Build with GCC 7, the oldest compiler of the project: `sudo apt install gcc-7 g++-7` (Ubuntu 20.04 has them), then `cmake -S .. -B ../build-gcc7 -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=gcc-7 -DCMAKE_CXX_COMPILER=g++-7` and `cmake --build ../build-gcc7`
+
+### Windows
+1. Install Git, CMake, Python 3 and PowerShell 7 (`winget install Git.Git Kitware.CMake Python.Python.3.12 Microsoft.PowerShell`).
+2. Open PowerShell 7 (`pwsh`).
+3. Install aqtinstall: `python -m pip install aqtinstall`
+4. Install MinGW 7.3.0 64-bit, the only Windows compiler of the project: `python -m aqt install-tool windows desktop tools_mingw qt.tools.win64_mingw730 -O C:\Qt`
+5. Install Ninja: `python -m aqt install-tool windows desktop tools_ninja qt.tools.ninja -O C:\Qt`
+6. Put MinGW and Ninja on the path of the prompt: `$env:PATH = "C:\Qt\Tools\mingw730_64\bin;C:\Qt\Tools\Ninja;$env:PATH"`
+7. Go to the source directory.
+8. `mkdir build; cd build`
+9. `cmake -S .. -B . -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++`
+10. `cmake --build .`
+11. Every program links statically, so it starts from any prompt without MinGW on the path.
+
+### Build values
+1. The values above the `DO NOT EDIT BELOW` banner of `CMakeLists.txt` are the limits of every message: `MAXIMUM_MESSAGE_SIZE`, `MAXIMUM_FRAME_COUNT`, `MAXIMUM_ARRAY_SIZE`, `MAXIMUM_MAP_SIZE`, `MAXIMUM_STRING_SIZE`, `MAXIMUM_BINARY_SIZE`, `MAXIMUM_EXTENSION_SIZE`, `MAXIMUM_NESTING_DEPTH` and `MAXIMUM_PENDING_REQUESTS`.
+2. Both ends of a link build with the same values, they are the contract with the peer.
+3. `LET_USE_DRAFT_API` builds libzmq with its draft API.
+4. `NETCOM_BUILD_BINARIES` and `NETCOM_BUILD_TESTS` are on in the main project and off when netcom is a subproject.
+
+## Run tests
+### Linux
+1. Open a terminal.
+2. Go to the build directory.
+3. `./netcom_test --order decl --reporter JUnit::out=test_results_junit.xml --reporter xml::out=test_results.xml --reporter console`
+4. Print the capabilities of the linked libzmq and libsodium: `./netcom_test "Capabilities of the build are reported"`
+5. Go to the source directory.
+6. Compare the version numbers of the build files and the submodules: `python3 tools/check_versions.py`
+7. Check that every submodule sits at its pin: `python3 tools/check_submodules.py`
+8. Install Clang, clang-format 18 and clang-tidy 18 (the versions of Ubuntu 24.04): `sudo apt install clang clang-format clang-tidy`
+9. Build and install cppcheck 2.22 into `~/.local/cppcheck-2.22.0`: `tools/analysis/install_cppcheck.sh`
+10. Run the layout, comment, idiom, cppcheck and clang-tidy gates: `CPPCHECK=~/.local/cppcheck-2.22.0/bin/cppcheck tools/run_static_analysis.sh build`
+11. Run the tests with AddressSanitizer and UndefinedBehaviorSanitizer in `build-sanitizers`: `tools/run_sanitizer_test.sh`
+12. Run the tests three times with ThreadSanitizer in `build-thread-sanitizer`: `tools/run_thread_sanitizer_test.sh --repeat 3`
+
+### Windows
+1. Open PowerShell 7 with the path of the build steps.
+2. Go to the build directory.
+3. `./netcom_test.exe --order decl --reporter JUnit::out=test_results_junit.xml --reporter xml::out=test_results.xml --reporter console`
+4. Print the capabilities of the linked libzmq and libsodium: `./netcom_test.exe "Capabilities of the build are reported"`
+5. Go to the source directory.
+
 ## Contribution guidelines
 Contributions follow the rules below, the layout of the repository and the tools are described in [docs/OVERVIEW.md](docs/OVERVIEW.md).
 1. Fork the project.
