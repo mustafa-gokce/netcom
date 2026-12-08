@@ -15,7 +15,7 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 | `ECONNREFUSED` | stable | `[ApiUtilities]` | L010 | - |
 | `ECONNRESET` | stable | `[ApiUtilities]` | L010 | - |
 | `EFSM` | stable | `[ApiUtilities]` | L010 | 07 |
-| `EHOSTUNREACH` | stable | `[ApiUtilities]` | L010 | - |
+| `EHOSTUNREACH` | stable | `[ApiUtilities]` | L010 | 08 |
 | `EINPROGRESS` | stable | `[ApiUtilities]` | L010 | - |
 | `EMSGSIZE` | stable | `[ApiUtilities]` | L010 | - |
 | `EMTHREAD` | stable | `[ApiUtilities]` | L010 | - |
@@ -230,6 +230,20 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 
 | Item | Status | Test tag | Lecture | Example |
 |------|--------|----------|---------|---------|
+| `ZMQ_CONNECT_ROUTING_ID` | stable | `[ApiDealerRouter]`, `[ApiOptions]` | L016 | - |
+| `ZMQ_DEALER` | stable | `[ApiDealerRouter]`, `[ApiOptions]` | L016 | 08 |
+| `ZMQ_PROBE_ROUTER` | stable | `[ApiDealerRouter]`, `[ApiOptions]` | L016 | - |
+| `ZMQ_ROUTER` | stable | `[ApiDealerRouter]`, `[ApiOptions]` | L016 | 08 |
+| `ZMQ_ROUTER_HANDOVER` | stable | `[ApiDealerRouter]`, `[ApiOptions]` | L016 | - |
+| `ZMQ_ROUTER_MANDATORY` | stable | `[ApiDealerRouter]`, `[ApiOptions]` | L016 | 08 |
+| `ZMQ_ROUTER_RAW` | stable | `[ApiDealerRouter]`, `[ApiOptions]` | L016 | - |
+| `ZMQ_ROUTING_ID` | stable | `[ApiDealerRouter]`, `[ApiOptions]` | L016 | 08 |
+| `sockopt::connect_routing_id` | stable | `[ApiDealerRouter]`, `[ApiOptions]` | L016 | - |
+| `sockopt::probe_router` | stable | `[ApiDealerRouter]`, `[ApiOptions]` | L016 | - |
+| `sockopt::router_handover` | stable | `[ApiDealerRouter]`, `[ApiOptions]` | L016 | - |
+| `sockopt::router_mandatory` | stable | `[ApiDealerRouter]`, `[ApiOptions]` | L016 | 08 |
+| `sockopt::router_raw` | stable | `[ApiDealerRouter]`, `[ApiOptions]` | L016 | - |
+| `sockopt::routing_id` | stable | `[ApiDealerRouter]`, `[ApiOptions]` | L016 | 08 |
 
 ## Publish and subscribe
 
@@ -270,16 +284,22 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 
 | Item | Status | Test tag | Lecture | Example |
 |------|--------|----------|---------|---------|
+| `ZMQ_CONNECT_RID` | deprecated | `[ApiOptions]` | L016 | - |
 | `ZMQ_DELAY_ATTACH_ON_CONNECT` | deprecated | `[ApiOptions]` | L013 | - |
+| `ZMQ_FAIL_UNROUTABLE` | deprecated | `[ApiOptions]` | L016 | - |
 | `ZMQ_FORWARDER` | deprecated | - | L131 | - |
+| `ZMQ_IDENTITY` | deprecated | `[ApiOptions]` | L016 | - |
 | `ZMQ_IPC_FILTER_GID` | deprecated | `[ApiOptions]` | L013 | - |
 | `ZMQ_IPC_FILTER_PID` | deprecated | `[ApiOptions]` | L013 | - |
 | `ZMQ_IPC_FILTER_UID` | deprecated | `[ApiOptions]` | L013 | - |
 | `ZMQ_IPV4ONLY` | deprecated | `[ApiOptions]` | L013 | - |
 | `ZMQ_NOBLOCK` | deprecated | `[ApiOptions]` | L013 | - |
 | `ZMQ_QUEUE` | deprecated | - | L131 | - |
+| `ZMQ_ROUTER_BEHAVIOR` | deprecated | `[ApiOptions]` | L016 | - |
 | `ZMQ_SRCFD` | deprecated | - | L131 | - |
 | `ZMQ_STREAMER` | deprecated | - | L131 | - |
+| `ZMQ_XREP` | deprecated | `[ApiOptions]` | L016 | - |
+| `ZMQ_XREQ` | deprecated | `[ApiOptions]` | L016 | - |
 | `zmq_ctx_destroy` | deprecated | - | L131 | - |
 | `zmq_device` | deprecated | - | L131 | - |
 | `zmq_init` | deprecated | - | L131 | - |
