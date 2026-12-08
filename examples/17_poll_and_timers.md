@@ -98,4 +98,5 @@ An unknown option or argument, such as `build/netcom_example_17_poll_and_timers 
 
 - `tests/test_ApiPoll.cpp`: `zmq::poll` with `pollitem_t`, the drain loop, `ZMQ_EVENTS` and every call of `zmq::timers`.
 - `tests/test_Utils.cpp`: the stop flag of `Utils::installStopHandlers()` and `Utils::getRunning()`.
+- The `Poller` and the `Reactor` of netcom (example 18) are this loop as a class, with a fixed poll period instead of a timeout from the next timer and the interrupted poll as a status instead of an error number. The `Reactor` leaves the timers to its handler.
 - Lectures: L025 (this example) and L026 (the reactor).
