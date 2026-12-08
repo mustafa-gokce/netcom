@@ -346,6 +346,7 @@ if (NETCOM_BUILD_TESTS)
 
         tests/test_ApiUtilities.cpp
         tests/test_ApiContext.cpp
+        tests/test_ApiMessage.cpp
 
         tests/test_Context.cpp
 
