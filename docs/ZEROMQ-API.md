@@ -161,6 +161,8 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 | `ZMQ_BINDTODEVICE` | stable | `[ApiOptions]` | L013 | - |
 | `ZMQ_CONFLATE` | stable | `[ApiOptions]` | L023 | 15 |
 | `ZMQ_CONNECT_TIMEOUT` | stable | `[ApiOptions]` | L024 | 16 |
+| `ZMQ_EVENTS` | stable | `[ApiOptions]` | L025 | - |
+| `ZMQ_FD` | stable | `[ApiOptions]` | L025 | - |
 | `ZMQ_GSSAPI_NT_HOSTBASED` | stable | `[ApiOptions]` | L013 | - |
 | `ZMQ_GSSAPI_NT_USER_NAME` | stable | `[ApiOptions]` | L013 | - |
 | `ZMQ_GSSAPI_PLAINTEXT` | stable | `[ApiOptions]` | L013 | - |
@@ -213,6 +215,9 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 | `sockopt::bindtodevice` | stable | `[ApiOptions]` | L013 | - |
 | `sockopt::conflate` | stable | `[ApiOptions]` | L023 | 15 |
 | `sockopt::connect_timeout` | stable | `[ApiOptions]` | L024 | 16 |
+| `sockopt::cppzmq_fd_t` | stable | `[ApiOptions]` | L025 | - |
+| `sockopt::events` | stable | `[ApiOptions]` | L025 | - |
+| `sockopt::fd` | stable | `[ApiOptions]` | L025 | - |
 | `sockopt::gssapi_plaintext` | stable | `[ApiOptions]` | L013 | - |
 | `sockopt::gssapi_principal` | stable | `[ApiOptions]` | L013 | - |
 | `sockopt::gssapi_principal_nametype` | stable | `[ApiOptions]` | L013 | - |
@@ -344,6 +349,26 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 
 | Item | Status | Test tag | Lecture | Example |
 |------|--------|----------|---------|---------|
+| `ZMQ_HAVE_TIMERS` | stable | `[ApiPoll]` | L025 | 17 |
+| `ZMQ_POLLERR` | stable | `[ApiPoll]` | L025 | 17 |
+| `ZMQ_POLLIN` | stable | `[ApiPoll]` | L025 | 17 |
+| `ZMQ_POLLITEMS_DFLT` | stable | `[ApiPoll]` | L025 | 17 |
+| `ZMQ_POLLOUT` | stable | `[ApiPoll]` | L025 | 17 |
+| `ZMQ_POLLPRI` | stable | `[ApiPoll]` | L025 | 17 |
+| `zmq_poll` | stable | `[ApiPoll]` | L025 | 17 |
+| `zmq_pollitem_t` | stable | `[ApiPoll]` | L025 | 17 |
+| `zmq_timer_fn` | stable | `[ApiPoll]` | L025 | 17 |
+| `zmq_timers_add` | stable | `[ApiPoll]` | L025 | 17 |
+| `zmq_timers_cancel` | stable | `[ApiPoll]` | L025 | 17 |
+| `zmq_timers_destroy` | stable | `[ApiPoll]` | L025 | 17 |
+| `zmq_timers_execute` | stable | `[ApiPoll]` | L025 | 17 |
+| `zmq_timers_new` | stable | `[ApiPoll]` | L025 | 17 |
+| `zmq_timers_reset` | stable | `[ApiPoll]` | L025 | 17 |
+| `zmq_timers_set_interval` | stable | `[ApiPoll]` | L025 | 17 |
+| `zmq_timers_timeout` | stable | `[ApiPoll]` | L025 | 17 |
+| `poll` | stable | `[ApiPoll]` | L025 | 17 |
+| `pollitem_t` | stable | `[ApiPoll]` | L025 | 17 |
+| `timers` | stable | `[ApiPoll]` | L025 | 17 |
 
 ## Socket monitor and protocol errors
 
