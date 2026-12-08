@@ -394,6 +394,8 @@ TEST_CASE_METHOD(TestEnvelope,
     // decode no bytes and a size without bytes
     const Envelope::Envelope empty(nullptr, 0);
     REQUIRE(empty.getMessageStatusType() == Definitions::MessageStatusType::TRUNCATED);
+    const Envelope::Envelope missing(nullptr, 1);
+    REQUIRE(missing.getMessageStatusType() == Definitions::MessageStatusType::MALFORMED_PAYLOAD);
 
     // decode a size above the maximum message size
     const Envelope::Envelope tooLarge(nullptr, Settings::MaximumMessageSize + 1);
@@ -482,6 +484,26 @@ TEST_CASE_METHOD(TestEnvelope, "Envelope is copied with its bytes", "[Envelope][
     assigned = original;
     REQUIRE(assigned.getValid());
     REQUIRE(assigned.getBody() == original.getBody());
+}
+
+TEST_CASE_METHOD(TestEnvelope,
+                 "Inspector and text dump read an envelope as an array of five",
+                 "[Envelope][testInspectorView]")
+{
+    // peek the type and dump the text
+    msgpack::type::object_type objectType = msgpack::type::object_type::NIL;
+    REQUIRE(MessageInspector::peekType(goldenBytes.data(), goldenBytes.size(), objectType));
+    REQUIRE(objectType == msgpack::type::object_type::ARRAY);
+    std::string text;
+    REQUIRE(MessageInspector::getMessageText(goldenBytes.data(), goldenBytes.size(), text)
+            == Definitions::MessageStatusType::DECODED);
+    REQUIRE(text
+            == "array 5\n"
+               "  uint 1\n"
+               "  uint 258\n"
+               "  uint 5\n"
+               "  uint 1700000000123\n"
+               "  bin 1 C0\n");
 }
 
 TEST_CASE_METHOD(TestEnvelope,
