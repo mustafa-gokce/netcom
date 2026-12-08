@@ -38,6 +38,7 @@ code 64. The runners check both answers of every example.
 | 13_threaded_server | L018 |  | Threaded Server | A ROUTER front, an inproc DEALER back and worker threads with a socket each | [guide](13_threaded_server.md), [source](13_threaded_server.cpp) |
 | 14_stream_http | L019 |  | STREAM HTTP | A STREAM socket that answers a raw TCP client with an HTTP reply | [guide](14_stream_http.md), [source](14_stream_http.cpp) |
 | 15_backpressure | L023 |  | Backpressure | High-water marks, a non-blocking send that returns WOULD_BLOCK and the conflate option | [guide](15_backpressure.md), [source](15_backpressure.cpp) |
+| 16_heartbeats | L024 |  | Heartbeats | ZMTP heartbeats, the handshake timeout and a dead peer found without application traffic | [guide](16_heartbeats.md), [source](16_heartbeats.cpp) |
 
 ## Building the examples
 1. Open a terminal, on Windows PowerShell 7 with MinGW and Ninja on the path as README.md shows in the section "Building the project".
