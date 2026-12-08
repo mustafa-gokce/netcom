@@ -318,6 +318,8 @@ target_link_libraries(${PROJECT_NAME}_transport_lib PRIVATE
 add_library(${PROJECT_NAME}_patterns_lib
     patterns/include/RequestHandler.h patterns/src/RequestHandler.cpp
     patterns/include/RequestClient.h patterns/src/RequestClient.cpp
+
+    patterns/include/ServerHandler.h patterns/src/ServerHandler.cpp
 )
 target_link_libraries(${PROJECT_NAME}_patterns_lib PRIVATE
     ${PROJECT_NAME}_settings
