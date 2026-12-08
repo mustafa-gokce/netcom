@@ -114,5 +114,6 @@ An unknown option or argument, such as `build/netcom_example_03_context_lifecycl
 ## Where this is used
 
 - `transport/src/Context.cpp`: the `Context` class applies the I/O thread count and the socket count, and `shutdown()` is `zmq_ctx_shutdown()`.
+- `transport/src/Socket.cpp`: `Socket::close()` and the destructor close in the right order, and `TERMINATED` is the `ETERM` of a send or a receive.
 - `tests/test_ApiContext.cpp` and `tests/test_Context.cpp`: the same rules as tests.
 - Lectures: L011 (this example), L012 (the Socket boundary) and L018 (one socket per thread).
