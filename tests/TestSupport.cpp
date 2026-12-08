@@ -38,6 +38,32 @@ bool waitFor(const std::function<bool()> &condition)
     return true;
 }
 
+bool waitFor(MockClock::MockClock &mockClock,
+             const std::chrono::milliseconds step,
+             const std::function<bool()> &condition)
+{
+    // step must move the clock forward
+    if (step <= std::chrono::milliseconds::zero()) {
+        return condition();
+    }
+
+    // move the clock until the condition holds or the timeout passes in clock time
+    std::chrono::milliseconds waitedTime = std::chrono::milliseconds::zero();
+    while (!condition()) {
+        // do not move the clock beyond the timeout
+        if (waitedTime >= Settings::TEST_WAIT_TIMEOUT_MSEC) {
+            return false;
+        }
+
+        // move the clock by one step
+        mockClock.advanceTime(step);
+        waitedTime += step;
+    }
+
+    // condition held successfully
+    return true;
+}
+
 std::string getUniqueInprocEndpoint(const std::string_view feature)
 {
     // expose the endpoint of the feature with the next counter value
