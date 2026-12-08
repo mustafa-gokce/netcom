@@ -209,3 +209,28 @@ TEST_CASE_METHOD(TestUtils, "Values show with a fixed number of decimals", "[Uti
     REQUIRE(Utils::getDecimalText(0.512, 3) == "0.512");
     REQUIRE(Utils::getDecimalText(7.6, 0) == "8");
 }
+
+TEST_CASE_METHOD(TestUtils, "Bytes show as hex text", "[Utils][getHexText]")
+{
+    // check bytes
+    const std::vector<uint8_t> bytes = {0x00, 0x0A, 0x7F, 0xFF};
+    REQUIRE(Utils::getHexText(bytes.data(), bytes.size()) == "00 0A 7F FF");
+    REQUIRE(Utils::getHexText(bytes.data(), 1) == "00");
+
+    // check missing and empty data
+    REQUIRE(Utils::getHexText(bytes.data(), 0).empty());
+    REQUIRE(Utils::getHexText(nullptr, 4).empty());
+}
+
+TEST_CASE_METHOD(TestUtils, "Values show as hex text with a digit count", "[Utils][getHexText]")
+{
+    // check the digit counts
+    REQUIRE(Utils::getHexText(0xABCD, 4) == "ABCD");
+    REQUIRE(Utils::getHexText(0xABCD, 2) == "CD");
+    REQUIRE(Utils::getHexText(0x1, 8) == "00000001");
+    REQUIRE(Utils::getHexText(std::numeric_limits<uint64_t>::max(), 16) == "FFFFFFFFFFFFFFFF");
+
+    // check the digit counts without text
+    REQUIRE(Utils::getHexText(0xABCD, 0).empty());
+    REQUIRE(Utils::getHexText(0xABCD, 17).empty());
+}
