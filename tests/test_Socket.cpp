@@ -523,6 +523,23 @@ TEST_CASE_METHOD(TestSocket,
     REQUIRE(serverSocket->getIncomingMessageCounter() == static_cast<uint64_t>(1));
 }
 
+TEST_CASE_METHOD(TestSocket,
+                 "Message of the largest frame count and the largest frame size arrives",
+                 "[Socket][testLimits]")
+{
+    // send the most frames of the largest size that Settings allows
+    joinPair();
+    const std::string largeText(Settings::MaximumMessageSize, 'z');
+    const std::vector<std::string> texts(Settings::MaximumFrameCount, largeText);
+    std::vector<zmq::message_t> frames = getFrames(texts);
+    REQUIRE(sendMessage(*clientSocket, frames));
+
+    // check the message
+    std::vector<zmq::message_t> received;
+    REQUIRE(receiveMessage(*serverSocket, received));
+    REQUIRE(getTexts(received) == texts);
+}
+
 TEST_CASE_METHOD(TestSocket, "Message without a frame is refused", "[Socket][testSendWithoutFrames]")
 {
     // send nothing
@@ -534,6 +551,75 @@ TEST_CASE_METHOD(TestSocket, "Message without a frame is refused", "[Socket][tes
     // check that nothing arrived
     std::vector<zmq::message_t> received;
     REQUIRE(serverSocket->receive(received, true) == Definitions::SocketStatusType::WOULD_BLOCK);
+}
+
+TEST_CASE_METHOD(TestSocket,
+                 "Message above the frame count is refused whole and the next message is fine",
+                 "[Socket][testSendTooManyFrames]")
+{
+    // send one frame above the limit
+    joinPair();
+    std::vector<zmq::message_t> frames = getFrames(
+        std::vector<std::string>(Settings::MaximumFrameCount + 1, "frame"));
+    REQUIRE(clientSocket->send(frames, true) == Definitions::SocketStatusType::TOO_MANY_FRAMES);
+    REQUIRE(clientSocket->getOutgoingMessageCounter() == static_cast<uint64_t>(0));
+
+    // check that no frame left the socket and that the frames are intact
+    std::vector<zmq::message_t> received;
+    REQUIRE(serverSocket->receive(received, true) == Definitions::SocketStatusType::WOULD_BLOCK);
+    REQUIRE(frames.size() == Settings::MaximumFrameCount + 1);
+    REQUIRE(frames.at(0).to_string() == "frame");
+
+    // send a message of the allowed size afterwards
+    frames = getFrames({"after"});
+    REQUIRE(sendMessage(*clientSocket, frames));
+    REQUIRE(receiveMessage(*serverSocket, received));
+    REQUIRE(getTexts(received) == std::vector<std::string>({"after"}));
+}
+
+TEST_CASE_METHOD(
+    TestSocket,
+    "Receive drops a message above the frame count whole and goes on with the next one",
+    "[Socket][testReceiveTooManyFrames]")
+{
+    // let a plain libzmq socket send a message of one frame above the limit and then a good message
+    const std::string endpoint = TestSupport::getUniqueInprocEndpoint("socket");
+    REQUIRE(serverSocket->open() == Definitions::SocketStatusType::OPENED);
+    REQUIRE(serverSocket->bind(endpoint) == Definitions::SocketStatusType::BOUND);
+    const std::string frameText = "frame";
+    const std::string goodText = "good";
+    zmq::socket_t plainSocket(context->getContext(), zmq::socket_type::pair);
+    plainSocket.connect(endpoint);
+    size_t frameIndex = 0;
+    while (frameIndex <= Settings::MaximumFrameCount) {
+        // every frame but the last one announces another frame
+        const bool lastFrame = frameIndex == Settings::MaximumFrameCount;
+        const zmq::send_result_t result = plainSocket.send(zmq::message_t(frameText),
+                                                           lastFrame ? zmq::send_flags::none
+                                                                     : zmq::send_flags::sndmore);
+        REQUIRE(result.has_value());
+        ++frameIndex;
+    }
+    const zmq::send_result_t goodResult = plainSocket.send(zmq::message_t(goodText),
+                                                           zmq::send_flags::none);
+    REQUIRE(goodResult.has_value());
+
+    // the long message is dropped whole with TOO_MANY_FRAMES, the frames are empty
+    std::vector<zmq::message_t> frames = getFrames({"stale"});
+    Definitions::SocketStatusType socketStatusType = Definitions::SocketStatusType::UNKNOWN;
+    REQUIRE(TestSupport::waitFor([this, &frames, &socketStatusType]() {
+        socketStatusType = serverSocket->receive(frames, true);
+        return socketStatusType != Definitions::SocketStatusType::WOULD_BLOCK;
+    }));
+    REQUIRE(socketStatusType == Definitions::SocketStatusType::TOO_MANY_FRAMES);
+    REQUIRE(frames.empty());
+    REQUIRE(serverSocket->getIncomingMessageCounter() == static_cast<uint64_t>(0));
+
+    // the good message follows intact
+    REQUIRE(receiveMessage(*serverSocket, frames));
+    REQUIRE(getTexts(frames) == std::vector<std::string>({goodText}));
+    REQUIRE(serverSocket->getIncomingMessageCounter() == static_cast<uint64_t>(1));
+    plainSocket.close();
 }
 
 TEST_CASE_METHOD(TestSocket,
