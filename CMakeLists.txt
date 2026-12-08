@@ -418,6 +418,11 @@ if (NETCOM_BUILD_TESTS)
     )
 endif()
 
+# copy the golden files of the tests next to the test executable
+if (NETCOM_BUILD_TESTS AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_data)
+    file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_data DESTINATION ${PROJECT_BINARY_DIR}/tests)
+endif()
+
 # introduce test
 if (NETCOM_BUILD_TESTS)
     enable_testing()
