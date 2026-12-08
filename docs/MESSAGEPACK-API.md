@@ -179,3 +179,32 @@ Unpacking, the object tree, the zone, the limits and the exceptions, tested in `
 | `MSGPACK_NO_BOOST` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
 | `MSGPACK_DEFAULT_API_VERSION` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
 | `msgpack::unpacked` | deprecated | `[ApiMessagePackUnpack]` | L034 | - |
+
+## Streams and visitors
+
+The streaming unpacker and the parse visitor, tested in `tests/test_ApiMessagePackStream.cpp` and shown by example 24. Unlike `msgpack::unpack`, the streaming unpacker references str, bin and ext of any size in its own buffer by default; `next()` hands the zone to the handle, which keeps the referenced buffer alive. A reference function that answers false makes it copy.
+
+| Item | Status | Test tag | Lecture | Example |
+|------|--------|----------|---------|---------|
+| `msgpack::unpacker` | stable | `[ApiMessagePackStream]` | L035 | 24 |
+| `msgpack::unpacker::reserve_buffer` | stable | `[ApiMessagePackStream]` | L035 | 24 |
+| `msgpack::unpacker::buffer` | stable | `[ApiMessagePackStream]` | L035 | 24 |
+| `msgpack::unpacker::buffer_capacity` | stable | `[ApiMessagePackStream]` | L035 | - |
+| `msgpack::unpacker::buffer_consumed` | stable | `[ApiMessagePackStream]` | L035 | 24 |
+| `msgpack::unpacker::next` | stable | `[ApiMessagePackStream]` | L035 | 24 |
+| `msgpack::unpacker::nonparsed_size` | stable | `[ApiMessagePackStream]` | L035 | - |
+| `msgpack::unpacker::nonparsed_buffer` | stable | `[ApiMessagePackStream]` | L035 | - |
+| `msgpack::unpacker::parsed_size` | stable | `[ApiMessagePackStream]` | L035 | - |
+| `msgpack::unpacker::message_size` | stable | `[ApiMessagePackStream]` | L035 | - |
+| `msgpack::unpacker::skip_nonparsed_buffer` | stable | `[ApiMessagePackStream]` | L035 | - |
+| `msgpack::unpacker::remove_nonparsed_buffer` | stable | `[ApiMessagePackStream]` | L035 | - |
+| `msgpack::unpacker::reset` | stable | `[ApiMessagePackStream]` | L035 | - |
+| `msgpack::unpacker::reset_zone` | stable | `[ApiMessagePackStream]` | L035 | - |
+| `msgpack::unpacker::release_zone` | stable | `[ApiMessagePackStream]` | L035 | - |
+| `msgpack::unpacker::flush_zone` | stable | `[ApiMessagePackStream]` | L035 | - |
+| `MSGPACK_UNPACKER_INIT_BUFFER_SIZE` | stable | `[ApiMessagePackStream]` | L035 | - |
+| `msgpack::parse` | stable | `[ApiMessagePackStream]` | L035 | 24 |
+| `msgpack::null_visitor` | stable | `[ApiMessagePackStream]` | L035 | 24 |
+| `msgpack::null_visitor::visit_ext` | stable | `[ApiMessagePackStream]` | L035 | 24 |
+| `msgpack::detail::create_object_visitor` | stable | `[ApiMessagePackStream]` | L035 | - |
+| `msgpack::parser` | deprecated | - | L035 | - |
