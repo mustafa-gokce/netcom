@@ -97,9 +97,19 @@ scenario 3: failover from a server that never answers to a second one
 
 Run `build/netcom_example_30_request_client 2>/dev/null`. You see the schedule of step 1, then the three scenarios of steps 3 to 5 (scenario 2 prints one line per attempt and the report line at 15061 ms). Run `echo $?`. It prints `0`. A wrong command line ends with the code `64` and the usage text.
 
-## Step 7: Through a black hole
+## Step 7: Talk to a real server
 
-`tools/hostile_relay.py` sits between client and server and spoils the connection on purpose. Its profile `blackhole` swallows every byte and closes nothing, which is what a dead router on the way does. Start the relay in a terminal and point the client at it in a second one:
+Start example 31 as a server in a second terminal: `build/netcom_example_31_router_server --serve tcp://127.0.0.1:5555 --workers 4 --requests 100 2>/dev/null`. Then run `build/netcom_example_30_request_client --endpoint tcp://127.0.0.1:5555 --count 100 2>/dev/null`. The client keeps up to `MaximumPendingRequests` (64) requests in flight and sends the next one whenever an outcome arrives. This mode uses the clock of the host, so the times differ from run to run. The last line of the client is
+
+```
+answered 100 of 100 requests with 100 sends, 0 refused, 0 reports, 0 reopens
+```
+
+and the server ends with a line such as `answered 100 requests, per worker [35, 20, 31, 14]`. The server lets one peer send a burst of 100 requests and one more every 10 ms. With a count far above 100 the client sends faster than that, and the server refuses the surplus with `BUSY`: the client prints each refusal, counts it under "refused" and ends with the exit code `1`.
+
+## Step 8: Through a black hole
+
+`tools/hostile_relay.py` sits between client and server and spoils the connection on purpose. Its profile `blackhole` swallows every byte and closes nothing, which is what a dead router on the way does. Start the server of step 7 without `--requests`, so that it runs until Ctrl-C, then start the relay in a third terminal and point the client at it:
 
 ```
 python3 tools/hostile_relay.py --target 127.0.0.1:5555 --listen 127.0.0.1:5556 --profile blackhole --seed 3
@@ -115,7 +125,7 @@ answered 0 of 1 requests with 5 sends, 0 refused, 1 reports, 5 reopens
 
 The times are a few milliseconds above the schedule of step 1, because the host clock moves on while the program works. The profile `flaky` resets every connection after a few seconds instead; ZeroMQ connects again by itself, and a request whose reply went down with a connection is answered by a later attempt.
 
-## Step 8: Ask for the usage
+## Step 9: Ask for the usage
 
 Run `build/netcom_example_30_request_client --help`. It prints the usage on the standard output and ends with the exit code `0`:
 
@@ -136,9 +146,11 @@ An unknown option or argument, such as `build/netcom_example_30_request_client -
 1. Change the seed with `--seed 7` and compare the schedule. Which attempt times differ and why do the ceilings stay the same?
 2. In `main` give scenario 2 a server list of two silent endpoints. The report then names both endpoints, and the client alternates between them.
 3. Let the server of scenario 1 drop three replies instead of two. The fourth attempt answers, at the time that step 1 printed for attempt 4. Let it drop five: the report appears.
+4. Give the client of step 8 two endpoints, `--endpoint tcp://127.0.0.1:5556 --endpoint tcp://127.0.0.1:5555`: the relay as the first server and the real one as the second. The first timeout moves the client to the second server, which answers.
 
 ## Where this is used
 
 - `tests/test_RequestClient.cpp`: the exact schedule, resend with the same id, exhaustion, failover, the pending cap, the last attempt lost with a reopened socket and the responses that are dropped.
 - `RetryPolicy` and `RetryReport` (core) are the parts that the client combines.
+- Example 31 is the server side of the same conversation.
 - Lectures: L043 (this example) and L044 (the server that answers it).
