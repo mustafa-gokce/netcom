@@ -8,3 +8,7 @@ examples/22_msgpack_pack.cpp R-250 CountingStream shows that any class with a wr
 examples/24_msgpack_stream_visitor.cpp R-250 DepthVisitor derives from null_visitor, the way to write a visitor of msgpack::parse
 examples/24_msgpack_stream_visitor.cpp R-258 the example catches the parse_error of the streaming unpacker
 examples/25_msgpack_define.cpp R-250 the types that MSGPACK_DEFINE, MSGPACK_DEFINE_ARRAY, MSGPACK_DEFINE_MAP, MSGPACK_NVP and MSGPACK_BASE declare are structs of the example; the library writes its codecs by hand
+examples/27_msgpack_custom_adaptor.cpp R-021 the adaptors of msgpack-c are specialisations of the templates convert, as, pack and object_with_zone
+examples/27_msgpack_custom_adaptor.cpp R-127 a convert or as adaptor reports a wrong object by throwing msgpack::type_error; the library reports a status instead
+examples/27_msgpack_custom_adaptor.cpp R-250 the types of the adaptors (strong id, token, money, uuid, mode and command) are types of the example
+examples/27_msgpack_custom_adaptor.cpp R-258 the example catches the type_error of its adaptors to show which input they refuse
