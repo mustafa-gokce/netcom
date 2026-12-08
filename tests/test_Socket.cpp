@@ -665,6 +665,25 @@ TEST_CASE_METHOD(TestSocket,
 }
 
 TEST_CASE_METHOD(TestSocket,
+                 "Router with the mandatory option refuses an unknown routing id with UNROUTABLE",
+                 "[Socket][testUnroutable]")
+{
+    // open a router that reports unroutable messages
+    SocketOptions::SocketOptions socketOptions;
+    socketOptions.routerMandatory = true;
+    Socket::Socket routerSocket(*context, Definitions::SocketType::ROUTER, "router");
+    REQUIRE(routerSocket.open(socketOptions) == Definitions::SocketStatusType::OPENED);
+    REQUIRE(routerSocket.bind(TestSupport::getUniqueInprocEndpoint("socket"))
+            == Definitions::SocketStatusType::BOUND);
+
+    // send to a routing id that no peer has
+    std::vector<zmq::message_t> frames = getFrames({"nobody", "payload"});
+    REQUIRE(routerSocket.send(frames, true) == Definitions::SocketStatusType::UNROUTABLE);
+    REQUIRE(routerSocket.getOutgoingMessageCounter() == static_cast<uint64_t>(0));
+    routerSocket.close();
+}
+
+TEST_CASE_METHOD(TestSocket,
                  "Router without the mandatory option drops an unknown routing id silently",
                  "[Socket][testRouterDropsSilently]")
 {
@@ -914,6 +933,23 @@ TEST_CASE_METHOD(TestSocket,
     REQUIRE(getInt64Option(handle, ZMQ_MAXMSGSIZE)
             == static_cast<int64_t>(Settings::MaximumMessageSize));
     REQUIRE(getIntegerOption(handle, ZMQ_IPV6) == 0);
+}
+
+TEST_CASE_METHOD(TestSocket,
+                 "Option that the socket type does not know is OPTION_FAILED",
+                 "[Socket][testOptionOfWrongType]")
+{
+    // a dealer has no router mandatory option
+    SocketOptions::SocketOptions socketOptions;
+    socketOptions.routerMandatory = true;
+    Socket::Socket dealerSocket(*context, Definitions::SocketType::DEALER, "dealer");
+    REQUIRE(dealerSocket.open(socketOptions) == Definitions::SocketStatusType::OPTION_FAILED);
+    REQUIRE_FALSE(dealerSocket.getOpened());
+    REQUIRE(dealerSocket.getHandle() == nullptr);
+
+    // the failed open gave its place back and the next open works
+    REQUIRE(dealerSocket.open() == Definitions::SocketStatusType::OPENED);
+    dealerSocket.close();
 }
 
 TEST_CASE_METHOD(TestSocket, "Zero linger is allowed and finite", "[Socket][testZeroLinger]")
