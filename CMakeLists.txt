@@ -266,6 +266,7 @@ add_library(${PROJECT_NAME}_transport_lib
 
     transport/include/Poller.h transport/src/Poller.cpp
     transport/include/ReactorHandler.h transport/src/ReactorHandler.cpp
+    transport/include/Reactor.h transport/src/Reactor.cpp
     transport/include/ThreadPipe.h transport/src/ThreadPipe.cpp
 )
 target_link_libraries(${PROJECT_NAME}_transport_lib PRIVATE
