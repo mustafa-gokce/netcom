@@ -160,6 +160,7 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 | `ZMQ_BACKLOG` | stable | `[ApiOptions]` | L023 | - |
 | `ZMQ_BINDTODEVICE` | stable | `[ApiOptions]` | L013 | - |
 | `ZMQ_CONFLATE` | stable | `[ApiOptions]` | L023 | 15 |
+| `ZMQ_CONNECT_TIMEOUT` | stable | `[ApiOptions]` | L024 | 16 |
 | `ZMQ_GSSAPI_NT_HOSTBASED` | stable | `[ApiOptions]` | L013 | - |
 | `ZMQ_GSSAPI_NT_USER_NAME` | stable | `[ApiOptions]` | L013 | - |
 | `ZMQ_GSSAPI_PLAINTEXT` | stable | `[ApiOptions]` | L013 | - |
@@ -168,6 +169,10 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 | `ZMQ_GSSAPI_SERVER` | stable | `[ApiOptions]` | L013 | - |
 | `ZMQ_GSSAPI_SERVICE_PRINCIPAL` | stable | `[ApiOptions]` | L013 | - |
 | `ZMQ_GSSAPI_SERVICE_PRINCIPAL_NAMETYPE` | stable | `[ApiOptions]` | L013 | - |
+| `ZMQ_HANDSHAKE_IVL` | stable | `[ApiOptions]` | L024 | 16 |
+| `ZMQ_HEARTBEAT_IVL` | stable | `[ApiOptions]` | L024 | 16 |
+| `ZMQ_HEARTBEAT_TIMEOUT` | stable | `[ApiOptions]` | L024 | 16 |
+| `ZMQ_HEARTBEAT_TTL` | stable | `[ApiOptions]` | L024 | 16 |
 | `ZMQ_IMMEDIATE` | stable | `[ApiOptions]` | L023 | 15 |
 | `ZMQ_LAST_ENDPOINT` | stable | `[ApiContext]`, `[ApiOptions]` | L011 | 03 |
 | `ZMQ_LINGER` | stable | `[ApiContext]`, `[ApiOptions]` | L011 | 03 |
@@ -181,11 +186,18 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 | `ZMQ_RCVHWM` | stable | `[ApiOptions]` | L023 | 15 |
 | `ZMQ_RCVMORE` | stable | `[ApiOptions]`, `[ApiMultipart]` | L014 | 06 |
 | `ZMQ_RCVTIMEO` | stable | `[ApiOptions]`, `[ApiRequestReply]` | L015 | 07 |
+| `ZMQ_RECONNECT_IVL` | stable | `[ApiOptions]` | L024 | 16 |
+| `ZMQ_RECONNECT_IVL_MAX` | stable | `[ApiOptions]` | L024 | 16 |
 | `ZMQ_RECOVERY_IVL` | stable | `[ApiOptions]` | L023 | - |
 | `ZMQ_SNDBUF` | stable | `[ApiOptions]` | L023 | - |
 | `ZMQ_SNDHWM` | stable | `[ApiOptions]` | L023 | 15 |
 | `ZMQ_SNDTIMEO` | stable | `[ApiOptions]` | L023 | - |
 | `ZMQ_SOCKS_PROXY` | stable | `[ApiOptions]` | L013 | - |
+| `ZMQ_TCP_KEEPALIVE` | stable | `[ApiOptions]` | L024 | 16 |
+| `ZMQ_TCP_KEEPALIVE_CNT` | stable | `[ApiOptions]` | L024 | 16 |
+| `ZMQ_TCP_KEEPALIVE_IDLE` | stable | `[ApiOptions]` | L024 | 16 |
+| `ZMQ_TCP_KEEPALIVE_INTVL` | stable | `[ApiOptions]` | L024 | 16 |
+| `ZMQ_TCP_MAXRT` | stable | `[ApiOptions]` | L024 | 16 |
 | `ZMQ_THREAD_SAFE` | stable | `[ApiOptions]` | L013 | - |
 | `ZMQ_TOS` | stable | `[ApiOptions]` | L023 | - |
 | `ZMQ_TYPE` | stable | `[ApiOptions]` | L013 | - |
@@ -200,12 +212,17 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 | `sockopt::backlog` | stable | `[ApiOptions]` | L023 | - |
 | `sockopt::bindtodevice` | stable | `[ApiOptions]` | L013 | - |
 | `sockopt::conflate` | stable | `[ApiOptions]` | L023 | 15 |
+| `sockopt::connect_timeout` | stable | `[ApiOptions]` | L024 | 16 |
 | `sockopt::gssapi_plaintext` | stable | `[ApiOptions]` | L013 | - |
 | `sockopt::gssapi_principal` | stable | `[ApiOptions]` | L013 | - |
 | `sockopt::gssapi_principal_nametype` | stable | `[ApiOptions]` | L013 | - |
 | `sockopt::gssapi_server` | stable | `[ApiOptions]` | L013 | - |
 | `sockopt::gssapi_service_principal` | stable | `[ApiOptions]` | L013 | - |
 | `sockopt::gssapi_service_principal_nametype` | stable | `[ApiOptions]` | L013 | - |
+| `sockopt::handshake_ivl` | stable | `[ApiOptions]` | L024 | 16 |
+| `sockopt::heartbeat_ivl` | stable | `[ApiOptions]` | L024 | 16 |
+| `sockopt::heartbeat_timeout` | stable | `[ApiOptions]` | L024 | 16 |
+| `sockopt::heartbeat_ttl` | stable | `[ApiOptions]` | L024 | 16 |
 | `sockopt::immediate` | stable | `[ApiOptions]` | L023 | 15 |
 | `sockopt::ipv6` | stable | `[ApiOptions]` | L013 | 05 |
 | `sockopt::last_endpoint` | stable | `[ApiOptions]`, `[ApiTransport]` | L013 | 03 |
@@ -219,12 +236,19 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 | `sockopt::rcvhwm` | stable | `[ApiOptions]` | L023 | 15 |
 | `sockopt::rcvmore` | stable | `[ApiOptions]`, `[ApiMultipart]` | L014 | 06 |
 | `sockopt::rcvtimeo` | stable | `[ApiOptions]`, `[ApiRequestReply]` | L015 | 07 |
+| `sockopt::reconnect_ivl` | stable | `[ApiOptions]` | L024 | 16 |
+| `sockopt::reconnect_ivl_max` | stable | `[ApiOptions]` | L024 | 16 |
 | `sockopt::recovery_ivl` | stable | `[ApiOptions]` | L023 | - |
 | `sockopt::sndbuf` | stable | `[ApiOptions]` | L023 | - |
 | `sockopt::sndhwm` | stable | `[ApiOptions]` | L023 | 15 |
 | `sockopt::sndtimeo` | stable | `[ApiOptions]` | L023 | - |
 | `sockopt::socket_type` | stable | `[ApiOptions]` | L013 | - |
 | `sockopt::socks_proxy` | stable | `[ApiOptions]` | L013 | - |
+| `sockopt::tcp_keepalive` | stable | `[ApiOptions]` | L024 | 16 |
+| `sockopt::tcp_keepalive_cnt` | stable | `[ApiOptions]` | L024 | 16 |
+| `sockopt::tcp_keepalive_idle` | stable | `[ApiOptions]` | L024 | 16 |
+| `sockopt::tcp_keepalive_intvl` | stable | `[ApiOptions]` | L024 | 16 |
+| `sockopt::tcp_maxrt` | stable | `[ApiOptions]` | L024 | 16 |
 | `sockopt::thread_safe` | stable | `[ApiOptions]` | L013 | - |
 | `sockopt::tos` | stable | `[ApiOptions]` | L023 | - |
 | `sockopt::type` | stable | `[ApiOptions]` | L013 | - |
