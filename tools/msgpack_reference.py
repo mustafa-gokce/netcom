@@ -6,7 +6,7 @@
     python3 tools/msgpack_reference.py --hex FILE
     python3 tools/msgpack_reference.py --encode JSON [--binary]
     python3 tools/msgpack_reference.py --first-byte-table
-    python3 tools/msgpack_reference.py --golden DIRECTORY
+    python3 tools/msgpack_reference.py --golden DIRECTORY [--protocol DIRECTORY]
     python3 tools/msgpack_reference.py --repository DIRECTORY
     python3 tools/msgpack_reference.py --list
 
@@ -19,7 +19,8 @@ byte strings typed from the specification, never against its own encoder alone.
                           with offset, bytes and meaning; --max-size, --max-depth, --max-nodes, --max-array,
                           --max-map, --max-str, --max-bin and --max-ext set the limits (default none)
     --golden DIRECTORY    write one file per format family and boundary (tests/test_data/format/*.msgpack)
-    --repository DIRECTORY  write the golden files below the root of a repository (tests/test_data/format);
+    --protocol DIRECTORY  write the released envelopes (tests/test_data/protocol/envelope-v1-*.msgpack)
+    --repository DIRECTORY  the two of them below the root of a repository (tests/test_data/format, tests/test_data/protocol);
                           every file is written only when its bytes changed
 
 Python values and their MessagePack types: None nil, bool, int (the shortest form; Wide(value, marker) gives another
@@ -41,6 +42,10 @@ INVALID_UTF8 and INVALID_TIMESTAMP pass msgpack-c's unpack and are refused by re
 of msgpack-c differ from this decoder: a str, bin or ext is checked against its limit only once all its bytes have
 arrived (a truncated str above the limit is TRUNCATED there), and the ext limit counts the type byte (a fixext 16
 needs an ext limit of 17).
+
+The envelopes are the netcom envelope of version 1 with the message types of core/include/Definitions.h. Their bodies are
+small example documents: the envelope carries its body as opaque bin, the generic messages have golden files of their
+own.
 """
 
 import argparse
@@ -84,6 +89,18 @@ INTEGER_FORMATS = {
     0xCC: '>B', 0xCD: '>H', 0xCE: '>I', 0xCF: '>Q',
     0xD0: '>b', 0xD1: '>h', 0xD2: '>i', 0xD3: '>q',
 }
+
+# envelope version of the released messages, PROTOCOL_VERSION of core/include/Definitions.h
+ENVELOPE_VERSION = 1
+
+# message types of the generic range of core/include/Definitions.h
+HEARTBEAT = 0x0001
+ERROR_RESPONSE = 0x0002
+CONTROL_REQUEST = 0x0003
+CONTROL_RESPONSE = 0x0004
+
+# message status type of a request that can not be decoded, core/include/Definitions.h
+MALFORMED_PAYLOAD = 4
 
 
 class Float32(float):
@@ -565,7 +582,7 @@ def get_first_byte_table():
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# golden files
+# golden files and envelopes
 
 Entry = namedtuple('Entry', 'name data value error')
 
@@ -708,6 +725,37 @@ def get_format_entries():
     return entries
 
 
+# the released envelopes: version, message type, request id, sent time (wall milliseconds), the body's own bytes
+EnvelopeSpecification = namedtuple('EnvelopeSpecification', 'name message_type request_id sent_time body')
+
+
+def get_envelope_specifications():
+    """Return the envelopes of tests/test_data/protocol, the released form of the netcom envelope (version 1)."""
+    return [
+        EnvelopeSpecification('heartbeat', HEARTBEAT, 0, 1700000000000, encode([])),
+        EnvelopeSpecification('request', CONTROL_REQUEST, 1, 1700000000123, encode({'name': 'ping', 'count': 3})),
+        EnvelopeSpecification('response', CONTROL_RESPONSE, 1, 1700000000130, encode({'status': 0, 'text': 'pong'})),
+        EnvelopeSpecification('error', ERROR_RESPONSE, 42, 1700000000200, encode([MALFORMED_PAYLOAD, 42])),
+        EnvelopeSpecification('empty-body', HEARTBEAT, 300, 1700000001000, b''),
+        EnvelopeSpecification('largest-ids', 65535, (1 << 64) - 1, (1 << 63) - 1, encode(None)),
+        EnvelopeSpecification('before-1970', CONTROL_REQUEST, 7, -1, encode([])),
+        EnvelopeSpecification('binary-body', CONTROL_RESPONSE, 65536, 1700000002000, encode(bytes(range(64)))),
+    ]
+
+
+def encode_envelope(version, message_type, request_id, sent_time, body):
+    """Return an envelope: array of 5 = version, message type, request id, sent time, body as bin."""
+    return encode([version, message_type, request_id, sent_time, body])
+
+
+def get_protocol_entries():
+    """Return the golden files of tests/test_data/protocol as (file name, bytes)."""
+    return [('envelope-v1-%s.msgpack' % specification.name,
+             encode_envelope(ENVELOPE_VERSION, specification.message_type, specification.request_id,
+                             specification.sent_time, specification.body))
+            for specification in get_envelope_specifications()]
+
+
 def write_files(directory, files):
     """Write files (a dict name -> bytes) into a directory and return how many changed."""
     os.makedirs(directory, exist_ok=True)
@@ -733,12 +781,22 @@ def write_golden(directory):
     print('%s: %d files, %d written' % (directory, len(files), changed))
 
 
+def write_protocol(directory):
+    """Write tests/test_data/protocol and print a summary."""
+    files = dict(get_protocol_entries())
+    changed = write_files(directory, files)
+    print('%s: %d files, %d written' % (directory, len(files), changed))
+
+
 def print_list():
     """Print every golden file with its size and the start of its bytes, a rejected one with its error kind."""
     for entry in get_format_entries():
         print('format/%-46s %6d bytes  %s%s%s' % (entry.name + '.msgpack', len(entry.data),
                                                   get_hex_text(entry.data[:10]), ' ..' if len(entry.data) > 10 else '',
                                                   '  (%s)' % entry.error if entry.error else ''))
+    for name, data in get_protocol_entries():
+        print('protocol/%-44s %6d bytes  %s%s' % (name, len(data), get_hex_text(data[:10]),
+                                                  ' ..' if len(data) > 10 else ''))
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -948,6 +1006,18 @@ def check_golden(failures):
         if name not in entries or not entries[name].data.hex().startswith(start):
             failures.append('golden %s does not start with %s' % (name, start))
 
+    # a Python reference of the 1.7e12 envelope: array of 5, uint16 type, uint64 request id, int64 time, bin body
+    envelope = encode_envelope(1, 1, 0, 1700000000000, b'\x91\x07')
+    if envelope.hex() != '95' + '01' + '01' + '00' + 'cf0000018bcfe56800' + 'c4' + '02' + '9107':
+        failures.append('envelope bytes %s' % envelope.hex())
+    for name, data in get_protocol_entries():
+        value = decode(data)
+        if not isinstance(value, list) or len(value) != 5 or not isinstance(value[4], bytes):
+            failures.append('envelope %s has the wrong shape' % name)
+        else:
+            if value[4]:
+                decode(value[4])
+
 
 def check_files(failures):
     """Check that the writers create the files and leave a second run alone."""
@@ -1046,8 +1116,9 @@ def parse_arguments():
     parser.add_argument('--binary', action='store_true', help='with --encode: write the raw bytes to standard output')
     parser.add_argument('--first-byte-table', action='store_true', help='print the families of the 256 first bytes')
     parser.add_argument('--golden', metavar='DIRECTORY', help='write the golden files of the format families')
+    parser.add_argument('--protocol', metavar='DIRECTORY', help='write the released envelopes')
     parser.add_argument('--repository', metavar='DIRECTORY',
-                        help='write the golden files below the root of a repository')
+                        help='write golden files and envelopes below the root of a repository')
     parser.add_argument('--list', action='store_true', help='list the golden files')
     for name in ('size', 'depth', 'nodes', 'array', 'map', 'str', 'bin', 'ext'):
         parser.add_argument('--max-%s' % name, type=int, default=NO_LIMIT,
@@ -1097,9 +1168,13 @@ def run_modes(parser, arguments):
     if arguments.golden is not None:
         handled = True
         write_golden(arguments.golden)
+    if arguments.protocol is not None:
+        handled = True
+        write_protocol(arguments.protocol)
     if arguments.repository is not None:
         handled = True
         write_golden(os.path.join(arguments.repository, 'tests', 'test_data', 'format'))
+        write_protocol(os.path.join(arguments.repository, 'tests', 'test_data', 'protocol'))
 
     # nothing to do
     if not handled:
