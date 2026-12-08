@@ -761,10 +761,13 @@ Definitions::SocketStatusType Socket::applyOptions(const SocketOptions::SocketOp
     // try to apply the options
     try {
         this->socket->set(zmq::sockopt::linger, lingerCount);
+        this->socket->set(zmq::sockopt::sndhwm, socketOptions.sendHighWaterMark);
+        this->socket->set(zmq::sockopt::rcvhwm, socketOptions.receiveHighWaterMark);
         this->socket->set(zmq::sockopt::maxmsgsize,
                           static_cast<int64_t>(socketOptions.maximumMessageSize));
         this->socket->set(zmq::sockopt::reconnect_ivl, reconnectPeriodCount);
         this->socket->set(zmq::sockopt::reconnect_ivl_max, reconnectMaximumPeriodCount);
+        this->socket->set(zmq::sockopt::immediate, socketOptions.immediate);
         this->socket->set(zmq::sockopt::ipv6, socketOptions.ipv6);
 
         // routing id only when the socket has its own, libzmq generates one otherwise
@@ -777,6 +780,32 @@ Definitions::SocketStatusType Socket::applyOptions(const SocketOptions::SocketOp
         // options of a socket type only when they are on, the other types may refuse them or ignore them
         if (socketOptions.routerMandatory) {
             this->socket->set(zmq::sockopt::router_mandatory, true);
+        }
+        if (socketOptions.routerHandover) {
+            this->socket->set(zmq::sockopt::router_handover, true);
+        }
+        if (socketOptions.probeRouter) {
+            this->socket->set(zmq::sockopt::probe_router, true);
+        }
+        if (socketOptions.xpubVerbose) {
+            this->socket->set(zmq::sockopt::xpub_verbose, true);
+        }
+        if (socketOptions.xpubManual) {
+            this->socket->set(zmq::sockopt::xpub_manual, true);
+        }
+        if (socketOptions.xpubNodrop) {
+            this->socket->set(zmq::sockopt::xpub_nodrop, true);
+        }
+        if (!socketOptions.xpubWelcomeMessage.empty()) {
+            this->socket->set(zmq::sockopt::xpub_welcome_msg,
+                              zmq::const_buffer(socketOptions.xpubWelcomeMessage.data(),
+                                                socketOptions.xpubWelcomeMessage.size()));
+        }
+        if (socketOptions.conflate) {
+            this->socket->set(zmq::sockopt::conflate, true);
+        }
+        if (socketOptions.invertMatching) {
+            this->socket->set(zmq::sockopt::invert_matching, true);
         }
     }
 
