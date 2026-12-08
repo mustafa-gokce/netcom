@@ -163,7 +163,9 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 | `ZMQ_CONNECT_TIMEOUT` | stable | `[ApiOptions]` | L024 | 16 |
 | `ZMQ_EVENTS` | stable | `[ApiOptions]` | L025 | - |
 | `ZMQ_FD` | stable | `[ApiOptions]` | L025 | - |
+| `ZMQ_GSSAPI` | stable | `[ApiOptions]` | L013 | - |
 | `ZMQ_GSSAPI_NT_HOSTBASED` | stable | `[ApiOptions]` | L013 | - |
+| `ZMQ_GSSAPI_NT_KRB5_PRINCIPAL` | stable | `[ApiOptions]` | L013 | - |
 | `ZMQ_GSSAPI_NT_USER_NAME` | stable | `[ApiOptions]` | L013 | - |
 | `ZMQ_GSSAPI_PLAINTEXT` | stable | `[ApiOptions]` | L013 | - |
 | `ZMQ_GSSAPI_PRINCIPAL` | stable | `[ApiOptions]` | L013 | - |
@@ -374,6 +376,39 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 
 | Item | Status | Test tag | Lecture | Example |
 |------|--------|----------|---------|---------|
+| `ZMQ_EVENT_ACCEPTED` | stable | `[ApiMonitor]` | L027 | 19 |
+| `ZMQ_EVENT_ACCEPT_FAILED` | stable | `[ApiMonitor]` | L027 | 19 |
+| `ZMQ_EVENT_ALL` | stable | `[ApiMonitor]` | L027 | 19 |
+| `ZMQ_EVENT_BIND_FAILED` | stable | `[ApiMonitor]` | L027 | 19 |
+| `ZMQ_EVENT_CLOSED` | stable | `[ApiMonitor]` | L027 | 19 |
+| `ZMQ_EVENT_CLOSE_FAILED` | stable | `[ApiMonitor]` | L027 | 19 |
+| `ZMQ_EVENT_CONNECTED` | stable | `[ApiMonitor]` | L027 | 19 |
+| `ZMQ_EVENT_CONNECT_DELAYED` | stable | `[ApiMonitor]` | L027 | 19 |
+| `ZMQ_EVENT_CONNECT_RETRIED` | stable | `[ApiMonitor]` | L027 | 19 |
+| `ZMQ_EVENT_DISCONNECTED` | stable | `[ApiMonitor]` | L027 | 19 |
+| `ZMQ_EVENT_HANDSHAKE_FAILED_AUTH` | stable | `[ApiMonitor]` | L027 | 19 |
+| `ZMQ_EVENT_HANDSHAKE_FAILED_NO_DETAIL` | stable | `[ApiMonitor]` | L027 | 19 |
+| `ZMQ_EVENT_HANDSHAKE_FAILED_PROTOCOL` | stable | `[ApiMonitor]` | L027 | 19 |
+| `ZMQ_EVENT_HANDSHAKE_SUCCEEDED` | stable | `[ApiMonitor]` | L027 | 19 |
+| `ZMQ_EVENT_LISTENING` | stable | `[ApiMonitor]` | L027 | 19 |
+| `ZMQ_EVENT_MONITOR_STOPPED` | stable | `[ApiMonitor]` | L027 | 19 |
+| `ZMQ_PROTOCOL_ERROR_WS_UNSPECIFIED` | stable | `[ApiMonitor]` | L027 | 19 |
+| `ZMQ_PROTOCOL_ERROR_ZMTP_CRYPTOGRAPHIC` | stable | `[ApiMonitor]` | L027 | 19 |
+| `ZMQ_PROTOCOL_ERROR_ZMTP_INVALID_METADATA` | stable | `[ApiMonitor]` | L027 | 19 |
+| `ZMQ_PROTOCOL_ERROR_ZMTP_INVALID_SEQUENCE` | stable | `[ApiMonitor]` | L027 | 19 |
+| `ZMQ_PROTOCOL_ERROR_ZMTP_KEY_EXCHANGE` | stable | `[ApiMonitor]` | L027 | 19 |
+| `ZMQ_PROTOCOL_ERROR_ZMTP_MALFORMED_COMMAND_ERROR` | stable | `[ApiMonitor]` | L027 | 19 |
+| `ZMQ_PROTOCOL_ERROR_ZMTP_MALFORMED_COMMAND_HELLO` | stable | `[ApiMonitor]` | L027 | 19 |
+| `ZMQ_PROTOCOL_ERROR_ZMTP_MALFORMED_COMMAND_INITIATE` | stable | `[ApiMonitor]` | L027 | 19 |
+| `ZMQ_PROTOCOL_ERROR_ZMTP_MALFORMED_COMMAND_MESSAGE` | stable | `[ApiMonitor]` | L027 | 19 |
+| `ZMQ_PROTOCOL_ERROR_ZMTP_MALFORMED_COMMAND_READY` | stable | `[ApiMonitor]` | L027 | 19 |
+| `ZMQ_PROTOCOL_ERROR_ZMTP_MALFORMED_COMMAND_UNSPECIFIED` | stable | `[ApiMonitor]` | L027 | 19 |
+| `ZMQ_PROTOCOL_ERROR_ZMTP_MALFORMED_COMMAND_WELCOME` | stable | `[ApiMonitor]` | L027 | 19 |
+| `ZMQ_PROTOCOL_ERROR_ZMTP_MECHANISM_MISMATCH` | stable | `[ApiMonitor]` | L027 | 19 |
+| `ZMQ_PROTOCOL_ERROR_ZMTP_UNEXPECTED_COMMAND` | stable | `[ApiMonitor]` | L027 | 19 |
+| `ZMQ_PROTOCOL_ERROR_ZMTP_UNSPECIFIED` | stable | `[ApiMonitor]` | L027 | 19 |
+| `zmq_socket_monitor` | stable | `[ApiMonitor]` | L027 | 19 |
+| `monitor_t` | stable | `[ApiMonitor]` | L027 | 19 |
 
 ## Proxy
 
