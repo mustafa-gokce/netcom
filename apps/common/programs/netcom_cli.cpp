@@ -1,0 +1,27 @@
+#include <string>
+
+#include "../include/CliApplication.h"
+#include "../include/CommandLine.h"
+
+/*
+ * Main entry point of the executable.
+ */
+int main(int argc, char *argv[]);
+
+int main(int argc, char *argv[])
+{
+    using namespace netcom;
+
+    // command line must be valid, the help and the version answer on standard output, a misuse on standard error
+    const std::string versionText = std::string(APP_VERSION_STRING) + " (" + APP_GIT_HASH + ")";
+    CommandLine::CommandLine commandLine("netcom_cli", versionText);
+    CliApplication::addOptions(commandLine);
+    int exitCode = 0;
+    if (!commandLine.parse(argc, argv, exitCode)) {
+        return exitCode;
+    }
+
+    // run the command
+    CliApplication::CliApplication cliApplication;
+    return cliApplication.run(commandLine);
+}

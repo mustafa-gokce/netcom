@@ -284,6 +284,29 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
     )
 endif()
 
+# function to create a program executable from apps/FOLDER/programs/netcom_NAME.cpp and extra libraries
+function(add_program NAME FOLDER)
+    # create the executable of the program
+    add_executable(${PROJECT_NAME}_${NAME}
+        apps/${FOLDER}/programs/${PROJECT_NAME}_${NAME}.cpp
+    )
+
+    # link the version, the extra libraries and the libraries of every program
+    target_link_libraries(${PROJECT_NAME}_${NAME} PRIVATE
+        ${PROJECT_NAME}_settings
+        ${PROJECT_NAME}_version
+        ${ARGN}
+        ${PROJECT_NAME}_common_lib
+        ${PROJECT_NAME}_modules
+    )
+endfunction()
+
+# create program executables
+if (NETCOM_BUILD_BINARIES)
+    # create command line tool executable
+    add_program(cli common)
+endif()
+
 # create test executable for auto tests
 if (NETCOM_BUILD_TESTS)
     add_executable(${PROJECT_NAME}_test
