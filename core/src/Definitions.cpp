@@ -350,6 +350,51 @@ MessageStatusType toMessageStatusType(const uint8_t messageStatusType)
     }
 }
 
+std::string_view fromRequestStatusType(const RequestStatusType requestStatusType)
+{
+    switch (requestStatusType) {
+    case RequestStatusType::ANSWERED: {
+        return {"ANSWERED"};
+    }
+    case RequestStatusType::TIMED_OUT: {
+        return {"TIMED_OUT"};
+    }
+    case RequestStatusType::EXHAUSTED: {
+        return {"EXHAUSTED"};
+    }
+    case RequestStatusType::REJECTED: {
+        return {"REJECTED"};
+    }
+    case RequestStatusType::CANCELLED: {
+        return {"CANCELLED"};
+    }
+    case RequestStatusType::UNKNOWN:
+    default: {
+        return {"UNKNOWN"};
+    }
+    }
+}
+
+RequestStatusType toRequestStatusType(const std::string_view requestStatusType)
+{
+    if (requestStatusType == std::string_view("ANSWERED")) {
+        return RequestStatusType::ANSWERED;
+    }
+    if (requestStatusType == std::string_view("TIMED_OUT")) {
+        return RequestStatusType::TIMED_OUT;
+    }
+    if (requestStatusType == std::string_view("EXHAUSTED")) {
+        return RequestStatusType::EXHAUSTED;
+    }
+    if (requestStatusType == std::string_view("REJECTED")) {
+        return RequestStatusType::REJECTED;
+    }
+    if (requestStatusType == std::string_view("CANCELLED")) {
+        return RequestStatusType::CANCELLED;
+    }
+    return RequestStatusType::UNKNOWN;
+}
+
 uint16_t fromSocketEventType(const SocketEventType socketEventType)
 {
     return static_cast<uint16_t>(socketEventType);

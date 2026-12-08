@@ -185,6 +185,28 @@ uint8_t fromMessageStatusType(MessageStatusType messageStatusType);
 MessageStatusType toMessageStatusType(uint8_t messageStatusType);
 
 /*
+ * Request status type.
+ */
+enum class RequestStatusType : uint8_t {
+    UNKNOWN = 0,   // unknown request status
+    ANSWERED = 1,  // server answered the request
+    TIMED_OUT = 2, // attempt stayed unanswered until its deadline
+    EXHAUSTED = 3, // every attempt stayed unanswered
+    REJECTED = 4,  // server answered with an error or client refused the request
+    CANCELLED = 5, // client gave the request up
+};
+
+/*
+ * Request status type to string.
+ */
+std::string_view fromRequestStatusType(RequestStatusType requestStatusType);
+
+/*
+ * String to request status type.
+ */
+RequestStatusType toRequestStatusType(std::string_view requestStatusType);
+
+/*
  * Socket event type.
  */
 enum class SocketEventType : uint16_t {
