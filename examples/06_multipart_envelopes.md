@@ -119,5 +119,6 @@ An unknown option or argument, such as `build/netcom_example_06_multipart_envelo
 
 - `core/src/Utils.cpp`: `getHexText()`, the one function that prints bytes in hex.
 - `transport/src/Socket.cpp`: sends and receives a `std::vector<zmq::message_t>` and enforces `Settings::MaximumFrameCount`.
+- `message/src/Envelope.cpp`: the envelope of netcom messages, which comes after the frames of this example in the payload.
 - `tests/test_ApiMultipart.cpp`: atomicity, the rcvmore loop and `multipart_t` as tests.
 - Lectures: L014 (this example), L015 (REQ and REP) and L016 (DEALER and ROUTER).
