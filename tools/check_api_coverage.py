@@ -299,6 +299,7 @@ def check(source_directory, check_symbols):
     for document, allow_examples in ((ZEROMQ_DOCUMENT, False), (MESSAGEPACK_DOCUMENT, True)):
         text = read_text(os.path.join(source_directory, document))
         if text is None:
+            failures.append('%s is missing' % document)
             continue
         rows, problems = read_rows(document, text)
         failures += problems
@@ -468,14 +469,15 @@ def self_test():
         if found:
             failures.append('fixture not restored: %r' % found)
 
-        # --no-symbols leaves the symbol check out, a missing draft test file fails
+        # --no-symbols leaves the symbol check out, a missing document and a missing draft test file fail
         replace_in_fixture(root, 'docs/ZEROMQ-API.md', '`ENOTSUP` | stable', '`EALREADYUNUSED` | stable')
         if check(root, False)[1]:
             failures.append('--no-symbols still fails')
         os.remove(os.path.join(root, DRAFT_TEST_FILE))
         os.remove(os.path.join(root, MESSAGEPACK_DOCUMENT))
         _, found = check(root, False)
-        if not any('needs tests/test_DraftApi.cpp' in failure for failure in found):
+        if not any('needs tests/test_DraftApi.cpp' in failure for failure in found) or not any(
+                'docs/MESSAGEPACK-API.md is missing' == failure for failure in found):
             failures.append('missing files: %r' % found)
 
     # notify the user
