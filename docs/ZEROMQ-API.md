@@ -156,7 +156,10 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 
 | Item | Status | Test tag | Lecture | Example |
 |------|--------|----------|---------|---------|
+| `ZMQ_AFFINITY` | stable | `[ApiOptions]` | L023 | - |
+| `ZMQ_BACKLOG` | stable | `[ApiOptions]` | L023 | - |
 | `ZMQ_BINDTODEVICE` | stable | `[ApiOptions]` | L013 | - |
+| `ZMQ_CONFLATE` | stable | `[ApiOptions]` | L023 | 15 |
 | `ZMQ_GSSAPI_NT_HOSTBASED` | stable | `[ApiOptions]` | L013 | - |
 | `ZMQ_GSSAPI_NT_USER_NAME` | stable | `[ApiOptions]` | L013 | - |
 | `ZMQ_GSSAPI_PLAINTEXT` | stable | `[ApiOptions]` | L013 | - |
@@ -165,14 +168,26 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 | `ZMQ_GSSAPI_SERVER` | stable | `[ApiOptions]` | L013 | - |
 | `ZMQ_GSSAPI_SERVICE_PRINCIPAL` | stable | `[ApiOptions]` | L013 | - |
 | `ZMQ_GSSAPI_SERVICE_PRINCIPAL_NAMETYPE` | stable | `[ApiOptions]` | L013 | - |
+| `ZMQ_IMMEDIATE` | stable | `[ApiOptions]` | L023 | 15 |
 | `ZMQ_LAST_ENDPOINT` | stable | `[ApiContext]`, `[ApiOptions]` | L011 | 03 |
 | `ZMQ_LINGER` | stable | `[ApiContext]`, `[ApiOptions]` | L011 | 03 |
+| `ZMQ_MAXMSGSIZE` | stable | `[ApiOptions]` | L023 | 15 |
 | `ZMQ_MECHANISM` | stable | `[ApiOptions]` | L013 | - |
+| `ZMQ_MULTICAST_HOPS` | stable | `[ApiOptions]` | L023 | - |
+| `ZMQ_MULTICAST_MAXTPDU` | stable | `[ApiOptions]` | L023 | - |
 | `ZMQ_NULL` | stable | `[ApiOptions]` | L013 | - |
+| `ZMQ_RATE` | stable | `[ApiOptions]` | L023 | - |
+| `ZMQ_RCVBUF` | stable | `[ApiOptions]` | L023 | - |
+| `ZMQ_RCVHWM` | stable | `[ApiOptions]` | L023 | 15 |
 | `ZMQ_RCVMORE` | stable | `[ApiOptions]`, `[ApiMultipart]` | L014 | 06 |
 | `ZMQ_RCVTIMEO` | stable | `[ApiOptions]`, `[ApiRequestReply]` | L015 | 07 |
+| `ZMQ_RECOVERY_IVL` | stable | `[ApiOptions]` | L023 | - |
+| `ZMQ_SNDBUF` | stable | `[ApiOptions]` | L023 | - |
+| `ZMQ_SNDHWM` | stable | `[ApiOptions]` | L023 | 15 |
+| `ZMQ_SNDTIMEO` | stable | `[ApiOptions]` | L023 | - |
 | `ZMQ_SOCKS_PROXY` | stable | `[ApiOptions]` | L013 | - |
 | `ZMQ_THREAD_SAFE` | stable | `[ApiOptions]` | L013 | - |
+| `ZMQ_TOS` | stable | `[ApiOptions]` | L023 | - |
 | `ZMQ_TYPE` | stable | `[ApiOptions]` | L013 | - |
 | `ZMQ_USE_FD` | stable | `[ApiOptions]` | L013 | - |
 | `ZMQ_VMCI_BUFFER_MAX_SIZE` | stable | `[ApiOptions]` | L013 | - |
@@ -181,22 +196,37 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 | `ZMQ_VMCI_CONNECT_TIMEOUT` | stable | `[ApiOptions]` | L013 | - |
 | `zmq_getsockopt` | stable | `[ApiOptions]` | L013 | - |
 | `zmq_setsockopt` | stable | `[ApiOptions]` | L013 | - |
+| `sockopt::affinity` | stable | `[ApiOptions]` | L023 | - |
+| `sockopt::backlog` | stable | `[ApiOptions]` | L023 | - |
 | `sockopt::bindtodevice` | stable | `[ApiOptions]` | L013 | - |
+| `sockopt::conflate` | stable | `[ApiOptions]` | L023 | 15 |
 | `sockopt::gssapi_plaintext` | stable | `[ApiOptions]` | L013 | - |
 | `sockopt::gssapi_principal` | stable | `[ApiOptions]` | L013 | - |
 | `sockopt::gssapi_principal_nametype` | stable | `[ApiOptions]` | L013 | - |
 | `sockopt::gssapi_server` | stable | `[ApiOptions]` | L013 | - |
 | `sockopt::gssapi_service_principal` | stable | `[ApiOptions]` | L013 | - |
 | `sockopt::gssapi_service_principal_nametype` | stable | `[ApiOptions]` | L013 | - |
+| `sockopt::immediate` | stable | `[ApiOptions]` | L023 | 15 |
 | `sockopt::ipv6` | stable | `[ApiOptions]` | L013 | 05 |
 | `sockopt::last_endpoint` | stable | `[ApiOptions]`, `[ApiTransport]` | L013 | 03 |
 | `sockopt::linger` | stable | `[ApiContext]`, `[ApiOptions]` | L011 | 03 |
+| `sockopt::maxmsgsize` | stable | `[ApiOptions]` | L023 | 15 |
 | `sockopt::mechanism` | stable | `[ApiOptions]` | L013 | - |
+| `sockopt::multicast_hops` | stable | `[ApiOptions]` | L023 | - |
+| `sockopt::multicast_maxtpdu` | stable | `[ApiOptions]` | L023 | - |
+| `sockopt::rate` | stable | `[ApiOptions]` | L023 | - |
+| `sockopt::rcvbuf` | stable | `[ApiOptions]` | L023 | - |
+| `sockopt::rcvhwm` | stable | `[ApiOptions]` | L023 | 15 |
 | `sockopt::rcvmore` | stable | `[ApiOptions]`, `[ApiMultipart]` | L014 | 06 |
 | `sockopt::rcvtimeo` | stable | `[ApiOptions]`, `[ApiRequestReply]` | L015 | 07 |
+| `sockopt::recovery_ivl` | stable | `[ApiOptions]` | L023 | - |
+| `sockopt::sndbuf` | stable | `[ApiOptions]` | L023 | - |
+| `sockopt::sndhwm` | stable | `[ApiOptions]` | L023 | 15 |
+| `sockopt::sndtimeo` | stable | `[ApiOptions]` | L023 | - |
 | `sockopt::socket_type` | stable | `[ApiOptions]` | L013 | - |
 | `sockopt::socks_proxy` | stable | `[ApiOptions]` | L013 | - |
 | `sockopt::thread_safe` | stable | `[ApiOptions]` | L013 | - |
+| `sockopt::tos` | stable | `[ApiOptions]` | L023 | - |
 | `sockopt::type` | stable | `[ApiOptions]` | L013 | - |
 | `sockopt::use_fd` | stable | `[ApiOptions]` | L013 | - |
 | `sockopt::vmci_buffer_max_size` | stable | `[ApiOptions]` | L013 | - |
