@@ -342,6 +342,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_Endpoint.cpp
 
         tests/test_ApiUtilities.cpp
+        tests/test_ApiContext.cpp
 
         tests/test_CommandLine.cpp
         tests/test_CliApplication.cpp
