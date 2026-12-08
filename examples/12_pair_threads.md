@@ -93,4 +93,5 @@ An unknown option or argument, such as `build/netcom_example_12_pair_threads --u
 
 - `tests/test_ThreadPipe.cpp`: every status of `ThreadPipe`, both ends and the thread rule.
 - `tests/test_ApiPipeline.cpp`: PAIR and the other pipeline sockets through the libzmq API.
+- `GenericWorker` (example 18) holds both ends of a `ThreadPipe`: the thread that calls `start()` binds the owner end, the worker thread connects the other.
 - Lectures: L018 (this example) and L026 (the reactor that stops on the `STOP` of its pipe).
