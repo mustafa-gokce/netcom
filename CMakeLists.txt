@@ -551,6 +551,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_PublishSubscribe.cpp
         tests/test_Proxy.cpp
         tests/test_ControlServer.cpp
+        tests/test_Crypto.cpp
 
         tests/test_CommandLine.cpp
         tests/test_CliApplication.cpp
