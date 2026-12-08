@@ -90,12 +90,13 @@ An unknown option or argument, such as `build/netcom_example_08_dealer_router --
 
 1. Run with more clients: `build/netcom_example_08_dealer_router clients 5`. The five clients print their answers, each in reverse order.
 2. Use generated ids. Remove the line in `checkRequestsInFlight()` that sets `zmq::sockopt::routing_id` of the client dealers. The router now sees a generated id of 5 bytes in front of the requests, the reply is still sent to it and everything works, because the example copies the id of the request. A client that wants the same identity after a reconnect must choose its id.
-3. Drop without a word. In `checkUnroutableStatus()` set `socketOptions.routerMandatory` to `false`. The send to `nobody` now reports `SENT`, the message is gone and nobody is told, the line `Socket reports UNROUTABLE` says `no` and the exit code is `1`. That is why the example sets the option.
+3. Drop without a word. In `checkUnroutableStatus()` set `socketOptions.routerMandatory` to `false`. The send to `nobody` now reports `SENT`, the message is gone and nobody is told, the line `Socket reports UNROUTABLE` says `no` and the exit code is `1`. That is why netcom's `RouterServer` sets the option.
 4. Make the order the same. Let `std::all_of()` walk the requests from `cbegin()` to `cend()` instead of `crbegin()` to `crend()`. Each client now receives its answers in the order of its requests, so the check that expects the reverse order says `no` and the exit code is `1`.
 5. Try `clients 0` and `clients 17`. Both print the reason `the client count must be a number from 1 to 16` and the usage text and end with the exit code `64`.
 
 ## Where this is used
 
 - `tests/test_ApiDealerRouter.cpp`: requests in flight, `EHOSTUNREACH`, handover and the probe message as tests.
+- `patterns/src/RouterServer.cpp` and `patterns/src/WorkerPool.cpp`: a ROUTER server with peer limits and a pool of worker threads behind it.
 - `message/src/Envelope.cpp`: the request id that matches an answer to its request in a real protocol.
 - Lectures: L016 (this example), L044 (the router server) and L058 onward (the case studies).
