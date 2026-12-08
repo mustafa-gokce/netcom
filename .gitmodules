@@ -1,3 +1,6 @@
 [submodule "dep/cppzmq"]
 	path = dep/cppzmq
 	url = https://github.com/zeromq/cppzmq.git
+[submodule "dep/libsodium-cmake"]
+	path = dep/libsodium-cmake
+	url = https://github.com/robinlinden/libsodium-cmake.git
