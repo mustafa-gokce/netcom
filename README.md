@@ -44,13 +44,14 @@ Packet Based Networking Library in Plain C++17 with ZeroMQ and MessagePack for L
 3. `./netcom_test --order decl --reporter JUnit::out=test_results_junit.xml --reporter xml::out=test_results.xml --reporter console`
 4. Print the capabilities of the linked libzmq and libsodium: `./netcom_test "Capabilities of the build are reported"`
 5. Go to the source directory.
-6. Compare the version numbers of the build files and the submodules: `python3 tools/check_versions.py`
-7. Check that every submodule sits at its pin: `python3 tools/check_submodules.py`
-8. Install Clang, clang-format 18 and clang-tidy 18 (the versions of Ubuntu 24.04): `sudo apt install clang clang-format clang-tidy`
-9. Build and install cppcheck 2.22 into `~/.local/cppcheck-2.22.0`: `tools/analysis/install_cppcheck.sh`
-10. Run the layout, comment, idiom, cppcheck and clang-tidy gates: `CPPCHECK=~/.local/cppcheck-2.22.0/bin/cppcheck tools/run_static_analysis.sh build`
-11. Run the tests with AddressSanitizer and UndefinedBehaviorSanitizer in `build-sanitizers`: `tools/run_sanitizer_test.sh`
-12. Run the tests three times with ThreadSanitizer in `build-thread-sanitizer`: `tools/run_thread_sanitizer_test.sh --repeat 3`
+6. Run every example of the build directory: `tools/run_examples.sh build`
+7. Compare the version numbers of the build files and the submodules: `python3 tools/check_versions.py`
+8. Check that every submodule sits at its pin: `python3 tools/check_submodules.py`
+9. Install Clang, clang-format 18 and clang-tidy 18 (the versions of Ubuntu 24.04): `sudo apt install clang clang-format clang-tidy`
+10. Build and install cppcheck 2.22 into `~/.local/cppcheck-2.22.0`: `tools/analysis/install_cppcheck.sh`
+11. Run the layout, comment, idiom, cppcheck and clang-tidy gates: `CPPCHECK=~/.local/cppcheck-2.22.0/bin/cppcheck tools/run_static_analysis.sh build`
+12. Run the tests with AddressSanitizer and UndefinedBehaviorSanitizer in `build-sanitizers`: `tools/run_sanitizer_test.sh`
+13. Run the tests three times with ThreadSanitizer in `build-thread-sanitizer`: `tools/run_thread_sanitizer_test.sh --repeat 3`
 
 ### Windows
 1. Open PowerShell 7 with the path of the build steps.
@@ -58,6 +59,19 @@ Packet Based Networking Library in Plain C++17 with ZeroMQ and MessagePack for L
 3. `./netcom_test.exe --order decl --reporter JUnit::out=test_results_junit.xml --reporter xml::out=test_results.xml --reporter console`
 4. Print the capabilities of the linked libzmq and libsodium: `./netcom_test.exe "Capabilities of the build are reported"`
 5. Go to the source directory.
+6. Run every example of the build directory: `tools/run_examples.ps1 build`
+
+## Run application
+### Linux
+1. Open a terminal.
+2. Go to the source directory.
+3. Pick an example from the index of the examples with their step-by-step guides: [examples/README.md](examples/README.md)
+4. Run every example of the build directory: `tools/run_examples.sh build`
+
+### Windows
+1. Open PowerShell 7 with the path of the build steps.
+2. Go to the source directory.
+3. Run every example of the build directory: `tools/run_examples.ps1 build`
 
 ## Contribution guidelines
 Contributions follow the rules below, the layout of the repository and the tools are described in [docs/OVERVIEW.md](docs/OVERVIEW.md).
