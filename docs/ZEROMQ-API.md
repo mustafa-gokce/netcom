@@ -274,6 +274,9 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 
 | Item | Status | Test tag | Lecture | Example |
 |------|--------|----------|---------|---------|
+| `ZMQ_PAIR` | stable | `[ApiPipeline]` | L018 | 12 |
+| `ZMQ_PULL` | stable | `[ApiPipeline]` | L018 | 11 |
+| `ZMQ_PUSH` | stable | `[ApiPipeline]` | L018 | 11 |
 
 ## Stream sockets
 
