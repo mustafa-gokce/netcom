@@ -5,6 +5,8 @@
 #include <cstddef>
 #include <string_view>
 
+#include "../include/Definitions.h"
+
 namespace netcom::Settings {
 
 using namespace std::chrono_literals;
@@ -55,6 +57,8 @@ static_assert(netcom::Settings::MaximumMessageSize >= 1024,
               "Maximum message size must be at least 1024 bytes");
 static_assert(netcom::Settings::MaximumFrameCount >= 4,
               "Maximum frame count must be at least 4 frames");
+static_assert(netcom::Settings::MaximumArraySize >= netcom::Definitions::ENVELOPE_FIELD_COUNT,
+              "Maximum array size must be at least the envelope field count");
 static_assert(netcom::Settings::MaximumMapSize >= 1, "Maximum map size must be at least 1 pair");
 static_assert(netcom::Settings::MaximumBinarySize < netcom::Settings::MaximumMessageSize,
               "Maximum binary size must be below the maximum message size");
