@@ -1,0 +1,74 @@
+# netcom examples
+
+Small Standalone Programs with Step-by-Step Guides
+
+Every example is one short program in the `examples/` directory with a guide of the same name next to it. The
+guide says which lecture to watch first, builds and runs the program, walks through the source step by step,
+explains the output and ends with changes to try. Examples 01 to 19 use ZeroMQ through the libzmq C API,
+cppzmq and the transport library of netcom, examples 20 to 28 use msgpack-c, and examples 29 to 36
+use the message, transport, security and patterns libraries of netcom. Every example runs in one process on the
+loopback interface or on inproc, builds and runs on Linux and on Windows, and ends by itself. Examples 37 to 39
+are consumer projects of their own, listed in the section "Consumer projects".
+An example exits with 0 when its result is as expected, with 1 when it is not, and with 64 for a wrong command
+line. The examples runner `tools/run_examples.sh` (`tools/run_examples.ps1` on Windows) runs every built example
+with the arguments of the column "Runner arguments", where SECONDS stands for its run time.
+
+Every example, the consumer projects 37 to 39 included, answers `--help` with its usage on the standard output and the
+exit code 0. The usage starts with the line `usage: netcom_example_NN_name [options]` and has one line for each option;
+a consumer project names its own program, such as `usage: consume_with_add_subdirectory [options]`. A wrong command
+line, an unknown option or argument, prints its reason and the same usage on the standard error and ends with the exit
+code 64. The runners check both answers of every example.
+
+## Examples
+
+| Example | Watch first | Runner arguments | Title | What it shows | Guide and source |
+|---|---|---|---|---|---|
+| 01_hello_c_api | L010 |  | Hello C API | A REQ and a REP in one process through the libzmq C API, every return value checked | [guide](01_hello_c_api.md), [source](01_hello_c_api.cpp) |
+| 02_hello_cppzmq | L010 |  | Hello cppzmq | The same round trip through cppzmq, with the exception that a failed call throws | [guide](02_hello_cppzmq.md), [source](02_hello_cppzmq.cpp) |
+
+## Building the examples
+1. Open a terminal, on Windows PowerShell 7 with MinGW and Ninja on the path as README.md shows in the section "Building the project".
+2. Install the build tools once, as README.md shows in the section "Building the project" for Linux and Windows.
+3. Go to the source directory, the directory that holds `CMakeLists.txt`.
+4. Populate dependencies once: `git submodule update --init --recursive`
+5. Configure the build: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug`, on Windows add `-DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++`
+6. Build every program: `cmake --build build`
+7. The program of example NN is `build/netcom_example_NN_name`, for example `build/netcom_example_01_hello_c_api`, with `.exe` on Windows.
+8. Build one example only with its target: `cmake --build build --target netcom_example_01_hello_c_api`
+
+## Run one example
+1. Go to the source directory.
+2. Run the program of the example: `build/netcom_example_01_hello_c_api`
+3. Print its exit code: `echo $?`, in PowerShell `$LASTEXITCODE`
+4. Compare the output with the guide of the example, `examples/01_hello_c_api.md`.
+5. The log lines of the sockets go to standard error, add `2>/dev/null` to see the result lines only.
+
+## Run all examples
+1. Go to the source directory.
+2. Run every example of the build directory: `tools/run_examples.sh build`
+3. The script builds nothing, it runs each program with the arguments of the column "Runner arguments" and prints `passed` or `failed` with its name.
+4. Besides its normal run, the runner starts every example with `--help` and with an unknown option and checks the exit codes 0 and 64 and the streams of the usage.
+5. `RUN_SECONDS` sets the run time of the examples that take `--seconds` (default 2), `TIMEOUT_SECONDS` stops an example that runs too long (default 60).
+6. The exit code is 0 when every example exited with 0 and answered both usage checks, otherwise 1.
+7. On Windows run the PowerShell twin instead: `tools/run_examples.ps1 build`
+
+## Consumer projects
+
+A consumer project is a project of its own that uses netcom as a library, the way your project would. Each one is a
+directory with its own `CMakeLists.txt` and `main.cpp` and is built on its own, not by the main build. In the
+repository it takes the checkout around it; its guide shows the layout of a project of your own.
+
+| No. | Watch first | Title | What it shows | Guide and project |
+|---|---|---|---|---|
+
+## Building a consumer project
+1. Open a terminal, on Windows PowerShell 7 with MinGW and Ninja on the path as README.md shows in the section "Building the project".
+2. Install the build tools once, as README.md shows in the section "Building the project".
+3. Configure example 37 from its directory: `cd examples/37_consume_with_add_subdirectory` and `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug`
+4. Configure example 38 from its directory with this checkout of netcom: `cd examples/38_consume_with_fetch_content` and `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DFETCHCONTENT_SOURCE_DIR_NETCOM=../..`
+5. Configure example 39 from the source directory against an installed netcom: `cmake --install build --prefix build/prefix` and `cmake -S examples/39_consume_installed_package -B build/c3 -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_PREFIX_PATH=$PWD/build/prefix`
+6. On Windows add `-DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++` to each configure line.
+7. Build the program: `cmake --build build`, for example 39 `cmake --build build/c3`
+8. The program is `build/consume_with_add_subdirectory`, `build/consume_with_fetch_content` or `build/c3/consume_installed_package`, with `.exe` on Windows.
+9. Build and run the three projects and two generated probes against this checkout in one go from the source directory: `tools/run_consumers.sh`, on Windows `tools/run_consumers.ps1`
+10. The script builds them with the flags of a consumer, checks that no compile command of a consumer holds `-Werror` or `-Wold-style-cast` and that no build printed a warning outside `dep/`, and runs every program.
