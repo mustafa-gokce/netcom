@@ -46,10 +46,13 @@ needs an ext limit of 17).
 
 The envelopes are the netcom envelope of version 1 with the message types of core/include/Definitions.h. Their bodies are
 small example documents: the envelope carries its body as opaque bin, the generic messages have golden files of their
-own.
+own. The seeds of the stream reader fuzzer start with one byte that selects the chunk size, as the seeds of sercom's
+fuzzers do, followed by journal records [sequence, wall time, record type, payload bin, CRC32]. The CRC32 is
+CRC-32/ISO-HDLC (binascii.crc32, the CRC32 of core/) of the MessagePack bytes of the first four fields.
 """
 
 import argparse
+import binascii
 import json
 import math
 import os
@@ -91,6 +94,9 @@ INTEGER_FORMATS = {
     0xD0: '>b', 0xD1: '>h', 0xD2: '>i', 0xD3: '>q',
 }
 
+# chunk size selector of the stream reader seeds, the fuzzer adds one
+STREAM_CHUNK_SELECTOR = 3
+
 # envelope version of the released messages, PROTOCOL_VERSION of core/include/Definitions.h
 ENVELOPE_VERSION = 1
 
@@ -102,6 +108,10 @@ CONTROL_RESPONSE = 0x0004
 
 # message status type of a request that can not be decoded, core/include/Definitions.h
 MALFORMED_PAYLOAD = 4
+
+# CRC32 of the bytes 123456789, the check value of CRC-32/ISO-HDLC
+CRC32_CHECK_VALUE = 0xCBF43926
+CRC32_MASK = 0xFFFFFFFF
 
 # largest seed of the corpus, libFuzzer's default -max_len is 4096 bytes when no seed is longer
 MAXIMUM_SEED_SIZE = 4096
@@ -816,6 +826,32 @@ def get_envelope_seeds():
     return seeds
 
 
+def encode_journal_record(sequence, wall_time, record_type, payload):
+    """Return one journal record: [sequence, wall time, record type, payload bin, CRC32 of the first four fields]."""
+    head = encode(sequence) + encode(wall_time) + encode(record_type) + encode(payload)
+    return b'\x95' + head + encode(binascii.crc32(head) & CRC32_MASK)
+
+
+def get_stream_seeds():
+    """Return the inputs of the stream reader fuzzer as (name, bytes), each with its chunk selector byte."""
+    records = [encode_journal_record(index + 1, 1700000000000 + index, 1 + index % 3, encode([index, 'record']))
+               for index in range(3)]
+    stream = b''.join(records)
+    corrupt = bytearray(records[1])
+    corrupt[-8] ^= 0x01
+    selector = bytes([STREAM_CHUNK_SELECTOR])
+    return [
+        ('three_records', selector + stream),
+        ('one_record', selector + records[0]),
+        ('empty_payload', selector + encode_journal_record(1, 1700000000000, 1, b'')),
+        ('torn_tail', selector + stream[:-3]),
+        ('corrupt_middle_record', selector + records[0] + bytes(corrupt) + records[2]),
+        ('garbage_between_records', selector + records[0] + b'\xc1\xff\x00' + records[2]),
+        ('bomb_record', selector + b'\x95\xdd\xff\xff\xff\xff'),
+        ('trailing_nil', selector + stream + b'\xc0'),
+    ]
+
+
 def get_corpus():
     """Return the seed corpus as {directory: {file name: bytes}}, fuzz/fuzz_MessageReader.cpp reads message_reader."""
     corpus = {}
@@ -824,6 +860,7 @@ def get_corpus():
     corpus['message_reader'] = reader
     corpus['message_inspector'] = dict(reader)
     corpus['envelope'] = dict(('%s.bin' % name, data) for name, data in get_envelope_seeds())
+    corpus['message_stream_reader'] = dict(('%s.bin' % name, data) for name, data in get_stream_seeds())
     return corpus
 
 
@@ -1103,6 +1140,14 @@ def check_golden(failures):
         for name, data in files.items():
             if len(data) > MAXIMUM_SEED_SIZE + 1:
                 failures.append('seed %s/%s has %d bytes' % (target, name, len(data)))
+
+    # a journal record carries the CRC-32/ISO-HDLC of its first four fields, the CRC32 of core/
+    if binascii.crc32(b'123456789') & CRC32_MASK != CRC32_CHECK_VALUE:
+        failures.append('CRC32 check value mismatch')
+    journal = encode_journal_record(1, 2, 3, b'\x04')
+    if journal.hex() != '95' + '01' + '02' + '03' + 'c40104' + 'ce' + '%08x' % (
+            binascii.crc32(bytes.fromhex('010203c40104')) & CRC32_MASK):
+        failures.append('journal record bytes %s' % journal.hex())
 
 
 def check_files(failures):
