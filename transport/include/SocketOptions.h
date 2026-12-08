@@ -19,6 +19,8 @@ struct SocketOptions
         = Settings::SOCKET_LINGER_TIMEOUT_MSEC; // wait for unsent messages on close, never infinite
     size_t maximumMessageSize = Settings::MaximumMessageSize; // largest incoming frame
 
+    bool routerMandatory = false; // unknown id: UNROUTABLE, full peer: WOULD_BLOCK or a wait
+
     bool ipv6 = false; // let TCP endpoints use IPv6 addresses
 };
 
