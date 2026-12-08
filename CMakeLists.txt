@@ -448,6 +448,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_SleepFree.cpp
         tests/test_MessageWriter.cpp
         tests/test_MessageReader.cpp
+        tests/test_Envelope.cpp
         tests/test_ControlMessages.cpp
 
         tests/test_CommandLine.cpp
