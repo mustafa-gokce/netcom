@@ -414,6 +414,7 @@ if (NETCOM_BUILD_BINARIES)
     add_example(29_message_journal)
     add_example(30_request_client)
     add_example(31_router_server)
+    add_example(32_pub_sub_proxy)
 endif()
 
 # function to create a program executable from apps/FOLDER/programs/netcom_NAME.cpp and extra libraries
