@@ -30,6 +30,7 @@ code 64. The runners check both answers of every example.
 | 05_transports | L013 |  | Transports | inproc, ipc where the platform has it and tcp with a wildcard port that the system picks | [guide](05_transports.md), [source](05_transports.cpp) |
 | 06_multipart_envelopes | L014 |  | Multipart Envelopes | Frames of one message, routing id frames and the empty delimiter of a REQ envelope | [guide](06_multipart_envelopes.md), [source](06_multipart_envelopes.cpp) |
 | 07_req_rep | L015 |  | REQ and REP | The lock-step state machine, the EFSM of a second send and the timeout recovery | [guide](07_req_rep.md), [source](07_req_rep.cpp) |
+| 08_dealer_router | L016 |  | DEALER and ROUTER | Requests in flight, routing by identity and the EHOSTUNREACH of router mandatory | [guide](08_dealer_router.md), [source](08_dealer_router.cpp) |
 
 ## Building the examples
 1. Open a terminal, on Windows PowerShell 7 with MinGW and Ninja on the path as README.md shows in the section "Building the project".
