@@ -263,6 +263,7 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
     add_library(${PROJECT_NAME}_common_lib
         apps/common/include/CommonSettings.h apps/common/src/CommonSettings.cpp
         apps/common/include/CommandLine.h apps/common/src/CommandLine.cpp
+        apps/common/include/CliApplication.h apps/common/src/CliApplication.cpp
     )
     target_link_libraries(${PROJECT_NAME}_common_lib PRIVATE
         ${PROJECT_NAME}_settings
