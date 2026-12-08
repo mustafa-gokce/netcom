@@ -8,6 +8,7 @@ This example does the same round trip as example 01 with cppzmq, the C++ header 
 - How `send()` and `recv()` return `zmq::send_result_t` and `zmq::recv_result_t`, which are `std::optional<size_t>`: a value is a size, an empty result is `EAGAIN`.
 - Which failures throw: every other error becomes a `zmq::error_t` with the errno of libzmq.
 - How `socket.handle()` gives the C API handle, so a C call can show an error without an exception.
+- Why netcom wraps cppzmq in `Socket`, which is the subject of example 04.
 
 ## Before you start
 
@@ -41,7 +42,7 @@ Find `checkEmptyReceive()`. After the three rounds the reply socket has nothing 
 
 Find `checkFailedCall()`. A failing `connect()` of cppzmq throws a `zmq::error_t`, and this course does not catch exceptions in its examples. The example shows the same failure through the C API, on the handle of the same socket: `zmq_connect(socket.handle(), "no-such-transport://nowhere")` returns `-1`. The line `const zmq::error_t error;` builds the exception object without throwing it, which reads `zmq_errno()` into `error.num()` and the text into `error.what()`. That is exactly what the exception of a failed `connect()` would carry: error 93 (`EPROTONOSUPPORT`, "Protocol not supported") on Linux.
 
-Calls such as `socket_t(context, type)`, `bind()`, `connect()` and `set()` throw when libzmq refuses them. This example does not catch them: an uncaught `zmq::error_t` ends the program with `std::terminate`.
+Calls such as `socket_t(context, type)`, `bind()`, `connect()` and `set()` throw when libzmq refuses them. This example does not catch them: an uncaught `zmq::error_t` ends the program with `std::terminate`. The `Socket` class of example 04 catches them in one place and gives the caller a status instead.
 
 ## Step 5: Run the program
 
@@ -97,4 +98,6 @@ An unknown option or argument, such as `build/netcom_example_02_hello_cppzmq --u
 
 ## Where this is used
 
+- `transport/src/Socket.cpp`: the only place of netcom that catches `zmq::error_t`, example 04 shows its statuses.
+- `tests/test_ApiMessage.cpp`: the results of `send()` and `recv()` in detail.
 - Lectures: L010 (this example), L012 (messages, results and the Socket boundary).
