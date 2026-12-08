@@ -44,7 +44,8 @@ Every random choice comes from `random.Random`, seeded by `--seed`, the number o
 same delays and flipped bytes for the same chunks. A chunk is what one read returns, so other chunks shift these draws.
 
 `--after SECONDS` starts the profile and `--until SECONDS` ends it, both counted from the start of the relay; before
-and after the window the relay forwards cleanly. `--duration SECONDS` stops the relay.
+and after the window the relay forwards cleanly. `--duration SECONDS` stops the relay. The guide of example 16 uses
+`--profile blackhole --after 5 --until 12`: the connection works, goes silent for seven seconds and works again.
 
 `--control FILE` reads commands appended to the file while the relay runs, `-` reads them from standard input:
 `profile NAME [KEY=VALUE ...]` switches the profile of every open connection at once, `set KEY=VALUE ...` changes
