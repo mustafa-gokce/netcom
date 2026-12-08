@@ -133,6 +133,7 @@ An unknown option or argument, such as `build/netcom_example_19_monitor --unknow
 ## Where this is used
 
 - `tests/test_Monitor.cpp`: the decoding of the two frames, every event of this story as a test through a `Reactor`, and the thread rules of the monitor.
+- `tests/test_SleepFree.cpp`: a test that waits for `HANDSHAKE_SUCCEEDED` instead of sleeping for a guessed time after a connect.
 - `tests/test_ApiMonitor.cpp`: the raw events of the libzmq C API and the doubling reconnect intervals, without the netcom classes.
 - `tests/test_ApiSocketPairs.cpp`: the compatibility matrix of socket types, where an invalid pair fails in the handshake.
 - Lectures: L027 (this example), L028 (tests wait for monitor events instead of sleeping) and L024 (reconnect and heartbeats on a dead peer).
