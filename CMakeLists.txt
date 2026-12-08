@@ -555,6 +555,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_Crypto.cpp
 
         tests/test_CommandLine.cpp
+        tests/test_TextTable.cpp
         tests/test_ProgramRunner.cpp
         tests/test_CliApplication.cpp
     )
