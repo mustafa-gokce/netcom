@@ -1,8 +1,8 @@
 # netcom Protocol Specification, Version 1
 
 This document specifies the netcom message protocol: the envelope that frames every message, the generic messages, the
-error codes, the rules by which the protocol grows and the limits of a build. It is normative for
-the C++ library in `message/` and for the Python reference in
+error codes, the rules by which the protocol grows, the limits of a build and the record of the journal file. It is
+normative for the C++ library in `message/` and for the Python reference in
 `tools/msgpack_reference.py`; the interop test in `tools/interop/` checks both against the pip package `msgpack`.
 
 The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
@@ -11,7 +11,8 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 
 - A message is one MessagePack object. MessagePack is specified at `github.com/msgpack/msgpack/blob/master/spec.md`;
   netcom writes every integer in its smallest format and every string as `str`, every byte string as `bin`.
-- ZeroMQ delivers whole frames, so the protocol needs no length field and no resynchronisation on a socket.
+- ZeroMQ delivers whole frames, so the protocol needs no length field and no resynchronisation on a socket. The journal
+  file of section 7 is the one byte stream of netcom, and it carries a CRC32 per record for that reason.
 - A message is untrusted until a reader has decoded it. Section 6 lists the limits that a reader applies before it
   allocates anything for the message.
 - Multi-byte integers inside MessagePack are big-endian, as the MessagePack format says.
@@ -213,6 +214,70 @@ fails a check is refused with the status of section 4: `TOO_LARGE`, `LIMIT_EXCEE
 a timestamp extension with more than 999999999 nanoseconds.
 
 The limits apply to the body of an envelope again when the body is decoded: the body is a message of its own.
+
+## 7. Journal records
+
+`MessageJournal` appends records to a binary file, `MessageStreamReader` reads them back from bytes that arrive in chunks
+of any size. A record is an array of five elements.
+
+| Index | Field | MessagePack type | Description |
+|------:|-------|------------------|-------------|
+| 0 | `sequence` | unsigned integer, 64 bits | Number of the record, one more than the record before, starting at 1 |
+| 1 | `wallTime` | integer, 64 bits signed | Wall time of the append in milliseconds since 1970 |
+| 2 | `recordType` | unsigned integer, at most 65535 | Type of the payload, chosen by the user of the journal |
+| 3 | `payload` | `bin` | MessagePack bytes of the payload, at most the maximum binary size |
+| 4 | `crc32` | unsigned integer, at most 4294967295 | CRC32 of the packed bytes of fields 0 to 3 |
+
+The CRC32 is CRC-32/ISO-HDLC (polynomial `0xEDB88320` reflected, initial value and final XOR `0xFFFFFFFF`, the CRC32 of
+zlib and of `binascii.crc32`). It covers the bytes after the array header `95` up to the CRC32 field, so it covers the
+encoded form of the four fields and not their values. The CRC32 field is in its smallest format.
+
+Example: sequence 1, wall time 1700000000000, record type 3 and the payload `C0` give 20 bytes.
+
+```
+95                                  array of 5
+01                                  sequence 1
+CF 00 00 01 8B CF E5 68 00          wall time 1700000000000
+03                                  record type 3
+C4 01 C0                            payload, bin 8 of 1 byte
+CE 6D 34 3F 0B                      CRC32 of  01 CF 00 00 01 8B CF E5 68 00 03 C4 01 C0
+```
+
+### 7.1 Reading rules
+
+- A record starts with the byte `95`. The reader skips every byte before it that is not `95`, and counts the skipped
+  bytes.
+- A record is read with the limits of section 6 and must fit into the maximum message size. A start that does not
+  complete within that many bytes is given up, so a corrupt length can not hold the reader.
+- A record that is not an array of exactly five elements, whose fields have another type or lie out of range, or whose
+  CRC32 does not hold, is skipped one byte at a time: the reader goes on at the next `95`. Every byte that belongs to no
+  intact record is counted.
+- The end of the stream makes the reader skip an unfinished record the same way, so the records behind a torn record
+  are found. Before the end, an unfinished record waits for the rest of its bytes.
+- The result does not depend on the sizes of the chunks, a feed of single bytes reads the same records as one feed of
+  the whole stream.
+- The sequence is not checked by the reader. A gap in the sequence shows a record that was lost.
+
+### 7.2 Writing rules and durability
+
+- A record is written with one call. A journal created with `flushEveryRecord` flushes after every record, another
+  one when `flush()` or `close()` is called, so a batch of records costs one flush.
+- `open()` continues the sequence after the last intact record of an existing file. The bytes of a torn record of an
+  earlier crash stay in the file, and the next record follows them. A reader skips them, as they form no intact record.
+  A file that exists but can not be read fails `open()`, so a journal never numbers its records from 1 again on top of
+  old ones.
+- A flushed record survives the crash of the process. It does not survive a power cut: the system may still hold the
+  bytes in its cache, and only `fsync` of the file or of the device would make them durable. netcom does not call it.
+- The file is opened in binary mode. In text mode on Windows a written `0A` becomes `0D 0A` and a read `1A` ends the
+  file, so a CRC32 would fail.
+- A record that holds bytes of another record in its payload is not special. After a corrupt record, the reader may find
+  a record that lies inside its payload, so a payload that itself holds journal records is best put in a journal of
+  its own.
+- The sequence of a full journal (the record with the sequence 18446744073709551615 was written) has no successor, so
+  the journal refuses a new record.
+
+The records and the fixed layout are the only part of the protocol without the append rule of section 5: a new record
+layout is a new `recordType` with its own payload, the array of five stays.
 
 ## 9. Not part of version 1
 
