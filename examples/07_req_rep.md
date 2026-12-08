@@ -115,4 +115,5 @@ An unknown option or argument, such as `build/netcom_example_07_req_rep --unknow
 ## Where this is used
 
 - `tests/test_ApiRequestReply.cpp`: `EFSM`, the timeout recovery, `req_relaxed` with `req_correlate` and the round-robin as tests.
+- `patterns/src/RequestClient.cpp`: a request client that recreates its socket after a timeout and retries with delays.
 - Lectures: L015 (this example), L016 (DEALER and ROUTER, which have no lock step) and L043 (the request client).
