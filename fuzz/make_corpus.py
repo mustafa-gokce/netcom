@@ -1,4 +1,4 @@
-"""Write the seed corpus of the three fuzz targets below fuzz/corpus.
+"""Write the seed corpus of the four fuzz targets below fuzz/corpus.
 
     python3 fuzz/make_corpus.py [--corpus-directory DIRECTORY]
 
@@ -8,7 +8,12 @@ msgpack-c, so a seed is not a byte string that the C++ code produced and then tr
     message_reader, message_inspector  the small golden files of tests/test_data/format and the hostile inputs of L041
                                        (allocation, depth and node bombs, bad UTF-8, trailing bytes, NaN, enum range)
     envelope                           the released envelopes of tests/test_data/protocol and damaged copies of them
+    message_stream_reader              journal records [sequence, wall time, record type, payload, CRC32]: intact, torn,
+                                       corrupt, with garbage between them, with a bomb as a record
 
+The first byte of every seed of message_stream_reader selects the chunks of fuzz/fuzz_MessageStreamReader.cpp: the
+byte modulo 64, plus one, is the largest chunk size, and the byte seeds the random sizes up to it. The rest is the
+stream. The other targets take the seed as the message.
 A file is rewritten only when its bytes change. Run it again whenever a layout changes: a stale seed only reaches the
 first check of its target. Every seed is at most 4097 bytes; without -max_len libFuzzer takes the larger of 4096 bytes
 and the largest file of a corpus as its input size.
@@ -22,7 +27,7 @@ import sys
 TOOLS_DIRECTORY = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'tools')
 
 # targets of the fuzz sources, one corpus directory each, named as fuzz/run_fuzzers.sh names them
-TARGETS = ('envelope', 'message_inspector', 'message_reader')
+TARGETS = ('envelope', 'message_inspector', 'message_reader', 'message_stream_reader')
 
 
 def main():
