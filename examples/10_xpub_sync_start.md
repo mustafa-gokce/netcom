@@ -42,7 +42,7 @@ At the end one subscriber unsubscribes with `set(zmq::sockopt::unsubscribe, pref
 
 ## Step 5: Know the limits
 
-The synchronisation proves that the subscriptions of *this* run arrived. It does not prove that a subscriber that is slow, busy or gone later will receive the updates. A subscriber that joins after the start is a late joiner and gets no history. And XPUB reports subscriptions only: a subscriber that has subscribed and then dies shows no unsubscription until libzmq notices that its connection is gone. Real systems add a heartbeat or a request-reply channel for the state.
+The synchronisation proves that the subscriptions of *this* run arrived. It does not prove that a subscriber that is slow, busy or gone later will receive the updates. A subscriber that joins after the start is a late joiner and gets no history. And XPUB reports subscriptions only: a subscriber that has subscribed and then dies shows no unsubscription until libzmq notices that its connection is gone. Real systems add a heartbeat (example 16) or a request-reply channel for the state.
 
 ## Step 6: Run the program
 
