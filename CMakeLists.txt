@@ -314,6 +314,7 @@ if (NETCOM_BUILD_BINARIES)
     add_example(05_transports)
     add_example(06_multipart_envelopes)
     add_example(07_req_rep)
+    add_example(08_dealer_router)
 endif()
 
 # function to create a program executable from apps/FOLDER/programs/netcom_NAME.cpp and extra libraries
