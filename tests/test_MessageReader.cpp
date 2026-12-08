@@ -253,6 +253,9 @@ TEST_CASE_METHOD(TestMessageReader,
     REQUIRE(messageReader.open(empty.data(), empty.size())
             == Definitions::MessageStatusType::TRUNCATED);
     REQUIRE(messageReader.open(nullptr, 0) == Definitions::MessageStatusType::TRUNCATED);
+
+    // open a size without bytes
+    REQUIRE(messageReader.open(nullptr, 1) == Definitions::MessageStatusType::MALFORMED_PAYLOAD);
 }
 
 TEST_CASE_METHOD(TestMessageReader,
@@ -290,6 +293,43 @@ TEST_CASE_METHOD(TestMessageReader,
     padded.push_back(0x00);
     REQUIRE(messageReader.open(padded.data(), padded.size())
             == Definitions::MessageStatusType::TRAILING_BYTES);
+}
+
+TEST_CASE_METHOD(TestMessageReader,
+                 "Bombs are refused before any object is allocated",
+                 "[MessageReader][open][testBombs]")
+{
+    // open the five bytes that declare four billion elements
+    const std::vector<uint8_t> arrayBomb = {0xDD, 0xFF, 0xFF, 0xFF, 0xFF};
+    REQUIRE(messageReader.open(arrayBomb.data(), arrayBomb.size())
+            == Definitions::MessageStatusType::LIMIT_EXCEEDED);
+    const std::vector<uint8_t> mapBomb = {0xDF, 0xFF, 0xFF, 0xFF, 0xFF};
+    REQUIRE(messageReader.open(mapBomb.data(), mapBomb.size())
+            == Definitions::MessageStatusType::LIMIT_EXCEEDED);
+
+    // open the array of the largest count that 16 bits hold
+    const std::vector<uint8_t> array16Bomb = {0xDC, 0xFF, 0xFF};
+    REQUIRE(messageReader.open(array16Bomb.data(), array16Bomb.size())
+            == Definitions::MessageStatusType::LIMIT_EXCEEDED);
+
+    // open the string and the binary that declare bytes which do not come
+    const std::vector<uint8_t> stringBomb = {0xDB, 0xFF, 0xFF, 0xFF, 0xFF};
+    REQUIRE(messageReader.open(stringBomb.data(), stringBomb.size())
+            == Definitions::MessageStatusType::TRUNCATED);
+    const std::vector<uint8_t> binaryBomb = {0xC6, 0xFF, 0xFF, 0xFF, 0xFF};
+    REQUIRE(messageReader.open(binaryBomb.data(), binaryBomb.size())
+            == Definitions::MessageStatusType::TRUNCATED);
+
+    // open the depth bomb that fills a whole message
+    const std::vector<uint8_t> depthBomb = getNestedArrayBytes(Settings::MaximumMessageSize - 1);
+    REQUIRE(messageReader.open(depthBomb.data(), depthBomb.size())
+            == Definitions::MessageStatusType::LIMIT_EXCEEDED);
+
+    // open arrays that declare more elements than the message holds bytes
+    const std::vector<uint8_t> flood = {0x9F, 0x9F, 0x9F, 0x9F, 0xC0};
+    REQUIRE(messageReader.open(flood.data(), flood.size())
+            == Definitions::MessageStatusType::TRUNCATED);
+    REQUIRE_FALSE(messageReader.getOpened());
 }
 
 TEST_CASE_METHOD(TestMessageReader,
@@ -1076,6 +1116,65 @@ TEST_CASE_METHOD(TestMessageReader,
     int64_t negative = 0;
     REQUIRE(MessageReader::readInt64(pairs.at(0).val, negative));
     REQUIRE(negative == -7);
+}
+
+TEST_CASE_METHOD(TestMessageReader,
+                 "Reader and inspector agree on every refusal",
+                 "[MessageReader][open][testInspectorAgrees]")
+{
+    // mutate the bytes of valid messages with a fixed seed
+    std::mt19937 generator(7122026);
+    std::vector<std::vector<uint8_t>> seeds;
+    seeds.push_back(getRecordBytes());
+    seeds.push_back(getNestedArrayBytes(Settings::MaximumNestingDepth));
+    seeds.push_back(getStringBytes(30));
+    seeds.push_back(getExtensionBytes(Settings::MaximumExtensionSize));
+    MessageInspector::MessageInspector inspector;
+    static constexpr size_t roundCount = 4000;
+    static constexpr size_t maximumChangeCount = 4;
+    static constexpr size_t resizePeriod = 7;
+    static constexpr size_t maximumGrowth = 4;
+    size_t decodedCount = 0;
+    for (size_t round = 0; round < roundCount; ++round) {
+        // change up to four bytes and now and then cut or extend the message
+        CAPTURE(round);
+        std::vector<uint8_t> bytes = seeds.at(round % seeds.size());
+        const size_t changeCount = 1 + generator() % maximumChangeCount;
+        for (size_t change = 0; change < changeCount; ++change) {
+            bytes.at(generator() % bytes.size()) = static_cast<uint8_t>(generator() % 256);
+        }
+        if (round % resizePeriod == 0) {
+            bytes.resize(generator() % (bytes.size() + maximumGrowth), 0xC0);
+        }
+
+        // check that the reader gives the answer of the inspector
+        const Definitions::MessageStatusType inspected = inspector.inspect(bytes.data(),
+                                                                           bytes.size());
+        const Definitions::MessageStatusType opened = messageReader.open(bytes.data(), bytes.size());
+        REQUIRE(opened == inspected);
+        REQUIRE(messageReader.getOpened() == (opened == Definitions::MessageStatusType::DECODED));
+
+        // message must be decoded to be packed again
+        if (opened != Definitions::MessageStatusType::DECODED) {
+            continue;
+        }
+
+        // pack the object again and decode that again
+        ++decodedCount;
+        msgpack::sbuffer buffer;
+        msgpack::pack(buffer, messageReader.getObject());
+        REQUIRE(buffer.size() <= bytes.size());
+        MessageReader::MessageReader secondReader;
+        REQUIRE(secondReader.open(reinterpret_cast<const uint8_t *>(buffer.data()), buffer.size())
+                == Definitions::MessageStatusType::DECODED);
+        msgpack::sbuffer secondBuffer;
+        msgpack::pack(secondBuffer, secondReader.getObject());
+        REQUIRE(std::string(secondBuffer.data(), secondBuffer.size())
+                == std::string(buffer.data(), buffer.size()));
+    }
+
+    // check that mutations kept messages that decode
+    REQUIRE(decodedCount > static_cast<size_t>(100));
 }
 
 TEST_CASE_METHOD(TestMessageReader,
