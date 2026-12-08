@@ -163,6 +163,35 @@ add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/dep/msgpack-c)
 # create the build include directory that msgpack-c lists, so the missing include directory warning passes
 file(MAKE_DIRECTORY ${PROJECT_BINARY_DIR}/dep/msgpack-c/include)
 
+# function to create a wrapper target of a dependency with system includes
+function(add_wrapper_target NAME LIBRARY)
+    # create the interface target
+    add_library(${PROJECT_NAME}_${NAME} INTERFACE)
+
+    # add the build include directories and the installed include directory
+    foreach (DIRECTORY ${ARGN})
+        target_include_directories(${PROJECT_NAME}_${NAME} SYSTEM INTERFACE
+            $<BUILD_INTERFACE:${DIRECTORY}>
+        )
+    endforeach()
+    target_include_directories(${PROJECT_NAME}_${NAME} SYSTEM INTERFACE
+        $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+    )
+
+    # link the dependency library
+    target_link_libraries(${PROJECT_NAME}_${NAME} INTERFACE
+        ${LIBRARY}
+    )
+endfunction()
+
+# ZeroMQ, MessagePack and libsodium headers as system includes
+add_wrapper_target(zeromq cppzmq-static
+    ${CMAKE_CURRENT_SOURCE_DIR}/dep/libzmq/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/dep/cppzmq
+)
+add_wrapper_target(messagepack msgpack-cxx ${CMAKE_CURRENT_SOURCE_DIR}/dep/msgpack-c/include)
+add_wrapper_target(sodium sodium ${SODIUM_INCLUDE_DIRECTORY})
+
 # privately reusable settings
 add_library(${PROJECT_NAME}_settings INTERFACE)
 target_compile_definitions(${PROJECT_NAME}_settings INTERFACE
@@ -182,6 +211,14 @@ target_compile_features(${PROJECT_NAME}_settings INTERFACE cxx_std_17)
 
 # link the Windows executables without the DLLs of the MinGW runtime
 target_link_options(${PROJECT_NAME}_settings INTERFACE $<$<PLATFORM_ID:Windows>:-static>)
+
+# link the dependencies and the thread library through the settings
+target_link_libraries(${PROJECT_NAME}_settings INTERFACE
+    ${PROJECT_NAME}_zeromq
+    ${PROJECT_NAME}_messagepack
+    ${PROJECT_NAME}_sodium
+    Threads::Threads
+)
 
 # version numbers and git hash of the programs only
 add_library(${PROJECT_NAME}_version INTERFACE)
