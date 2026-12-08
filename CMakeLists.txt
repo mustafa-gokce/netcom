@@ -526,6 +526,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_RouterServer.cpp
         tests/test_WorkerSelector.cpp
         tests/test_WorkerPool.cpp
+        tests/test_SequenceTracker.cpp
         tests/test_PublishSubscribe.cpp
         tests/test_Proxy.cpp
 
