@@ -137,7 +137,7 @@ public:
     [[nodiscard]] std::string getLastEndpoint() const;
 
     /*
-     * Get the libzmq handle for the C API calls.
+     * Get the libzmq handle for the C API calls of Poller, Monitor and Proxy.
      * Get null when the socket is not open or the calling thread does not own it.
      */
     void *getHandle() const;
