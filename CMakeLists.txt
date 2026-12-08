@@ -377,6 +377,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_ApiPubSub.cpp
         tests/test_ApiPipeline.cpp
         tests/test_ApiStream.cpp
+        tests/test_ApiHeartbeat.cpp
 
         tests/test_Context.cpp
         tests/test_Socket.cpp
