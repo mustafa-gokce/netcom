@@ -97,6 +97,14 @@ target_compile_definitions(${PROJECT_NAME}_version INTERFACE
     APP_VERSION_STRING="${APP_VERSION_STRING}"
 )
 
+# create core library
+add_library(${PROJECT_NAME}_core_lib
+    core/include/Settings.h core/src/Settings.cpp
+)
+target_link_libraries(${PROJECT_NAME}_core_lib PRIVATE
+    ${PROJECT_NAME}_settings
+)
+
 # enable the warnings and the optimizers of the main project
 if (NETCOM_IS_MAIN_PROJECT)
     # compiler flag add macro
