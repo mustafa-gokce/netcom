@@ -360,6 +360,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_Capability.cpp
         tests/test_Settings.cpp
         tests/test_Definitions.cpp
+        tests/test_Clock.cpp
         tests/test_HostClock.cpp
         tests/test_Utils.cpp
         tests/test_Endpoint.cpp
