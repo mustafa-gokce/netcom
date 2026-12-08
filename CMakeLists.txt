@@ -400,6 +400,7 @@ if (NETCOM_BUILD_BINARIES)
 
     # create the example executables of the netcom libraries
     add_example(29_message_journal)
+    add_example(30_request_client)
 endif()
 
 # function to create a program executable from apps/FOLDER/programs/netcom_NAME.cpp and extra libraries
