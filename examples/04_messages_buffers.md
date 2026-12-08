@@ -52,7 +52,7 @@ The program checks the three facts of the rule: the free function was not called
 
 Find `checkSocketBoundary()`. `Context::Context` and `Socket::Socket` are the classes of the transport library. The context is declared first, then the sockets, so the sockets are destroyed first. `open()` creates the socket in the calling thread, `bind()` and `connect()` take the endpoint, `send()` and `receive()` take a `std::vector<zmq::message_t>` of frames and a flag that says whether the call may block.
 
-The program then makes the statuses appear one by one. `receive()` on an idle reply socket is `WOULD_BLOCK`. A second `send()` of the request socket is `WRONG_STATE`. `receive()` from another thread is `WRONG_THREAD`, because only the thread that opened a socket may use it. After `context.shutdown()` a receive is `TERMINATED`, the `ETERM` of example 03. The helper `receiveWithin()` tries without blocking until the message arrives or `Settings::REQUEST_TIMEOUT_MSEC` is over.
+The program then makes the statuses appear one by one. `receive()` on an idle reply socket is `WOULD_BLOCK`. A second `send()` of the request socket is `WRONG_STATE`, the `EFSM` of example 07. `receive()` from another thread is `WRONG_THREAD`, because only the thread that opened a socket may use it. After `context.shutdown()` a receive is `TERMINATED`, the `ETERM` of example 03. The helper `receiveWithin()` tries without blocking until the message arrives or `Settings::REQUEST_TIMEOUT_MSEC` is over.
 
 Nothing in this part throws. `Socket` catches `zmq::error_t` in its own methods, writes one warning to standard error that names the socket and returns the status.
 
