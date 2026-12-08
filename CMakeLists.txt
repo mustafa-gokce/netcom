@@ -263,6 +263,8 @@ add_library(${PROJECT_NAME}_transport_lib
     transport/include/Context.h transport/src/Context.cpp
     transport/include/SocketOptions.h
     transport/include/Socket.h transport/src/Socket.cpp
+
+    transport/include/Poller.h transport/src/Poller.cpp
 )
 target_link_libraries(${PROJECT_NAME}_transport_lib PRIVATE
     ${PROJECT_NAME}_settings
