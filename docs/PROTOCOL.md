@@ -1,8 +1,9 @@
 # netcom Protocol Specification, Version 1
 
 This document specifies the netcom message protocol: the envelope that frames every message, the generic messages, the
-error codes, the rules by which the protocol grows, the limits of a build and the record of the journal file. It is
-normative for the C++ library in `message/` and for the Python reference in
+error codes, the rules by which the protocol grows, the limits of a build, the record of the journal file and the way
+that messages travel in ZeroMQ frames. It is normative for
+the C++ library in `message/`, `transport/` and `patterns/` and for the Python reference in
 `tools/msgpack_reference.py`; the interop test in `tools/interop/` checks both against the pip package `msgpack`.
 
 The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
@@ -15,7 +16,8 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
   file of section 7 is the one byte stream of netcom, and it carries a CRC32 per record for that reason.
 - A message is untrusted until a reader has decoded it. Section 6 lists the limits that a reader applies before it
   allocates anything for the message.
-- Multi-byte integers inside MessagePack are big-endian, as the MessagePack format says.
+- Multi-byte integers inside MessagePack are big-endian, as the MessagePack format says. The one number that netcom
+  writes outside MessagePack, the credit of a worker (section 8.4), is big-endian too.
 
 ## 2. Envelope
 
@@ -278,6 +280,62 @@ CE 6D 34 3F 0B                      CRC32 of  01 CF 00 00 01 8B CF E5 68 00 03 C
 
 The records and the fixed layout are the only part of the protocol without the append rule of section 5: a new record
 layout is a new `recordType` with its own payload, the array of five stays.
+
+## 8. ZeroMQ framing
+
+Every netcom message is one frame that holds one envelope, with the exceptions that this section lists. The sockets of
+netcom set `ZMQ_MAXMSGSIZE` to the maximum message size, so ZeroMQ closes a connection that sends a larger frame, and the
+reader checks again. A multipart message has at most the maximum frame count frames.
+
+### 8.1 Requests and responses
+
+A client is a `DEALER` socket (never a `REQ`, which locks the step of requests and responses). It sends one frame, the
+envelope, and the server answers with one frame, the envelope of the response. The response has the same request id as
+the request. A client that sends the same request again after a timeout keeps the request id, so a server that handles
+requests idempotently answers once.
+
+A `ROUTER` server sees every message with the routing id of the peer as its first frame.
+
+| Peer | Frames that the server receives | Frames that the server sends |
+|------|---------------------------------|------------------------------|
+| `DEALER` | routing id, envelope | routing id, envelope |
+| `REQ` | routing id, empty frame, envelope | routing id, empty frame, envelope |
+
+The empty frame is the delimiter that `REQ` adds and expects. The server answers a peer in the shape of its requests.
+A message of one frame has no request and is dropped with a warning. A message with other frames is refused and
+answered with an error response `MALFORMED_PAYLOAD` whose request id is `0`.
+
+The server refuses a request without calling its handler and answers with an error response when:
+
+- the envelope can not be decoded: the status of the decoding (section 4) with request id `0`;
+- the peer sent faster than its bucket refills, or has `MAXIMUM_PENDING_REQUESTS` requests that wait for a response:
+  `BUSY` with the request id of the request.
+
+The handler of the server answers with a status. `DECODED` and a response envelope is the answer, another status is
+sent as an error response with the request id of the request, for example `UNSUPPORTED_MESSAGE_TYPE`.
+
+### 8.2 Request and response framing of `RouterServer`
+
+The routing id is the identity of the peer, chosen by the peer or by ZeroMQ. The server keeps the identity of the peer
+for the response, forgets a peer that has been silent for the deactivation period, and counts a response to a peer that
+left (`ZMQ_ROUTER_MANDATORY` makes the send fail instead of dropping the response). The user id of a peer that
+authenticated with ZAP is the message property `User-Id` of the envelope frame, without ZAP empty or what the peer sent.
+
+### 8.4 Worker pool
+
+`WorkerPool` is a broker inside one process. Its front end is a `RouterServer` with the frames of section 8.1. Its back
+end is an `inproc` `ROUTER` that talks to the `DEALER` of each worker thread. The routing id of the `DEALER` of a worker
+is the name of the worker.
+
+| Direction | Frames that the receiver gets | Meaning |
+|-----------|-------------------------------|---------|
+| worker to broker | worker id, `READY`, credit | The worker offers credit: the frame `READY` holds the ASCII bytes `READY`, the credit is 4 bytes, big-endian |
+| broker to worker | client routing id, user id, envelope | A request for the worker, it uses one credit |
+| worker to broker | worker id, client routing id, envelope | The response, it returns one credit; the broker sends it to the client |
+
+The broker passes a request to a worker with credit, in the order of the requests, and keeps the others in its queue. A
+response that the client can not receive is counted as unroutable. A request that the worker did not get comes back as
+an error response `BUSY` to the client, and the credit of that worker stays used up.
 
 ## 9. Not part of version 1
 
