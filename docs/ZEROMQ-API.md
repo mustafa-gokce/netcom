@@ -321,7 +321,7 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 | `ZMQ_XPUB_VERBOSE` | stable | `[ApiPubSub]`, `[ApiOptions]` | L017 | - |
 | `ZMQ_XPUB_VERBOSER` | stable | `[ApiPubSub]`, `[ApiOptions]` | L017 | 10 |
 | `ZMQ_XPUB_WELCOME_MSG` | stable | `[ApiPubSub]`, `[ApiOptions]` | L017 | - |
-| `ZMQ_XSUB` | stable | `[ApiPubSub]`, `[ApiOptions]` | L017 | - |
+| `ZMQ_XSUB` | stable | `[ApiPubSub]`, `[ApiOptions]` | L017 | 32 |
 | `sockopt::invert_matching` | stable | `[ApiPubSub]`, `[ApiOptions]` | L017 | - |
 | `sockopt::subscribe` | stable | `[ApiPubSub]`, `[ApiOptions]` | L017 | 09 |
 | `sockopt::unsubscribe` | stable | `[ApiPubSub]`, `[ApiOptions]` | L017 | 10 |
@@ -414,6 +414,10 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 
 | Item | Status | Test tag | Lecture | Example |
 |------|--------|----------|---------|---------|
+| `zmq_proxy` | stable | `[ApiProxy]` | L045 | 13 |
+| `zmq_proxy_steerable` | stable | `[ApiProxy]` | L045 | - |
+| `proxy` | stable | `[ApiProxy]` | L045 | - |
+| `proxy_steerable` | stable | `[ApiProxy]` | L045 | - |
 
 ## Authentication errors
 
