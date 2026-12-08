@@ -1,0 +1,201 @@
+#include <cstdint>
+
+#include <catch2/catch_all.hpp>
+
+#include "../core/include/Definitions.h"
+
+using namespace netcom;
+
+class TestDefinitions
+{
+public:
+    /*
+     * Definitions test fixture.
+     */
+    TestDefinitions() = default;
+    ~TestDefinitions() = default;
+
+    // delete copy and move operators
+    TestDefinitions(const TestDefinitions &other) = delete;
+    TestDefinitions &operator=(const TestDefinitions &other) = delete;
+    TestDefinitions(TestDefinitions &&other) noexcept = delete;
+    TestDefinitions &operator=(TestDefinitions &&other) noexcept = delete;
+};
+
+TEST_CASE_METHOD(TestDefinitions,
+                 "Socket type can be converted to string",
+                 "[Definitions][fromSocketType]")
+{
+    // check every value by its name
+    REQUIRE(Definitions::fromSocketType(Definitions::SocketType::UNKNOWN) == "UNKNOWN");
+    REQUIRE(Definitions::fromSocketType(Definitions::SocketType::PAIR) == "PAIR");
+    REQUIRE(Definitions::fromSocketType(Definitions::SocketType::PUB) == "PUB");
+    REQUIRE(Definitions::fromSocketType(Definitions::SocketType::SUB) == "SUB");
+    REQUIRE(Definitions::fromSocketType(Definitions::SocketType::REQ) == "REQ");
+    REQUIRE(Definitions::fromSocketType(Definitions::SocketType::REP) == "REP");
+    REQUIRE(Definitions::fromSocketType(Definitions::SocketType::DEALER) == "DEALER");
+    REQUIRE(Definitions::fromSocketType(Definitions::SocketType::ROUTER) == "ROUTER");
+    REQUIRE(Definitions::fromSocketType(Definitions::SocketType::PULL) == "PULL");
+    REQUIRE(Definitions::fromSocketType(Definitions::SocketType::PUSH) == "PUSH");
+    REQUIRE(Definitions::fromSocketType(Definitions::SocketType::XPUB) == "XPUB");
+    REQUIRE(Definitions::fromSocketType(Definitions::SocketType::XSUB) == "XSUB");
+    REQUIRE(Definitions::fromSocketType(Definitions::SocketType::STREAM) == "STREAM");
+
+    // check a value outside the enum
+    REQUIRE(Definitions::fromSocketType(static_cast<Definitions::SocketType>(0xFF)) == "UNKNOWN");
+}
+
+TEST_CASE_METHOD(TestDefinitions,
+                 "Socket type can be converted from string",
+                 "[Definitions][toSocketType]")
+{
+    // check every name
+    REQUIRE(Definitions::toSocketType("UNKNOWN") == Definitions::SocketType::UNKNOWN);
+    REQUIRE(Definitions::toSocketType("PAIR") == Definitions::SocketType::PAIR);
+    REQUIRE(Definitions::toSocketType("PUB") == Definitions::SocketType::PUB);
+    REQUIRE(Definitions::toSocketType("SUB") == Definitions::SocketType::SUB);
+    REQUIRE(Definitions::toSocketType("REQ") == Definitions::SocketType::REQ);
+    REQUIRE(Definitions::toSocketType("REP") == Definitions::SocketType::REP);
+    REQUIRE(Definitions::toSocketType("DEALER") == Definitions::SocketType::DEALER);
+    REQUIRE(Definitions::toSocketType("ROUTER") == Definitions::SocketType::ROUTER);
+    REQUIRE(Definitions::toSocketType("PULL") == Definitions::SocketType::PULL);
+    REQUIRE(Definitions::toSocketType("PUSH") == Definitions::SocketType::PUSH);
+    REQUIRE(Definitions::toSocketType("XPUB") == Definitions::SocketType::XPUB);
+    REQUIRE(Definitions::toSocketType("XSUB") == Definitions::SocketType::XSUB);
+    REQUIRE(Definitions::toSocketType("STREAM") == Definitions::SocketType::STREAM);
+
+    // check texts that name no value
+    REQUIRE(Definitions::toSocketType("") == Definitions::SocketType::UNKNOWN);
+    REQUIRE(Definitions::toSocketType("pair") == Definitions::SocketType::UNKNOWN);
+    REQUIRE(Definitions::toSocketType("PAIR ") == Definitions::SocketType::UNKNOWN);
+}
+
+TEST_CASE_METHOD(TestDefinitions,
+                 "Transport type can be converted to string",
+                 "[Definitions][fromTransportType]")
+{
+    // check every value by its name
+    REQUIRE(Definitions::fromTransportType(Definitions::TransportType::UNKNOWN) == "UNKNOWN");
+    REQUIRE(Definitions::fromTransportType(Definitions::TransportType::INPROC) == "INPROC");
+    REQUIRE(Definitions::fromTransportType(Definitions::TransportType::TCP) == "TCP");
+    REQUIRE(Definitions::fromTransportType(Definitions::TransportType::IPC) == "IPC");
+
+    // check a value outside the enum
+    REQUIRE(Definitions::fromTransportType(static_cast<Definitions::TransportType>(0xFF))
+            == "UNKNOWN");
+}
+
+TEST_CASE_METHOD(TestDefinitions,
+                 "Transport type can be converted from string",
+                 "[Definitions][toTransportType]")
+{
+    // check every name
+    REQUIRE(Definitions::toTransportType("UNKNOWN") == Definitions::TransportType::UNKNOWN);
+    REQUIRE(Definitions::toTransportType("INPROC") == Definitions::TransportType::INPROC);
+    REQUIRE(Definitions::toTransportType("TCP") == Definitions::TransportType::TCP);
+    REQUIRE(Definitions::toTransportType("IPC") == Definitions::TransportType::IPC);
+
+    // check texts that name no value
+    REQUIRE(Definitions::toTransportType("") == Definitions::TransportType::UNKNOWN);
+    REQUIRE(Definitions::toTransportType("inproc") == Definitions::TransportType::UNKNOWN);
+    REQUIRE(Definitions::toTransportType("INPROC ") == Definitions::TransportType::UNKNOWN);
+}
+
+TEST_CASE_METHOD(TestDefinitions,
+                 "Socket status type can be converted to string",
+                 "[Definitions][fromSocketStatusType]")
+{
+    // check every value by its name
+    REQUIRE(Definitions::fromSocketStatusType(Definitions::SocketStatusType::UNKNOWN) == "UNKNOWN");
+    REQUIRE(Definitions::fromSocketStatusType(Definitions::SocketStatusType::OPENED) == "OPENED");
+    REQUIRE(Definitions::fromSocketStatusType(Definitions::SocketStatusType::BOUND) == "BOUND");
+    REQUIRE(Definitions::fromSocketStatusType(Definitions::SocketStatusType::CONNECTED)
+            == "CONNECTED");
+    REQUIRE(Definitions::fromSocketStatusType(Definitions::SocketStatusType::SENT) == "SENT");
+    REQUIRE(Definitions::fromSocketStatusType(Definitions::SocketStatusType::RECEIVED)
+            == "RECEIVED");
+    REQUIRE(Definitions::fromSocketStatusType(Definitions::SocketStatusType::CLOSED) == "CLOSED");
+    REQUIRE(Definitions::fromSocketStatusType(Definitions::SocketStatusType::NOT_OPENED)
+            == "NOT_OPENED");
+    REQUIRE(Definitions::fromSocketStatusType(Definitions::SocketStatusType::WRONG_THREAD)
+            == "WRONG_THREAD");
+    REQUIRE(Definitions::fromSocketStatusType(Definitions::SocketStatusType::OPTION_FAILED)
+            == "OPTION_FAILED");
+    REQUIRE(Definitions::fromSocketStatusType(Definitions::SocketStatusType::BIND_FAILED)
+            == "BIND_FAILED");
+    REQUIRE(Definitions::fromSocketStatusType(Definitions::SocketStatusType::CONNECT_FAILED)
+            == "CONNECT_FAILED");
+    REQUIRE(Definitions::fromSocketStatusType(Definitions::SocketStatusType::SEND_FAILED)
+            == "SEND_FAILED");
+    REQUIRE(Definitions::fromSocketStatusType(Definitions::SocketStatusType::WOULD_BLOCK)
+            == "WOULD_BLOCK");
+    REQUIRE(Definitions::fromSocketStatusType(Definitions::SocketStatusType::UNROUTABLE)
+            == "UNROUTABLE");
+    REQUIRE(Definitions::fromSocketStatusType(Definitions::SocketStatusType::WRONG_STATE)
+            == "WRONG_STATE");
+    REQUIRE(Definitions::fromSocketStatusType(Definitions::SocketStatusType::TOO_MANY_FRAMES)
+            == "TOO_MANY_FRAMES");
+    REQUIRE(Definitions::fromSocketStatusType(Definitions::SocketStatusType::RECEIVE_FAILED)
+            == "RECEIVE_FAILED");
+    REQUIRE(Definitions::fromSocketStatusType(Definitions::SocketStatusType::TERMINATED)
+            == "TERMINATED");
+
+    // check a value outside the enum
+    REQUIRE(Definitions::fromSocketStatusType(static_cast<Definitions::SocketStatusType>(0xFF))
+            == "UNKNOWN");
+}
+
+TEST_CASE_METHOD(TestDefinitions,
+                 "Socket status type can be converted from string",
+                 "[Definitions][toSocketStatusType]")
+{
+    // check every name
+    REQUIRE(Definitions::toSocketStatusType("UNKNOWN") == Definitions::SocketStatusType::UNKNOWN);
+    REQUIRE(Definitions::toSocketStatusType("OPENED") == Definitions::SocketStatusType::OPENED);
+    REQUIRE(Definitions::toSocketStatusType("BOUND") == Definitions::SocketStatusType::BOUND);
+    REQUIRE(Definitions::toSocketStatusType("CONNECTED")
+            == Definitions::SocketStatusType::CONNECTED);
+    REQUIRE(Definitions::toSocketStatusType("SENT") == Definitions::SocketStatusType::SENT);
+    REQUIRE(Definitions::toSocketStatusType("RECEIVED") == Definitions::SocketStatusType::RECEIVED);
+    REQUIRE(Definitions::toSocketStatusType("CLOSED") == Definitions::SocketStatusType::CLOSED);
+    REQUIRE(Definitions::toSocketStatusType("NOT_OPENED")
+            == Definitions::SocketStatusType::NOT_OPENED);
+    REQUIRE(Definitions::toSocketStatusType("WRONG_THREAD")
+            == Definitions::SocketStatusType::WRONG_THREAD);
+    REQUIRE(Definitions::toSocketStatusType("OPTION_FAILED")
+            == Definitions::SocketStatusType::OPTION_FAILED);
+    REQUIRE(Definitions::toSocketStatusType("BIND_FAILED")
+            == Definitions::SocketStatusType::BIND_FAILED);
+    REQUIRE(Definitions::toSocketStatusType("CONNECT_FAILED")
+            == Definitions::SocketStatusType::CONNECT_FAILED);
+    REQUIRE(Definitions::toSocketStatusType("SEND_FAILED")
+            == Definitions::SocketStatusType::SEND_FAILED);
+    REQUIRE(Definitions::toSocketStatusType("WOULD_BLOCK")
+            == Definitions::SocketStatusType::WOULD_BLOCK);
+    REQUIRE(Definitions::toSocketStatusType("UNROUTABLE")
+            == Definitions::SocketStatusType::UNROUTABLE);
+    REQUIRE(Definitions::toSocketStatusType("WRONG_STATE")
+            == Definitions::SocketStatusType::WRONG_STATE);
+    REQUIRE(Definitions::toSocketStatusType("TOO_MANY_FRAMES")
+            == Definitions::SocketStatusType::TOO_MANY_FRAMES);
+    REQUIRE(Definitions::toSocketStatusType("RECEIVE_FAILED")
+            == Definitions::SocketStatusType::RECEIVE_FAILED);
+    REQUIRE(Definitions::toSocketStatusType("TERMINATED")
+            == Definitions::SocketStatusType::TERMINATED);
+
+    // check texts that name no value
+    REQUIRE(Definitions::toSocketStatusType("") == Definitions::SocketStatusType::UNKNOWN);
+    REQUIRE(Definitions::toSocketStatusType("opened") == Definitions::SocketStatusType::UNKNOWN);
+    REQUIRE(Definitions::toSocketStatusType("OPENED ") == Definitions::SocketStatusType::UNKNOWN);
+}
+
+TEST_CASE_METHOD(TestDefinitions,
+                 "Endpoint prefixes name their transports",
+                 "[Definitions][testEndpointPrefixes]")
+{
+    // check the prefix of every transport against its name
+    REQUIRE(Definitions::TCP_ENDPOINT_PREFIX == "tcp://");
+    REQUIRE(Definitions::INPROC_ENDPOINT_PREFIX == "inproc://");
+    REQUIRE(Definitions::IPC_ENDPOINT_PREFIX == "ipc://");
+    REQUIRE(Definitions::WILDCARD_PORT == "*");
+}

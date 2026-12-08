@@ -341,6 +341,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_main.cpp
         tests/TestSupport.h tests/TestSupport.cpp
         tests/test_Capability.cpp
+        tests/test_Definitions.cpp
         tests/test_Utils.cpp
         tests/test_Endpoint.cpp
 
