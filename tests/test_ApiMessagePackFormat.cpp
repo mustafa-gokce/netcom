@@ -215,7 +215,7 @@ public:
     }
 
     /*
-     * Read a golden file.
+     * Read a golden file that tools/msgpack_reference.py wrote.
      * Get an empty string when the file is in neither place.
      */
     [[nodiscard]] static std::string readGoldenFile(const std::string &name)
