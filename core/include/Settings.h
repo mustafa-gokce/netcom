@@ -10,6 +10,7 @@ namespace netcom::Settings {
 using namespace std::chrono_literals;
 
 constexpr size_t MaximumMessageSize = MAXIMUM_MESSAGE_SIZE; // bytes of one frame
+constexpr size_t MaximumFrameCount = MAXIMUM_FRAME_COUNT;   // frames of one message
 
 constexpr std::string_view LOOPBACK_ADDRESS = "127.0.0.1"; // address of this computer
 
@@ -28,6 +29,8 @@ constexpr std::chrono::milliseconds TEST_WAIT_TIMEOUT_MSEC
 // check settings
 static_assert(netcom::Settings::MaximumMessageSize >= 1024,
               "Maximum message size must be at least 1024 bytes");
+static_assert(netcom::Settings::MaximumFrameCount >= 4,
+              "Maximum frame count must be at least 4 frames");
 static_assert(netcom::Settings::IO_THREAD_COUNT >= 1, "I/O thread count must be at least 1 thread");
 static_assert(netcom::Settings::SOCKET_LINGER_TIMEOUT_MSEC >= std::chrono::milliseconds::zero(),
               "Socket linger timeout must be finite and not negative");
