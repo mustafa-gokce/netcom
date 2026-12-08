@@ -95,4 +95,5 @@ An unknown option or argument, such as `build/netcom_example_09_pub_sub --unknow
 ## Where this is used
 
 - `tests/test_ApiPubSub.cpp`: prefixes, the empty subscription, the slow joiner, verbose counts, manual subscriptions and unsubscribe as tests.
+- `patterns/src/Publisher.cpp` and `patterns/src/Subscriber.cpp`: the classes of netcom with sequence numbers and topics.
 - Lectures: L017 (this example), L045 (the publish-subscribe proxy) and L086 (the last value cache).
