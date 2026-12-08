@@ -44,6 +44,7 @@ It prints the versions under test, one line per case and the counts. Every case 
 | golden protocol | Every released envelope of `tests/test_data/protocol`: its five fields, its body and its bytes |
 | value matrix | The boundary values of integers, lengths, floats, NaN, empty containers, nesting, timestamps in the three layouts and before 1970, an unknown extension type and non-ASCII text, written by one codec and read by the other in both directions |
 | python surprises | The behaviour of pip msgpack that a C++ peer must know, see below |
+| journal | Files of `netcom_example_29_message_journal` read by pip msgpack and `binascii.crc32`; files written by Python read and continued by the example, a torn tail included |
 | zeromq others | `DEALER`/`ROUTER` envelopes, `PUB`/`SUB` topics and CURVE against `netcom_cli` are not written yet, they report `skipped` with the reason |
 
 The golden files tie the three codecs together: the C++ tests prove that msgpack-c reads and writes them, this test
