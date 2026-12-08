@@ -46,6 +46,7 @@ code 64. The runners check both answers of every example.
 | 21_msgpack_containers | L031 |  | MessagePack Containers | Strings, binaries, extensions, timestamps, arrays and maps byte by byte | [guide](21_msgpack_containers.md), [source](21_msgpack_containers.cpp) |
 | 22_msgpack_pack | L033 |  | MessagePack Pack | Every pack call of the packer, the buffer family and a vrefbuffer sent as a multipart message | [guide](22_msgpack_pack.md), [source](22_msgpack_pack.cpp) |
 | 23_msgpack_unpack | L034 |  | MessagePack Unpack | object_handle, object and zone, the lifetimes, the exceptions and the unpack limits | [guide](23_msgpack_unpack.md), [source](23_msgpack_unpack.cpp) |
+| 24_msgpack_stream_visitor | L035 |  | MessagePack Stream and Visitor | The streaming unpacker fed in chunks and a parse visitor that stops early | [guide](24_msgpack_stream_visitor.md), [source](24_msgpack_stream_visitor.cpp) |
 
 ## Building the examples
 1. Open a terminal, on Windows PowerShell 7 with MinGW and Ninja on the path as README.md shows in the section "Building the project".
