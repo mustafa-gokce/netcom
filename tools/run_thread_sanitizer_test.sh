@@ -3,7 +3,7 @@
 #
 # run_thread_sanitizer_test.sh
 #
-# Build the project with ThreadSanitizer and run every test on it, several times in a row.
+# Build the project with ThreadSanitizer and run every test and every example on it, several times in a row.
 #
 # The sanitizer flags reach CMake from outside through CMAKE_C_FLAGS and CMAKE_CXX_FLAGS, so libzmq and libsodium run
 # instrumented with netcom. CC and CXX select the compilers.
@@ -30,7 +30,7 @@ readonly JOBS="${JOBS:-${CMAKE_BUILD_PARALLEL_LEVEL:-$(nproc)}}"
 print_usage() {
     echo "usage: tools/run_thread_sanitizer_test.sh [--build-dir DIR] [--repeat N]"
     echo "  --build-dir DIR  build directory (default ${BUILD_DIRECTORY})"
-    echo "  --repeat N       runs of the tests in a row (default ${REPEAT_COUNT})"
+    echo "  --repeat N       runs of the tests and the examples in a row (default ${REPEAT_COUNT})"
     echo "  CC and CXX select the compilers (default ${C_COMPILER} and ${COMPILER})"
     echo "  JOBS sets the build jobs (default ${JOBS}: CMAKE_BUILD_PARALLEL_LEVEL, else the processor count)"
 }
@@ -61,10 +61,11 @@ cmake -S "${SOURCE_DIRECTORY}" -B "${BUILD_DIRECTORY}" -DCMAKE_BUILD_TYPE=Debug 
 # build the project
 cmake --build "${BUILD_DIRECTORY}" --parallel "${JOBS}"
 
-# run the tests the given number of times, the first report fails the run
+# run the tests and the examples the given number of times, the first report fails the run
 export TSAN_OPTIONS="${TSAN_OPTIONS:-halt_on_error=1:second_deadlock_stack=1:suppressions=${SUPPRESSIONS_FILE}}"
 for run in $(seq 1 "${REPEAT_COUNT}"); do
     echo "== run ${run} of ${REPEAT_COUNT}"
     "${BUILD_DIRECTORY}/netcom_test" --order decl --reporter console
+    "${SOURCE_DIRECTORY}/tools/run_examples.sh" "${BUILD_DIRECTORY}"
 done
 echo "thread sanitizer passed: ${REPEAT_COUNT} runs"
