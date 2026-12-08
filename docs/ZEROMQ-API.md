@@ -282,6 +282,9 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 
 | Item | Status | Test tag | Lecture | Example |
 |------|--------|----------|---------|---------|
+| `ZMQ_STREAM` | stable | `[ApiStream]`, `[ApiOptions]` | L019 | 14 |
+| `ZMQ_STREAM_NOTIFY` | stable | `[ApiStream]`, `[ApiOptions]` | L019 | 14 |
+| `sockopt::stream_notify` | stable | `[ApiStream]`, `[ApiOptions]` | L019 | 14 |
 
 ## Polling and timers
 
