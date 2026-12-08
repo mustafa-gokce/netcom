@@ -288,6 +288,11 @@ endif()
 if (NETCOM_BUILD_TESTS)
     add_executable(${PROJECT_NAME}_test
         tests/test_main.cpp
+        tests/test_Capability.cpp
+    )
+    target_compile_definitions(${PROJECT_NAME}_test PRIVATE
+        NETCOM_TEST_EXPECTED_DRAFT=$<BOOL:${LET_USE_DRAFT_API}>
+        NETCOM_TEST_EXPECTED_IPC=$<NOT:$<PLATFORM_ID:Windows>>
     )
     target_link_libraries(${PROJECT_NAME}_test PRIVATE
         ${PROJECT_NAME}_settings
