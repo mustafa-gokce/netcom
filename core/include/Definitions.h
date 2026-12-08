@@ -7,6 +7,8 @@
 
 namespace netcom::Definitions {
 
+constexpr int8_t TIMESTAMP_EXTENSION_TYPE = -1; // MessagePack extension type of a timestamp
+
 constexpr std::string_view TCP_ENDPOINT_PREFIX = "tcp://";       // scheme of a TCP endpoint
 constexpr std::string_view INPROC_ENDPOINT_PREFIX = "inproc://"; // scheme of an in-process endpoint
 constexpr std::string_view IPC_ENDPOINT_PREFIX = "ipc://"; // scheme of an inter-process endpoint
@@ -139,6 +141,33 @@ std::string_view fromSocketStatusType(SocketStatusType socketStatusType);
 SocketStatusType toSocketStatusType(std::string_view socketStatusType);
 
 /*
+ * Message status type.
+ */
+enum class MessageStatusType : uint8_t {
+    UNKNOWN = 0,                  // reason not given or not understood
+    DECODED = 1,                  // message is decoded
+    TOO_LARGE = 2,                // message is above a size limit
+    TRUNCATED = 3,                // message ends inside an object
+    MALFORMED_PAYLOAD = 4,        // bytes do not form the expected message
+    LIMIT_EXCEEDED = 5,           // object is above a MessagePack limit
+    TRAILING_BYTES = 6,           // bytes follow the message
+    OUT_OF_MEMORY = 7,            // memory for the message is not available
+    UNSUPPORTED_VERSION = 8,      // envelope version is not the protocol version
+    UNSUPPORTED_MESSAGE_TYPE = 9, // receiver does not implement the message type
+    BUSY = 10,                    // receiver can not handle the message now
+};
+
+/*
+ * Message status type to integer.
+ */
+uint8_t fromMessageStatusType(MessageStatusType messageStatusType);
+
+/*
+ * Integer to message status type.
+ */
+MessageStatusType toMessageStatusType(uint8_t messageStatusType);
+
+/*
  * Socket event type.
  */
 enum class SocketEventType : uint16_t {
@@ -169,6 +198,11 @@ uint16_t fromSocketEventType(SocketEventType socketEventType);
  * Integer to socket event type.
  */
 SocketEventType toSocketEventType(uint16_t socketEventType);
+
+/*
+ * Get message status type as text.
+ */
+[[nodiscard]] std::string_view getMessageStatusTypeText(MessageStatusType messageStatusType);
 
 /*
  * Get socket event type as text.

@@ -305,6 +305,51 @@ SocketStatusType toSocketStatusType(const std::string_view socketStatusType)
     return SocketStatusType::UNKNOWN;
 }
 
+uint8_t fromMessageStatusType(const MessageStatusType messageStatusType)
+{
+    return static_cast<uint8_t>(messageStatusType);
+}
+
+MessageStatusType toMessageStatusType(const uint8_t messageStatusType)
+{
+    switch (static_cast<MessageStatusType>(messageStatusType)) {
+    case MessageStatusType::DECODED: {
+        return MessageStatusType::DECODED;
+    }
+    case MessageStatusType::TOO_LARGE: {
+        return MessageStatusType::TOO_LARGE;
+    }
+    case MessageStatusType::TRUNCATED: {
+        return MessageStatusType::TRUNCATED;
+    }
+    case MessageStatusType::MALFORMED_PAYLOAD: {
+        return MessageStatusType::MALFORMED_PAYLOAD;
+    }
+    case MessageStatusType::LIMIT_EXCEEDED: {
+        return MessageStatusType::LIMIT_EXCEEDED;
+    }
+    case MessageStatusType::TRAILING_BYTES: {
+        return MessageStatusType::TRAILING_BYTES;
+    }
+    case MessageStatusType::OUT_OF_MEMORY: {
+        return MessageStatusType::OUT_OF_MEMORY;
+    }
+    case MessageStatusType::UNSUPPORTED_VERSION: {
+        return MessageStatusType::UNSUPPORTED_VERSION;
+    }
+    case MessageStatusType::UNSUPPORTED_MESSAGE_TYPE: {
+        return MessageStatusType::UNSUPPORTED_MESSAGE_TYPE;
+    }
+    case MessageStatusType::BUSY: {
+        return MessageStatusType::BUSY;
+    }
+    case MessageStatusType::UNKNOWN:
+    default: {
+        return MessageStatusType::UNKNOWN;
+    }
+    }
+}
+
 uint16_t fromSocketEventType(const SocketEventType socketEventType)
 {
     return static_cast<uint16_t>(socketEventType);
@@ -361,6 +406,46 @@ SocketEventType toSocketEventType(const uint16_t socketEventType)
     case SocketEventType::UNKNOWN:
     default: {
         return SocketEventType::UNKNOWN;
+    }
+    }
+}
+
+std::string_view getMessageStatusTypeText(const MessageStatusType messageStatusType)
+{
+    switch (messageStatusType) {
+    case MessageStatusType::DECODED: {
+        return {"DECODED"};
+    }
+    case MessageStatusType::TOO_LARGE: {
+        return {"TOO_LARGE"};
+    }
+    case MessageStatusType::TRUNCATED: {
+        return {"TRUNCATED"};
+    }
+    case MessageStatusType::MALFORMED_PAYLOAD: {
+        return {"MALFORMED_PAYLOAD"};
+    }
+    case MessageStatusType::LIMIT_EXCEEDED: {
+        return {"LIMIT_EXCEEDED"};
+    }
+    case MessageStatusType::TRAILING_BYTES: {
+        return {"TRAILING_BYTES"};
+    }
+    case MessageStatusType::OUT_OF_MEMORY: {
+        return {"OUT_OF_MEMORY"};
+    }
+    case MessageStatusType::UNSUPPORTED_VERSION: {
+        return {"UNSUPPORTED_VERSION"};
+    }
+    case MessageStatusType::UNSUPPORTED_MESSAGE_TYPE: {
+        return {"UNSUPPORTED_MESSAGE_TYPE"};
+    }
+    case MessageStatusType::BUSY: {
+        return {"BUSY"};
+    }
+    case MessageStatusType::UNKNOWN:
+    default: {
+        return {"UNKNOWN"};
     }
     }
 }
