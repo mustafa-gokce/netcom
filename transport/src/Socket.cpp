@@ -146,6 +146,29 @@ void warnAboutError(const std::string &name,
 }
 
 /*
+ * Get a duration as a count of seconds for an option that libzmq counts in seconds.
+ * A part of a second counts as a whole one, so that a short period does not become zero.
+ * Get false when the duration is not positive or too long, Linux refuses zero seconds.
+ */
+[[nodiscard]] bool getSecondCount(const std::chrono::milliseconds duration, int &count)
+{
+    // duration must be positive and fit the option
+    int millisecondCount = 0;
+    if (duration <= std::chrono::milliseconds::zero()
+        || !getMillisecondCount(duration, millisecondCount)) {
+        return false;
+    }
+
+    // round up to whole seconds
+    static constexpr int millisecondsPerSecond = 1000;
+    const int remainderCount = millisecondCount % millisecondsPerSecond == 0 ? 0 : 1;
+    count = millisecondCount / millisecondsPerSecond + remainderCount;
+
+    // duration converted successfully
+    return true;
+}
+
+/*
  * Get the endpoint that a socket was last bound or connected to, empty when it has none.
  */
 [[nodiscard]] std::string getEndpointText(zmq::socket_t &socket)
@@ -731,14 +754,39 @@ Definitions::SocketStatusType Socket::applyOptions(const SocketOptions::SocketOp
 {
     // durations must fit the integer options, so the linger timeout is never infinite
     int lingerCount = 0;
+    int heartbeatPeriodCount = 0;
+    int heartbeatTimeoutCount = 0;
+    int heartbeatTimeToLiveCount = 0;
+    int handshakeTimeoutCount = 0;
     int reconnectPeriodCount = 0;
     int reconnectMaximumPeriodCount = 0;
     if (!getMillisecondCount(socketOptions.lingerTimeout, lingerCount)
+        || !getMillisecondCount(socketOptions.heartbeatPeriod, heartbeatPeriodCount)
+        || !getMillisecondCount(socketOptions.heartbeatTimeout, heartbeatTimeoutCount)
+        || !getMillisecondCount(socketOptions.heartbeatTimeToLive, heartbeatTimeToLiveCount)
+        || !getMillisecondCount(socketOptions.handshakeTimeout, handshakeTimeoutCount)
         || !getMillisecondCount(socketOptions.reconnectPeriod, reconnectPeriodCount)
         || !getMillisecondCount(socketOptions.reconnectMaximumPeriod, reconnectMaximumPeriodCount)) {
         // warn the user
         const std::string warningMessage = "Socket " + this->name
                                            + " can not take a negative or too long timeout";
+        Utils::logWarning(warningMessage);
+
+        // do not proceed further
+        return Definitions::SocketStatusType::OPTION_FAILED;
+    }
+
+    // keepalive values must be positive while the keepalive is on, Linux refuses zero
+    int tcpKeepaliveIdlePeriodCount = 0;
+    int tcpKeepaliveIntervalPeriodCount = 0;
+    if (socketOptions.tcpKeepalive
+        && (!getSecondCount(socketOptions.tcpKeepaliveIdlePeriod, tcpKeepaliveIdlePeriodCount)
+            || !getSecondCount(socketOptions.tcpKeepaliveIntervalPeriod,
+                               tcpKeepaliveIntervalPeriodCount)
+            || socketOptions.tcpKeepaliveCount < 1)) {
+        // warn the user
+        const std::string warningMessage = "Socket " + this->name
+                                           + " can not take a keepalive value that is not positive";
         Utils::logWarning(warningMessage);
 
         // do not proceed further
@@ -765,6 +813,10 @@ Definitions::SocketStatusType Socket::applyOptions(const SocketOptions::SocketOp
         this->socket->set(zmq::sockopt::rcvhwm, socketOptions.receiveHighWaterMark);
         this->socket->set(zmq::sockopt::maxmsgsize,
                           static_cast<int64_t>(socketOptions.maximumMessageSize));
+        this->socket->set(zmq::sockopt::heartbeat_ivl, heartbeatPeriodCount);
+        this->socket->set(zmq::sockopt::heartbeat_timeout, heartbeatTimeoutCount);
+        this->socket->set(zmq::sockopt::heartbeat_ttl, heartbeatTimeToLiveCount);
+        this->socket->set(zmq::sockopt::handshake_ivl, handshakeTimeoutCount);
         this->socket->set(zmq::sockopt::reconnect_ivl, reconnectPeriodCount);
         this->socket->set(zmq::sockopt::reconnect_ivl_max, reconnectMaximumPeriodCount);
         this->socket->set(zmq::sockopt::immediate, socketOptions.immediate);
@@ -806,6 +858,14 @@ Definitions::SocketStatusType Socket::applyOptions(const SocketOptions::SocketOp
         }
         if (socketOptions.invertMatching) {
             this->socket->set(zmq::sockopt::invert_matching, true);
+        }
+
+        // keepalive group only when the keepalive is on, the system decides otherwise
+        if (socketOptions.tcpKeepalive) {
+            this->socket->set(zmq::sockopt::tcp_keepalive, 1);
+            this->socket->set(zmq::sockopt::tcp_keepalive_idle, tcpKeepaliveIdlePeriodCount);
+            this->socket->set(zmq::sockopt::tcp_keepalive_intvl, tcpKeepaliveIntervalPeriodCount);
+            this->socket->set(zmq::sockopt::tcp_keepalive_cnt, socketOptions.tcpKeepaliveCount);
         }
     }
 
