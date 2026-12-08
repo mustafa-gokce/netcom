@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <csignal>
 #include <cstdint>
 #include <iostream>
 #include <limits>
@@ -33,6 +34,9 @@ public:
         // give the streams back their buffers
         std::cout.rdbuf(this->outputBuffer);
         std::cerr.rdbuf(this->errorBuffer);
+
+        // keep the process running for the next tests
+        Utils::setRunning(true);
     }
 
     /*
@@ -137,6 +141,46 @@ TEST_CASE_METHOD(TestUtils, "Lines of threads stay whole", "[Utils][testOutputLo
     REQUIRE(std::all_of(lines.cbegin(), lines.cend(), [](const std::string &line) {
         return std::regex_match(line, threadLine);
     }));
+}
+
+TEST_CASE_METHOD(TestUtils, "Running flag follows the stop requests", "[Utils][setRunning]")
+{
+    // check the flag of a running process
+    REQUIRE(Utils::getRunning());
+
+    // ask the process to stop
+    Utils::setRunning(false);
+    REQUIRE_FALSE(Utils::getRunning());
+
+    // let the process run again
+    Utils::setRunning(true);
+    REQUIRE(Utils::getRunning());
+}
+
+TEST_CASE_METHOD(TestUtils, "Stop handlers clear the running flag", "[Utils][installStopHandlers]")
+{
+    // iterate over the stop signals
+    static const std::vector<int> stopSignals = {SIGINT, SIGTERM};
+    std::for_each(stopSignals.cbegin(), stopSignals.cend(), [](const int stopSignal) {
+        // install the handlers and take the installed handler back
+        CAPTURE(stopSignal);
+        Utils::installStopHandlers();
+        REQUIRE(Utils::getRunning());
+        void (*stopHandler)(int) = std::signal(stopSignal, SIG_DFL);
+        REQUIRE_FALSE(stopHandler == SIG_DFL);
+        REQUIRE_FALSE(stopHandler == SIG_ERR);
+
+        // call the handler as the signal would
+        stopHandler(stopSignal);
+        REQUIRE_FALSE(Utils::getRunning());
+
+        // let the process run again
+        Utils::setRunning(true);
+    });
+
+    // keep the handlers installed
+    Utils::installStopHandlers();
+    REQUIRE(error.str().empty());
 }
 
 TEST_CASE_METHOD(TestUtils, "Texts parse to 16 bit integers", "[Utils][parseUint16]")
