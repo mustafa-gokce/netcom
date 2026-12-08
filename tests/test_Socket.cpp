@@ -962,6 +962,10 @@ TEST_CASE_METHOD(TestSocket,
     REQUIRE_FALSE(getIntegerOption(handle, ZMQ_LINGER) == -1);
     REQUIRE(getInt64Option(handle, ZMQ_MAXMSGSIZE)
             == static_cast<int64_t>(Settings::MaximumMessageSize));
+    REQUIRE(getIntegerOption(handle, ZMQ_RECONNECT_IVL)
+            == static_cast<int>(Settings::RECONNECT_PERIOD_MSEC.count()));
+    REQUIRE(getIntegerOption(handle, ZMQ_RECONNECT_IVL_MAX)
+            == static_cast<int>(Settings::RECONNECT_MAXIMUM_PERIOD_MSEC.count()));
     REQUIRE(getIntegerOption(handle, ZMQ_IPV6) == 0);
 }
 
