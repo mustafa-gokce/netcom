@@ -144,6 +144,23 @@ TEST_CASE_METHOD(TestPoller,
     REQUIRE(Poller::fromPollStatusType(static_cast<Poller::PollStatusType>(99)) == "UNKNOWN");
 }
 
+TEST_CASE_METHOD(TestPoller,
+                 "Error numbers of zmq_poll map to poll statuses without a signal",
+                 "[Poller][testGetPollStatusType]")
+{
+    // check the error numbers that the loop must tell apart
+    REQUIRE(Poller::getPollStatusType(EINTR) == Poller::PollStatusType::INTERRUPTED);
+    REQUIRE(Poller::getPollStatusType(ETERM) == Poller::PollStatusType::TERMINATED);
+
+    // check the error numbers that count as a failure
+    REQUIRE(Poller::getPollStatusType(EFAULT) == Poller::PollStatusType::FAILED);
+    REQUIRE(Poller::getPollStatusType(ENOTSOCK) == Poller::PollStatusType::FAILED);
+    REQUIRE(Poller::getPollStatusType(EINVAL) == Poller::PollStatusType::FAILED);
+    REQUIRE(Poller::getPollStatusType(EAGAIN) == Poller::PollStatusType::FAILED);
+    REQUIRE(Poller::getPollStatusType(0) == Poller::PollStatusType::FAILED);
+    REQUIRE(Poller::getPollStatusType(-1) == Poller::PollStatusType::FAILED);
+}
+
 TEST_CASE_METHOD(TestPoller, "Poller without sockets times out", "[Poller][testEmpty]")
 {
     // poll nothing
