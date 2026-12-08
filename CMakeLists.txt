@@ -258,6 +258,7 @@ target_link_libraries(${PROJECT_NAME}_core_lib PRIVATE
 # create transport library
 add_library(${PROJECT_NAME}_transport_lib
     transport/include/Capability.h transport/src/Capability.cpp
+    transport/include/Context.h transport/src/Context.cpp
 )
 target_link_libraries(${PROJECT_NAME}_transport_lib PRIVATE
     ${PROJECT_NAME}_settings
