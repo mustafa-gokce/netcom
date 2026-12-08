@@ -316,6 +316,8 @@ if (NETCOM_BUILD_TESTS)
         tests/test_Capability.cpp
         tests/test_Utils.cpp
 
+        tests/test_ApiUtilities.cpp
+
         tests/test_CommandLine.cpp
         tests/test_CliApplication.cpp
     )
