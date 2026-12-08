@@ -14,6 +14,11 @@ namespace netcom::SocketOptions {
  * Every stable option that netcom sets on a socket, named after its zmq::sockopt option.
  * The defaults come from Settings.
  * Socket applies them in open() before the socket binds or connects.
+ * The keepalive periods are rounded up to whole seconds, because libzmq counts them in seconds.
+ * NOTE: a heartbeat timeout drops a reader whose receive queue stays full, its own timeout when it sends heartbeats.
+ * The messages in the buffers of the connection are lost with it.
+ * libzmq 4.3.5 aborts the reader if it reads on before a message arrives on its next connection.
+ * A path that blocks instead of dropping turns the heartbeats off and the TCP keepalive on.
  */
 struct SocketOptions
 {
@@ -36,12 +41,27 @@ struct SocketOptions
     bool conflate = false;                   // keep only the newest one-frame message of a peer
     bool invertMatching = false;             // deliver the messages that match no subscription
 
+    std::chrono::milliseconds heartbeatPeriod
+        = Settings::HEARTBEAT_PERIOD_MSEC; // period of the ZMTP heartbeats, zero for none
+    std::chrono::milliseconds heartbeatTimeout
+        = Settings::HEARTBEAT_TIMEOUT_MSEC; // silence after a heartbeat that drops the connection
+    std::chrono::milliseconds heartbeatTimeToLive
+        = Settings::HEARTBEAT_TIMEOUT_MSEC; // silence before the peer disconnects, at most 65,500 ms
+    std::chrono::milliseconds handshakeTimeout
+        = Settings::HANDSHAKE_TIMEOUT_MSEC; // wait for the handshake of a new connection
     std::chrono::milliseconds reconnectPeriod
         = Settings::RECONNECT_PERIOD_MSEC; // first wait before a reconnect
     std::chrono::milliseconds reconnectMaximumPeriod
         = Settings::RECONNECT_MAXIMUM_PERIOD_MSEC; // longest wait before a reconnect
 
-    bool ipv6 = false; // let TCP endpoints use IPv6 addresses
+    bool tcpKeepalive = false; // send TCP keepalive probes on idle connections
+    bool ipv6 = false;         // let TCP endpoints use IPv6 addresses
+    std::chrono::milliseconds tcpKeepaliveIdlePeriod
+        = Settings::TCP_KEEPALIVE_IDLE_PERIOD_MSEC; // idle time before the first keepalive probe
+    std::chrono::milliseconds tcpKeepaliveIntervalPeriod
+        = Settings::TCP_KEEPALIVE_INTERVAL_PERIOD_MSEC; // time between two keepalive probes
+    int tcpKeepaliveCount
+        = Settings::TCP_KEEPALIVE_COUNT; // unanswered keepalive probes that drop a connection
 };
 
 } // namespace netcom::SocketOptions
