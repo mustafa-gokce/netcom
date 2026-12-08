@@ -248,6 +248,88 @@ TEST_CASE_METHOD(TestDefinitions,
 }
 
 TEST_CASE_METHOD(TestDefinitions,
+                 "Message status type can be converted to integer",
+                 "[Definitions][fromMessageStatusType]")
+{
+    // check every value by its number
+    REQUIRE(Definitions::fromMessageStatusType(Definitions::MessageStatusType::UNKNOWN) == 0);
+    REQUIRE(Definitions::fromMessageStatusType(Definitions::MessageStatusType::DECODED) == 1);
+    REQUIRE(Definitions::fromMessageStatusType(Definitions::MessageStatusType::TOO_LARGE) == 2);
+    REQUIRE(Definitions::fromMessageStatusType(Definitions::MessageStatusType::TRUNCATED) == 3);
+    REQUIRE(Definitions::fromMessageStatusType(Definitions::MessageStatusType::MALFORMED_PAYLOAD)
+            == 4);
+    REQUIRE(Definitions::fromMessageStatusType(Definitions::MessageStatusType::LIMIT_EXCEEDED) == 5);
+    REQUIRE(Definitions::fromMessageStatusType(Definitions::MessageStatusType::TRAILING_BYTES) == 6);
+    REQUIRE(Definitions::fromMessageStatusType(Definitions::MessageStatusType::OUT_OF_MEMORY) == 7);
+    REQUIRE(Definitions::fromMessageStatusType(Definitions::MessageStatusType::UNSUPPORTED_VERSION)
+            == 8);
+    REQUIRE(
+        Definitions::fromMessageStatusType(Definitions::MessageStatusType::UNSUPPORTED_MESSAGE_TYPE)
+        == 9);
+    REQUIRE(Definitions::fromMessageStatusType(Definitions::MessageStatusType::BUSY) == 10);
+}
+
+TEST_CASE_METHOD(TestDefinitions,
+                 "Message status type can be converted from integer",
+                 "[Definitions][toMessageStatusType]")
+{
+    // check every number
+    REQUIRE(Definitions::toMessageStatusType(0) == Definitions::MessageStatusType::UNKNOWN);
+    REQUIRE(Definitions::toMessageStatusType(1) == Definitions::MessageStatusType::DECODED);
+    REQUIRE(Definitions::toMessageStatusType(2) == Definitions::MessageStatusType::TOO_LARGE);
+    REQUIRE(Definitions::toMessageStatusType(3) == Definitions::MessageStatusType::TRUNCATED);
+    REQUIRE(Definitions::toMessageStatusType(4)
+            == Definitions::MessageStatusType::MALFORMED_PAYLOAD);
+    REQUIRE(Definitions::toMessageStatusType(5) == Definitions::MessageStatusType::LIMIT_EXCEEDED);
+    REQUIRE(Definitions::toMessageStatusType(6) == Definitions::MessageStatusType::TRAILING_BYTES);
+    REQUIRE(Definitions::toMessageStatusType(7) == Definitions::MessageStatusType::OUT_OF_MEMORY);
+    REQUIRE(Definitions::toMessageStatusType(8)
+            == Definitions::MessageStatusType::UNSUPPORTED_VERSION);
+    REQUIRE(Definitions::toMessageStatusType(9)
+            == Definitions::MessageStatusType::UNSUPPORTED_MESSAGE_TYPE);
+    REQUIRE(Definitions::toMessageStatusType(10) == Definitions::MessageStatusType::BUSY);
+
+    // check numbers that name no value
+    REQUIRE(Definitions::toMessageStatusType(11) == Definitions::MessageStatusType::UNKNOWN);
+    REQUIRE(Definitions::toMessageStatusType(12) == Definitions::MessageStatusType::UNKNOWN);
+    REQUIRE(Definitions::toMessageStatusType(255) == Definitions::MessageStatusType::UNKNOWN);
+}
+
+TEST_CASE_METHOD(TestDefinitions,
+                 "Message status type can be shown as text",
+                 "[Definitions][getMessageStatusTypeText]")
+{
+    // check every value by its name
+    REQUIRE(Definitions::getMessageStatusTypeText(Definitions::MessageStatusType::UNKNOWN)
+            == "UNKNOWN");
+    REQUIRE(Definitions::getMessageStatusTypeText(Definitions::MessageStatusType::DECODED)
+            == "DECODED");
+    REQUIRE(Definitions::getMessageStatusTypeText(Definitions::MessageStatusType::TOO_LARGE)
+            == "TOO_LARGE");
+    REQUIRE(Definitions::getMessageStatusTypeText(Definitions::MessageStatusType::TRUNCATED)
+            == "TRUNCATED");
+    REQUIRE(Definitions::getMessageStatusTypeText(Definitions::MessageStatusType::MALFORMED_PAYLOAD)
+            == "MALFORMED_PAYLOAD");
+    REQUIRE(Definitions::getMessageStatusTypeText(Definitions::MessageStatusType::LIMIT_EXCEEDED)
+            == "LIMIT_EXCEEDED");
+    REQUIRE(Definitions::getMessageStatusTypeText(Definitions::MessageStatusType::TRAILING_BYTES)
+            == "TRAILING_BYTES");
+    REQUIRE(Definitions::getMessageStatusTypeText(Definitions::MessageStatusType::OUT_OF_MEMORY)
+            == "OUT_OF_MEMORY");
+    REQUIRE(
+        Definitions::getMessageStatusTypeText(Definitions::MessageStatusType::UNSUPPORTED_VERSION)
+        == "UNSUPPORTED_VERSION");
+    REQUIRE(Definitions::getMessageStatusTypeText(
+                Definitions::MessageStatusType::UNSUPPORTED_MESSAGE_TYPE)
+            == "UNSUPPORTED_MESSAGE_TYPE");
+    REQUIRE(Definitions::getMessageStatusTypeText(Definitions::MessageStatusType::BUSY) == "BUSY");
+
+    // check a number outside the enum
+    REQUIRE(Definitions::getMessageStatusTypeText(Definitions::toMessageStatusType(0xFF))
+            == "UNKNOWN");
+}
+
+TEST_CASE_METHOD(TestDefinitions,
                  "Socket event type can be converted to integer",
                  "[Definitions][fromSocketEventType]")
 {
