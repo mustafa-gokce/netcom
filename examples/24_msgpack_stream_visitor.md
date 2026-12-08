@@ -93,5 +93,6 @@ An unknown option or argument, such as `build/netcom_example_24_msgpack_stream_v
 ## Where this is used
 
 - `tests/test_ApiMessagePackStream.cpp`: chunked and random feeds, the reference behaviour, a validator, a type peeker and a JSON dumper as visitors.
+- `message/src/MessageStreamReader.cpp`: the boundary of the library that reads a byte stream with the unpacker.
 - `docs/MESSAGEPACK-API.md`: the stream and visitor rows.
 - Lectures: L035 (this example), L042 and L068.
