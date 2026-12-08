@@ -64,6 +64,27 @@ std::string_view fromTransportType(TransportType transportType);
 TransportType toTransportType(std::string_view transportType);
 
 /*
+ * Mechanism type.
+ */
+enum class MechanismType : uint8_t {
+    UNKNOWN = 0, // unknown security mechanism
+    NONE = 1,    // NULL mechanism of ZMTP, no security
+    PLAIN = 2,   // user name and password in clear text
+    CURVE = 3,   // CurveZMQ encryption and authentication
+    GSSAPI = 4,  // authentication by Kerberos through GSSAPI
+};
+
+/*
+ * Mechanism type to string.
+ */
+std::string_view fromMechanismType(MechanismType mechanismType);
+
+/*
+ * String to mechanism type.
+ */
+MechanismType toMechanismType(std::string_view mechanismType);
+
+/*
  * Thread command type.
  */
 enum class ThreadCommandType : uint8_t {
@@ -116,6 +137,43 @@ std::string_view fromSocketStatusType(SocketStatusType socketStatusType);
  * String to socket status type.
  */
 SocketStatusType toSocketStatusType(std::string_view socketStatusType);
+
+/*
+ * Socket event type.
+ */
+enum class SocketEventType : uint16_t {
+    UNKNOWN = 0x0000,         // unknown socket event
+    CONNECTED = 0x0001,       // connection to a peer is established
+    CONNECT_DELAYED = 0x0002, // connection attempt is pending
+    CONNECT_RETRIED = 0x0004, // connection attempt is repeated after the reconnect period
+    LISTENING = 0x0008,       // socket listens on an endpoint
+    BIND_FAILED = 0x0010,     // endpoint can not be bound
+    ACCEPTED = 0x0020,        // connection of a peer is accepted
+    ACCEPT_FAILED = 0x0040,   // connection of a peer can not be accepted
+    CLOSED = 0x0080,          // descriptor is closed
+    CLOSE_FAILED = 0x0100,    // listener could not remove its ipc socket file or directory
+    DISCONNECTED = 0x0200,    // connection broke
+    MONITOR_STOPPED = 0x0400, // monitor of the socket stopped
+    HANDSHAKE_FAILED_NO_DETAIL = 0x0800, // handshake failed for an unknown reason
+    HANDSHAKE_SUCCEEDED = 0x1000,        // handshake with the peer succeeded
+    HANDSHAKE_FAILED_PROTOCOL = 0x2000,  // handshake failed with a protocol error
+    HANDSHAKE_FAILED_AUTH = 0x4000,      // authentication failed (ZAP status)
+};
+
+/*
+ * Socket event type to integer.
+ */
+uint16_t fromSocketEventType(SocketEventType socketEventType);
+
+/*
+ * Integer to socket event type.
+ */
+SocketEventType toSocketEventType(uint16_t socketEventType);
+
+/*
+ * Get socket event type as text.
+ */
+[[nodiscard]] std::string_view getSocketEventTypeText(SocketEventType socketEventType);
 
 } // namespace netcom::Definitions
 

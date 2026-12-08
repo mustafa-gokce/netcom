@@ -122,6 +122,45 @@ TransportType toTransportType(const std::string_view transportType)
     return TransportType::UNKNOWN;
 }
 
+std::string_view fromMechanismType(const MechanismType mechanismType)
+{
+    switch (mechanismType) {
+    case MechanismType::NONE: {
+        return {"NONE"};
+    }
+    case MechanismType::PLAIN: {
+        return {"PLAIN"};
+    }
+    case MechanismType::CURVE: {
+        return {"CURVE"};
+    }
+    case MechanismType::GSSAPI: {
+        return {"GSSAPI"};
+    }
+    case MechanismType::UNKNOWN:
+    default: {
+        return {"UNKNOWN"};
+    }
+    }
+}
+
+MechanismType toMechanismType(const std::string_view mechanismType)
+{
+    if (mechanismType == std::string_view("NONE")) {
+        return MechanismType::NONE;
+    }
+    if (mechanismType == std::string_view("PLAIN")) {
+        return MechanismType::PLAIN;
+    }
+    if (mechanismType == std::string_view("CURVE")) {
+        return MechanismType::CURVE;
+    }
+    if (mechanismType == std::string_view("GSSAPI")) {
+        return MechanismType::GSSAPI;
+    }
+    return MechanismType::UNKNOWN;
+}
+
 uint8_t fromThreadCommandType(const ThreadCommandType threadCommandType)
 {
     return static_cast<uint8_t>(threadCommandType);
@@ -264,6 +303,121 @@ SocketStatusType toSocketStatusType(const std::string_view socketStatusType)
         return SocketStatusType::TERMINATED;
     }
     return SocketStatusType::UNKNOWN;
+}
+
+uint16_t fromSocketEventType(const SocketEventType socketEventType)
+{
+    return static_cast<uint16_t>(socketEventType);
+}
+
+SocketEventType toSocketEventType(const uint16_t socketEventType)
+{
+    switch (static_cast<SocketEventType>(socketEventType)) {
+    case SocketEventType::CONNECTED: {
+        return SocketEventType::CONNECTED;
+    }
+    case SocketEventType::CONNECT_DELAYED: {
+        return SocketEventType::CONNECT_DELAYED;
+    }
+    case SocketEventType::CONNECT_RETRIED: {
+        return SocketEventType::CONNECT_RETRIED;
+    }
+    case SocketEventType::LISTENING: {
+        return SocketEventType::LISTENING;
+    }
+    case SocketEventType::BIND_FAILED: {
+        return SocketEventType::BIND_FAILED;
+    }
+    case SocketEventType::ACCEPTED: {
+        return SocketEventType::ACCEPTED;
+    }
+    case SocketEventType::ACCEPT_FAILED: {
+        return SocketEventType::ACCEPT_FAILED;
+    }
+    case SocketEventType::CLOSED: {
+        return SocketEventType::CLOSED;
+    }
+    case SocketEventType::CLOSE_FAILED: {
+        return SocketEventType::CLOSE_FAILED;
+    }
+    case SocketEventType::DISCONNECTED: {
+        return SocketEventType::DISCONNECTED;
+    }
+    case SocketEventType::MONITOR_STOPPED: {
+        return SocketEventType::MONITOR_STOPPED;
+    }
+    case SocketEventType::HANDSHAKE_FAILED_NO_DETAIL: {
+        return SocketEventType::HANDSHAKE_FAILED_NO_DETAIL;
+    }
+    case SocketEventType::HANDSHAKE_SUCCEEDED: {
+        return SocketEventType::HANDSHAKE_SUCCEEDED;
+    }
+    case SocketEventType::HANDSHAKE_FAILED_PROTOCOL: {
+        return SocketEventType::HANDSHAKE_FAILED_PROTOCOL;
+    }
+    case SocketEventType::HANDSHAKE_FAILED_AUTH: {
+        return SocketEventType::HANDSHAKE_FAILED_AUTH;
+    }
+    case SocketEventType::UNKNOWN:
+    default: {
+        return SocketEventType::UNKNOWN;
+    }
+    }
+}
+
+std::string_view getSocketEventTypeText(const SocketEventType socketEventType)
+{
+    switch (socketEventType) {
+    case SocketEventType::CONNECTED: {
+        return {"CONNECTED"};
+    }
+    case SocketEventType::CONNECT_DELAYED: {
+        return {"CONNECT_DELAYED"};
+    }
+    case SocketEventType::CONNECT_RETRIED: {
+        return {"CONNECT_RETRIED"};
+    }
+    case SocketEventType::LISTENING: {
+        return {"LISTENING"};
+    }
+    case SocketEventType::BIND_FAILED: {
+        return {"BIND_FAILED"};
+    }
+    case SocketEventType::ACCEPTED: {
+        return {"ACCEPTED"};
+    }
+    case SocketEventType::ACCEPT_FAILED: {
+        return {"ACCEPT_FAILED"};
+    }
+    case SocketEventType::CLOSED: {
+        return {"CLOSED"};
+    }
+    case SocketEventType::CLOSE_FAILED: {
+        return {"CLOSE_FAILED"};
+    }
+    case SocketEventType::DISCONNECTED: {
+        return {"DISCONNECTED"};
+    }
+    case SocketEventType::MONITOR_STOPPED: {
+        return {"MONITOR_STOPPED"};
+    }
+    case SocketEventType::HANDSHAKE_FAILED_NO_DETAIL: {
+        return {"HANDSHAKE_FAILED_NO_DETAIL"};
+    }
+    case SocketEventType::HANDSHAKE_SUCCEEDED: {
+        return {"HANDSHAKE_SUCCEEDED"};
+    }
+    case SocketEventType::HANDSHAKE_FAILED_PROTOCOL: {
+        return {"HANDSHAKE_FAILED_PROTOCOL"};
+    }
+    case SocketEventType::HANDSHAKE_FAILED_AUTH: {
+        return {"HANDSHAKE_FAILED_AUTH"};
+    }
+    case SocketEventType::UNKNOWN:
+    default: {
+        return {"UNKNOWN"};
+    }
+    }
 }
 
 } // namespace netcom::Definitions
