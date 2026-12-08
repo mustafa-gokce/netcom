@@ -7,6 +7,7 @@
 #include <future>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include <catch2/catch_all.hpp>
@@ -14,12 +15,14 @@
 #include "../apps/common/include/CliApplication.h"
 #include "../apps/common/include/CommandLine.h"
 #include "../apps/common/include/CommonSettings.h"
+#include "../apps/common/include/ProgramRunner.h"
 #include "../core/include/Definitions.h"
 #include "../core/include/HostClock.h"
 #include "../core/include/Settings.h"
 #include "../core/include/Utils.h"
 #include "../message/include/ControlMessages.h"
 #include "../message/include/Envelope.h"
+#include "../security/include/Crypto.h"
 #include "../tests/TestSupport.h"
 #include "../transport/include/Context.h"
 #include "../transport/include/Socket.h"
@@ -28,6 +31,30 @@ using namespace std::chrono_literals;
 using namespace netcom;
 
 namespace {
+
+/*
+ * Serve a program runner from the thread that opens it until it is asked to stop.
+ */
+void serveProgramRunner(Context::Context &context,
+                        const Clock::Clock &clock,
+                        std::promise<std::string> &endpointPromise)
+{
+    // the runner binds its control endpoint in this thread
+    ProgramRunner::ProgramRunner programRunner(context, clock, "test program");
+    programRunner.setStatistic("served", 5);
+    if (!programRunner.start(TestSupport::getWildcardEndpoint())) {
+        endpointPromise.set_value(std::string());
+        return;
+    }
+    endpointPromise.set_value(programRunner.getControlEndpoint());
+
+    // serve until a STOP request arrives
+    bool running = true;
+    while (running) {
+        // answer the requests of one poll period
+        running = programRunner.serve(Settings::POLL_PERIOD_MSEC);
+    }
+}
 
 /*
  * Listen from the thread of its own application and get the exit code.
@@ -53,6 +80,7 @@ public:
         , cliApplication(nullptr)
         , commandLine("netcom_cli", "1.0.0")
         , paths()
+        , serverThread()
     {
         // initialize context
         this->context.reset(new Context::Context());
@@ -63,9 +91,17 @@ public:
 
         // initialize the option table
         CliApplication::addOptions(this->commandLine);
+
+        // the tests need libsodium for the unique names
+        REQUIRE(Crypto::initialize());
     }
     ~TestCliApplication()
     {
+        // stop the server of the test
+        if (this->serverThread.joinable()) {
+            this->serverThread.join();
+        }
+
         // remove every file that a test wrote
         std::for_each(this->paths.cbegin(), this->paths.cend(), [](const std::string &path) {
             [[maybe_unused]] const int result = std::remove(path.c_str());
@@ -86,13 +122,14 @@ public:
      */
     [[nodiscard]] std::string getUniquePath(const std::string &suffix)
     {
-        // name the file after the test class with the wall time in nanoseconds and the number of the file
-        static constexpr size_t timeDigitCount = 16;
-        const std::chrono::nanoseconds wallTime = std::chrono::system_clock::now().time_since_epoch();
-        std::string path = "netcom-cli-test_"
-                           + Utils::getHexText(static_cast<uint64_t>(wallTime.count()),
-                                               timeDigitCount)
-                           + std::to_string(this->paths.size());
+        // name the file after the test class with eight random bytes as hex digits
+        static constexpr size_t randomSize = 8;
+        const std::vector<uint8_t> randomBytes = Crypto::getRandomBytes(randomSize);
+        REQUIRE(randomBytes.size() == randomSize);
+        std::string path = "netcom-cli-test_";
+        std::for_each(randomBytes.cbegin(), randomBytes.cend(), [&path](const uint8_t randomByte) {
+            path += Utils::getHexText(randomByte, 2);
+        });
         path += suffix;
         this->paths.push_back(path);
 
@@ -150,6 +187,25 @@ public:
     }
 
     /*
+     * Start a program runner in a thread of its own and get its control endpoint.
+     */
+    [[nodiscard]] std::string startServer()
+    {
+        // the server thread binds the endpoint and tells it
+        std::promise<std::string> endpointPromise;
+        std::future<std::string> endpointFuture = endpointPromise.get_future();
+        this->serverThread = std::thread(serveProgramRunner,
+                                         std::ref(*this->context),
+                                         std::cref(this->hostClock),
+                                         std::ref(endpointPromise));
+
+        // expose the endpoint, it is empty when the bind failed
+        REQUIRE(endpointFuture.wait_for(Settings::TEST_WAIT_TIMEOUT_MSEC)
+                == std::future_status::ready);
+        return endpointFuture.get();
+    }
+
+    /*
      * Get whether a line of the output starts with the text.
      */
     [[nodiscard]] static bool getLineStartsWith(const std::vector<std::string> &lines,
@@ -174,6 +230,7 @@ protected:
     std::unique_ptr<CliApplication::CliApplication> cliApplication; // application under test
     CommandLine::CommandLine commandLine; // option table of the application
     std::vector<std::string> paths;       // files that the test removes
+    std::thread serverThread;             // thread of the test server
 };
 
 TEST_CASE_METHOD(TestCliApplication,
@@ -279,6 +336,86 @@ TEST_CASE_METHOD(TestCliApplication,
     const std::string wrongPath = getUniquePath(".wrong");
     writeBytes(wrongPath, {0x93, 0x01, 0x02, 0x03});
     REQUIRE(runCommand({"dump", wrongPath, "--envelope"}) == CommonSettings::FAILED_EXIT_CODE);
+}
+
+TEST_CASE_METHOD(TestCliApplication,
+                 "Ping command asks a control endpoint for its status",
+                 "[CliApplication][testPing]")
+{
+    // start the server and ping it three times
+    const std::string endpoint = startServer();
+    REQUIRE_FALSE(endpoint.empty());
+    REQUIRE(runCommand({"ping", endpoint, "--attempts", "3", "--timeout", "2000"})
+            == CommonSettings::SUCCEEDED_EXIT_CODE);
+
+    // check the lines
+    const std::vector<std::string> &lines = cliApplication->getOutputLines();
+    REQUIRE(lines.size() == static_cast<size_t>(4));
+    REQUIRE(lines.at(0).compare(0,
+                                ("reply from " + endpoint + ": running time=").size(),
+                                "reply from " + endpoint + ": running time=")
+            == 0);
+    REQUIRE(lines.at(3) == "3 sent, 3 answered");
+
+    // stop the server
+    REQUIRE(runCommand({"control", endpoint, "stop"}) == CommonSettings::SUCCEEDED_EXIT_CODE);
+}
+
+TEST_CASE_METHOD(TestCliApplication,
+                 "Ping command fails when nobody answers",
+                 "[CliApplication][testPingNoAnswer]")
+{
+    // ping an endpoint that nobody serves
+    const std::string endpoint = getFreeEndpoint();
+    REQUIRE(runCommand({"ping", endpoint, "--attempts", "2", "--timeout", "50"})
+            == CommonSettings::FAILED_EXIT_CODE);
+
+    // check the lines
+    const std::vector<std::string> &lines = cliApplication->getOutputLines();
+    REQUIRE(lines.size() == static_cast<size_t>(3));
+    REQUIRE(lines.at(0) == "no reply from " + endpoint + " within 50 ms: TIMED_OUT");
+    REQUIRE(lines.at(2) == "2 sent, 0 answered");
+}
+
+TEST_CASE_METHOD(TestCliApplication,
+                 "Control command prints the answer and the counters as a table",
+                 "[CliApplication][testControl]")
+{
+    // start the server and ask for its statistics
+    const std::string endpoint = startServer();
+    REQUIRE_FALSE(endpoint.empty());
+    REQUIRE(runCommand({"control", endpoint, "statistics"}) == CommonSettings::SUCCEEDED_EXIT_CODE);
+
+    // check the table
+    REQUIRE(cliApplication->getOutputLines()
+            == std::vector<std::string>(
+                {"STATISTICS: running", "counter  value", "-------  -----", "served       5"}));
+
+    // the status has no table
+    REQUIRE(runCommand({"control", endpoint, "STATUS"}) == CommonSettings::SUCCEEDED_EXIT_CODE);
+    REQUIRE(cliApplication->getOutputLines().back() == "STATUS: running");
+    REQUIRE(cliApplication->getOutputLines().size() == static_cast<size_t>(5));
+
+    // the stop request is answered before the server ends
+    REQUIRE(runCommand({"control", endpoint, "stop"}) == CommonSettings::SUCCEEDED_EXIT_CODE);
+    REQUIRE(cliApplication->getOutputLines().back() == "STOP: stopping");
+}
+
+TEST_CASE_METHOD(TestCliApplication,
+                 "Control command retries a bounded number of times and fails",
+                 "[CliApplication][testControlRetries]")
+{
+    // ask an endpoint that nobody serves, the command ends after its retries
+    const std::string endpoint = getFreeEndpoint();
+    const std::chrono::milliseconds startTime = hostClock.getTime();
+    REQUIRE(runCommand({"control", endpoint, "status", "--timeout", "20"})
+            == CommonSettings::FAILED_EXIT_CODE);
+
+    // every attempt waited its timeout, the first attempt and the retries of the settings
+    const std::chrono::milliseconds elapsedTime = hostClock.getTime() - startTime;
+    REQUIRE(elapsedTime >= (Settings::MAXIMUM_RETRY_COUNT + 1) * 20ms);
+    REQUIRE(elapsedTime < Settings::TEST_WAIT_TIMEOUT_MSEC);
+    REQUIRE(cliApplication->getOutputLines().empty());
 }
 
 TEST_CASE_METHOD(TestCliApplication,
@@ -408,6 +545,8 @@ TEST_CASE_METHOD(TestCliApplication,
     REQUIRE(runCommand({"listen", "pull", "bogus"}) == CommonSettings::FAILED_EXIT_CODE);
     REQUIRE(runCommand({"send", "pub", "bogus", "text"}) == CommonSettings::FAILED_EXIT_CODE);
     REQUIRE(runCommand({"send", "push", "bogus", "text"}) == CommonSettings::FAILED_EXIT_CODE);
+    REQUIRE(runCommand({"ping", "bogus"}) == CommonSettings::FAILED_EXIT_CODE);
+    REQUIRE(runCommand({"control", "bogus", "status"}) == CommonSettings::FAILED_EXIT_CODE);
 }
 
 TEST_CASE_METHOD(TestCliApplication,
@@ -426,6 +565,12 @@ TEST_CASE_METHOD(TestCliApplication,
     listenOptions.socketType = Definitions::SocketType::PUB;
     listenOptions.endpoint = "tcp://127.0.0.1:1";
     REQUIRE(cliApplication->runListen(listenOptions)
+            == CommonSettings::INVALID_COMMAND_LINE_EXIT_CODE);
+
+    // control takes one of the three control commands
+    REQUIRE(cliApplication->runControl("tcp://127.0.0.1:1",
+                                       ControlMessages::ControlCommandType::UNKNOWN,
+                                       Settings::POLL_PERIOD_MSEC)
             == CommonSettings::INVALID_COMMAND_LINE_EXIT_CODE);
     REQUIRE(cliApplication->getOutputLines().empty());
 }
@@ -451,6 +596,8 @@ TEST_CASE_METHOD(TestCliApplication,
     REQUIRE(CliApplication::fromCommandType(CliApplication::CommandType::UNKNOWN) == "unknown");
     REQUIRE(CliApplication::fromCommandType(CliApplication::CommandType::CAPABILITIES)
             == "capabilities");
+    REQUIRE(CliApplication::fromCommandType(CliApplication::CommandType::PING) == "ping");
+    REQUIRE(CliApplication::fromCommandType(CliApplication::CommandType::CONTROL) == "control");
     REQUIRE(CliApplication::fromCommandType(CliApplication::CommandType::SEND) == "send");
     REQUIRE(CliApplication::fromCommandType(CliApplication::CommandType::LISTEN) == "listen");
     REQUIRE(CliApplication::fromCommandType(CliApplication::CommandType::DUMP) == "dump");
@@ -463,6 +610,8 @@ TEST_CASE_METHOD(TestCliApplication,
     // convert every word in order
     REQUIRE(CliApplication::toCommandType("capabilities")
             == CliApplication::CommandType::CAPABILITIES);
+    REQUIRE(CliApplication::toCommandType("ping") == CliApplication::CommandType::PING);
+    REQUIRE(CliApplication::toCommandType("control") == CliApplication::CommandType::CONTROL);
     REQUIRE(CliApplication::toCommandType("send") == CliApplication::CommandType::SEND);
     REQUIRE(CliApplication::toCommandType("listen") == CliApplication::CommandType::LISTEN);
     REQUIRE(CliApplication::toCommandType("dump") == CliApplication::CommandType::DUMP);
@@ -482,6 +631,8 @@ TEST_CASE_METHOD(TestCliApplication,
     REQUIRE(CliApplication::fromOptionType(CliApplication::OptionType::TOPIC) == "--topic");
     REQUIRE(CliApplication::fromOptionType(CliApplication::OptionType::COUNT) == "--count");
     REQUIRE(CliApplication::fromOptionType(CliApplication::OptionType::WAIT) == "--wait");
+    REQUIRE(CliApplication::fromOptionType(CliApplication::OptionType::ATTEMPTS) == "--attempts");
+    REQUIRE(CliApplication::fromOptionType(CliApplication::OptionType::TIMEOUT) == "--timeout");
     REQUIRE(CliApplication::fromOptionType(CliApplication::OptionType::LIMIT) == "--limit");
     REQUIRE(CliApplication::fromOptionType(CliApplication::OptionType::SECONDS) == "--seconds");
     REQUIRE(CliApplication::fromOptionType(CliApplication::OptionType::ENVELOPE) == "--envelope");
@@ -495,6 +646,8 @@ TEST_CASE_METHOD(TestCliApplication,
     REQUIRE(CliApplication::toOptionType("--topic") == CliApplication::OptionType::TOPIC);
     REQUIRE(CliApplication::toOptionType("--count") == CliApplication::OptionType::COUNT);
     REQUIRE(CliApplication::toOptionType("--wait") == CliApplication::OptionType::WAIT);
+    REQUIRE(CliApplication::toOptionType("--attempts") == CliApplication::OptionType::ATTEMPTS);
+    REQUIRE(CliApplication::toOptionType("--timeout") == CliApplication::OptionType::TIMEOUT);
     REQUIRE(CliApplication::toOptionType("--limit") == CliApplication::OptionType::LIMIT);
     REQUIRE(CliApplication::toOptionType("--seconds") == CliApplication::OptionType::SECONDS);
     REQUIRE(CliApplication::toOptionType("--envelope") == CliApplication::OptionType::ENVELOPE);
@@ -514,6 +667,8 @@ TEST_CASE_METHOD(TestCliApplication,
         = {CliApplication::OptionType::TOPIC,
            CliApplication::OptionType::COUNT,
            CliApplication::OptionType::WAIT,
+           CliApplication::OptionType::ATTEMPTS,
+           CliApplication::OptionType::TIMEOUT,
            CliApplication::OptionType::LIMIT,
            CliApplication::OptionType::SECONDS,
            CliApplication::OptionType::ENVELOPE};
