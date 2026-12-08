@@ -6,7 +6,7 @@
 examples/23_msgpack_unpack.cpp R-258 the example catches the exceptions of unpack, as<T> and convert to map every input to its exception type; the library catches the exceptions of unpacking only in MessageReader and MessageStreamReader, which return a status
 examples/22_msgpack_pack.cpp R-250 CountingStream shows that any class with a write(const char *, size_t) member is a stream of the packer
 examples/24_msgpack_stream_visitor.cpp R-250 DepthVisitor derives from null_visitor, the way to write a visitor of msgpack::parse
-examples/24_msgpack_stream_visitor.cpp R-258 the example catches the parse_error of the streaming unpacker
+examples/24_msgpack_stream_visitor.cpp R-258 the example catches the parse_error of the streaming unpacker; the library catches it only in MessageReader and MessageStreamReader
 examples/25_msgpack_define.cpp R-250 the types that MSGPACK_DEFINE, MSGPACK_DEFINE_ARRAY, MSGPACK_DEFINE_MAP, MSGPACK_NVP and MSGPACK_BASE declare are structs of the example; the library writes its codecs by hand
 examples/27_msgpack_custom_adaptor.cpp R-021 the adaptors of msgpack-c are specialisations of the templates convert, as, pack and object_with_zone
 examples/27_msgpack_custom_adaptor.cpp R-127 a convert or as adaptor reports a wrong object by throwing msgpack::type_error; the library reports a status instead
