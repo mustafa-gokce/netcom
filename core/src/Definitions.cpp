@@ -410,6 +410,33 @@ SocketEventType toSocketEventType(const uint16_t socketEventType)
     }
 }
 
+uint16_t fromMessageType(const MessageType messageType)
+{
+    return static_cast<uint16_t>(messageType);
+}
+
+MessageType toMessageType(const uint16_t messageType)
+{
+    switch (static_cast<MessageType>(messageType)) {
+    case MessageType::HEARTBEAT: {
+        return MessageType::HEARTBEAT;
+    }
+    case MessageType::ERROR_RESPONSE: {
+        return MessageType::ERROR_RESPONSE;
+    }
+    case MessageType::CONTROL_REQUEST: {
+        return MessageType::CONTROL_REQUEST;
+    }
+    case MessageType::CONTROL_RESPONSE: {
+        return MessageType::CONTROL_RESPONSE;
+    }
+    case MessageType::UNKNOWN:
+    default: {
+        return MessageType::UNKNOWN;
+    }
+    }
+}
+
 std::string_view getMessageStatusTypeText(const MessageStatusType messageStatusType)
 {
     switch (messageStatusType) {
@@ -499,6 +526,28 @@ std::string_view getSocketEventTypeText(const SocketEventType socketEventType)
         return {"HANDSHAKE_FAILED_AUTH"};
     }
     case SocketEventType::UNKNOWN:
+    default: {
+        return {"UNKNOWN"};
+    }
+    }
+}
+
+std::string_view getMessageTypeText(const MessageType messageType)
+{
+    switch (messageType) {
+    case MessageType::HEARTBEAT: {
+        return {"HEARTBEAT"};
+    }
+    case MessageType::ERROR_RESPONSE: {
+        return {"ERROR_RESPONSE"};
+    }
+    case MessageType::CONTROL_REQUEST: {
+        return {"CONTROL_REQUEST"};
+    }
+    case MessageType::CONTROL_RESPONSE: {
+        return {"CONTROL_RESPONSE"};
+    }
+    case MessageType::UNKNOWN:
     default: {
         return {"UNKNOWN"};
     }

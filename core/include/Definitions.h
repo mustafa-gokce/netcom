@@ -7,7 +7,18 @@
 
 namespace netcom::Definitions {
 
+constexpr uint8_t PROTOCOL_VERSION = 1; // version of the netcom envelope
+
+constexpr size_t ENVELOPE_FIELD_COUNT = 5;          // fields of the envelope array
+constexpr size_t HEARTBEAT_FIELD_COUNT = 2;         // fields of a heartbeat message array
+constexpr size_t ERROR_RESPONSE_FIELD_COUNT = 2;    // fields of an error response array
+constexpr size_t CONTROL_REQUEST_FIELD_COUNT = 1;   // fields of a control request array
+constexpr size_t CONTROL_RESPONSE_FIELD_COUNT = 3;  // fields of a control response array
+constexpr size_t CONTROL_STATISTIC_FIELD_COUNT = 2; // fields of one statistic of a control response
+
 constexpr int8_t TIMESTAMP_EXTENSION_TYPE = -1; // MessagePack extension type of a timestamp
+
+constexpr uint16_t MAXIMUM_GENERIC_MESSAGE_TYPE = 0x00FF; // highest message type of the library range
 
 constexpr std::string_view TCP_ENDPOINT_PREFIX = "tcp://";       // scheme of a TCP endpoint
 constexpr std::string_view INPROC_ENDPOINT_PREFIX = "inproc://"; // scheme of an in-process endpoint
@@ -200,6 +211,27 @@ uint16_t fromSocketEventType(SocketEventType socketEventType);
 SocketEventType toSocketEventType(uint16_t socketEventType);
 
 /*
+ * Message type.
+ */
+enum class MessageType : uint16_t {
+    UNKNOWN = 0x0000,          // unknown message type
+    HEARTBEAT = 0x0001,        // liveness message of a peer
+    ERROR_RESPONSE = 0x0002,   // answer to a request that failed
+    CONTROL_REQUEST = 0x0003,  // request to the control endpoint of a program
+    CONTROL_RESPONSE = 0x0004, // answer of the control endpoint of a program
+};
+
+/*
+ * Message type to integer.
+ */
+uint16_t fromMessageType(MessageType messageType);
+
+/*
+ * Integer to message type.
+ */
+MessageType toMessageType(uint16_t messageType);
+
+/*
  * Get message status type as text.
  */
 [[nodiscard]] std::string_view getMessageStatusTypeText(MessageStatusType messageStatusType);
@@ -209,6 +241,15 @@ SocketEventType toSocketEventType(uint16_t socketEventType);
  */
 [[nodiscard]] std::string_view getSocketEventTypeText(SocketEventType socketEventType);
 
+/*
+ * Get message type as text.
+ */
+[[nodiscard]] std::string_view getMessageTypeText(MessageType messageType);
+
 } // namespace netcom::Definitions
+
+// check definitions
+static_assert(netcom::Definitions::ENVELOPE_FIELD_COUNT == 5,
+              "Envelope field count must be 5 fields");
 
 #endif // NETCOM_DEFINITIONS_H
