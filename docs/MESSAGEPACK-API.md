@@ -6,7 +6,7 @@ Status: stable (tested), deprecated (named by its lecture and not used by netcom
 
 ## Format families
 
-Every family of the MessagePack specification, with the expected bytes inline and the golden files of `tests/test_data/format/`. The scalar families are shown byte by byte by example 20.
+Every family of the MessagePack specification, with the expected bytes inline and the golden files of `tests/test_data/format/`. The scalar families are shown byte by byte by example 20, the containers by example 21.
 
 | Item | Status | Test tag | Lecture | Example |
 |------|--------|----------|---------|---------|
@@ -28,3 +28,29 @@ Every family of the MessagePack specification, with the expected bytes inline an
 | float 64 (0xCB) | stable | `[ApiMessagePackFormat]` | L030 | 20 |
 | NaN, infinity and negative zero compared by their bits | stable | `[ApiMessagePackFormat]` | L030 | 20 |
 | first byte map of all 256 values | stable | `[ApiMessagePackFormat]` | L030 | - |
+| fixstr (0xA0 to 0xBF) | stable | `[ApiMessagePackFormat]` | L031 | 21 |
+| str 8 (0xD9) | stable | `[ApiMessagePackFormat]` | L031 | 21 |
+| str 16 (0xDA) | stable | `[ApiMessagePackFormat]` | L031 | 21 |
+| str 32 (0xDB) | stable | `[ApiMessagePackFormat]` | L031 | 21 |
+| str with its UTF-8 rule and the bytes of invalid text | stable | `[ApiMessagePackFormat]` | L031 | 21 |
+| bin 8 (0xC4) | stable | `[ApiMessagePackFormat]` | L031 | 21 |
+| bin 16 (0xC5) | stable | `[ApiMessagePackFormat]` | L031 | 21 |
+| bin 32 (0xC6) | stable | `[ApiMessagePackFormat]` | L031 | 21 |
+| fixext 1, 2, 4, 8 and 16 (0xD4 to 0xD8) | stable | `[ApiMessagePackFormat]` | L031 | 21 |
+| ext 8 (0xC7) | stable | `[ApiMessagePackFormat]` | L031 | 21 |
+| ext 16 (0xC8) | stable | `[ApiMessagePackFormat]` | L031 | 21 |
+| ext 32 (0xC9) | stable | `[ApiMessagePackFormat]` | L031 | 21 |
+| ext types from -128 to 127 and the reserved negative types | stable | `[ApiMessagePackFormat]` | L031 | 21 |
+| timestamp 32 (fixext 4, type -1) | stable | `[ApiMessagePackFormat]` | L031 | 21 |
+| timestamp 64 (fixext 8, type -1) | stable | `[ApiMessagePackFormat]` | L031 | 21 |
+| timestamp 96 (ext 8, type -1) | stable | `[ApiMessagePackFormat]` | L031 | 21 |
+| timestamp before 1970 and the invalid lengths and nanoseconds | stable | `[ApiMessagePackFormat]` | L031 | 21 |
+| fixarray (0x90 to 0x9F) | stable | `[ApiMessagePackFormat]` | L031 | 21 |
+| array 16 (0xDC) | stable | `[ApiMessagePackFormat]` | L031 | 21 |
+| array 32 (0xDD) | stable | `[ApiMessagePackFormat]` | L031 | 21 |
+| fixmap (0x80 to 0x8F) | stable | `[ApiMessagePackFormat]` | L031 | 21 |
+| map 16 (0xDE) | stable | `[ApiMessagePackFormat]` | L031 | 21 |
+| map 32 (0xDF) | stable | `[ApiMessagePackFormat]` | L031 | 21 |
+| map key types, key order and duplicate keys | stable | `[ApiMessagePackFormat]` | L031 | 21 |
+| never used byte (0xC1) | stable | `[ApiMessagePackFormat]` | L031 | 21 |
+| truncated input and trailing bytes | stable | `[ApiMessagePackFormat]` | L031 | - |
