@@ -285,6 +285,28 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
     )
 endif()
 
+# function to create an example executable from examples/NAME.cpp and extra libraries
+function(add_example NAME)
+    # create the executable of the example
+    add_executable(${PROJECT_NAME}_example_${NAME}
+        examples/${NAME}.cpp
+    )
+
+    # link the extra libraries and the libraries of every example
+    target_link_libraries(${PROJECT_NAME}_example_${NAME} PRIVATE
+        ${PROJECT_NAME}_settings
+        ${ARGN}
+        ${PROJECT_NAME}_common_lib
+        ${PROJECT_NAME}_modules
+    )
+endfunction()
+
+# create example executables
+if (NETCOM_BUILD_BINARIES)
+    # create the ZeroMQ example executables
+    add_example(01_hello_c_api)
+endif()
+
 # function to create a program executable from apps/FOLDER/programs/netcom_NAME.cpp and extra libraries
 function(add_program NAME FOLDER)
     # create the executable of the program
