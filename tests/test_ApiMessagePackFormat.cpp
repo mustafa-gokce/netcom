@@ -1147,6 +1147,44 @@ TEST_CASE_METHOD(TestApiMessagePackFormat,
 }
 
 TEST_CASE_METHOD(TestApiMessagePackFormat,
+                 "Every golden file in the shortest form unpacks and packs again to the same bytes",
+                 "[ApiMessagePackFormat][testGoldenFilesRoundTrip]")
+{
+    // list every golden file that is written in the shortest form
+    static const std::vector<std::string> names = getNames(
+        "array_array16_16 array_array16_65535 array_array32_65536 array_empty "
+        "array_fix_15 array_fix_1 array_mixed array_nested bin_bin16_256 bin_bin16_65535 "
+        "bin_bin32_65536 bin_bin8_1 bin_bin8_255 bin_empty bool_false bool_true "
+        "ext_ext16_256 ext_ext32_65536 ext_ext8_255 ext_ext8_3 ext_ext8_empty "
+        "ext_fixext16 ext_fixext1 ext_fixext2 ext_fixext4 ext_fixext8 ext_type_127 "
+        "ext_type_minus_128 float32_2_5 float32_infinity float32_nan float64_0_1 "
+        "float64_1_5 float64_infinity float64_maximum float64_minus_infinity "
+        "float64_minus_zero float64_nan int_fixint_0 int_fixint_127 int_fixint_minus_1 "
+        "int_fixint_minus_32 int_int16_minus_129 int_int16_minus_32768 "
+        "int_int32_minus_2147483648 int_int32_minus_32769 int_int64_min "
+        "int_int64_minus_2147483649 int_int8_minus_128 int_int8_minus_33 int_uint16_256 "
+        "int_uint16_65535 int_uint32_4294967295 int_uint32_65536 int_uint64_4294967296 "
+        "int_uint64_max int_uint8_128 int_uint8_255 map_compact_schema map_duplicate_keys "
+        "map_empty map_fix_15 map_fix_1 map_integer_keys map_map16_16 map_map16_65535 "
+        "map_map32_65536 map_mixed map_nested nil str_empty str_fixstr_1 str_fixstr_31 "
+        "str_str16_256 str_str16_65535 str_str32_65536 str_str8_255 str_str8_32 str_utf8 "
+        "timestamp_32_maximum timestamp_32_zero "
+        "timestamp_64_32bit_seconds_and_nanoseconds timestamp_64_maximum "
+        "timestamp_64_one_nanosecond timestamp_64_seconds_2_32 timestamp_96_before_1970 "
+        "timestamp_96_maximum timestamp_96_minimum timestamp_96_seconds_2_34");
+    std::for_each(names.cbegin(), names.cend(), [this](const std::string &name) {
+        CAPTURE(name);
+
+        // unpack the file and pack the object again
+        const std::string bytes = readGoldenFile(name);
+        REQUIRE_FALSE(bytes.empty());
+        const msgpack::object_handle handle = msgpack::unpack(bytes.data(), bytes.size());
+        msgpack::pack(buffer, handle.get());
+        REQUIRE(isEqual(takePackedBytes(), bytes));
+    });
+}
+
+TEST_CASE_METHOD(TestApiMessagePackFormat,
                  "A decoder accepts the wider forms but the packer never writes them",
                  "[ApiMessagePackFormat][testWideFormsAreNotWritten]")
 {
