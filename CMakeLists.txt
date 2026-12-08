@@ -340,6 +340,8 @@ add_library(${PROJECT_NAME}_patterns_lib
     patterns/include/Publisher.h patterns/src/Publisher.cpp
     patterns/include/SubscriberHandler.h patterns/src/SubscriberHandler.cpp
     patterns/include/Subscriber.h patterns/src/Subscriber.cpp
+
+    patterns/include/ControlClient.h patterns/src/ControlClient.cpp
 )
 target_link_libraries(${PROJECT_NAME}_patterns_lib PRIVATE
     ${PROJECT_NAME}_settings
