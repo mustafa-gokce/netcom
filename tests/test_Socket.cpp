@@ -976,6 +976,7 @@ TEST_CASE_METHOD(TestSocket,
             == static_cast<int>(Settings::RECONNECT_MAXIMUM_PERIOD_MSEC.count()));
     REQUIRE(getIntegerOption(handle, ZMQ_IMMEDIATE) == 0);
     REQUIRE(getIntegerOption(handle, ZMQ_IPV6) == 0);
+    REQUIRE(getIntegerOption(handle, ZMQ_MECHANISM) == ZMQ_NULL);
 
     // the keepalive stays with the system while it is off
     REQUIRE(getIntegerOption(handle, ZMQ_TCP_KEEPALIVE) == -1);
@@ -1352,6 +1353,57 @@ TEST_CASE_METHOD(TestSocket,
     // set a size that no int64 holds
     SocketOptions::SocketOptions socketOptions;
     socketOptions.maximumMessageSize = static_cast<size_t>(INT64_MAX) + static_cast<size_t>(1);
+    REQUIRE(serverSocket->open(socketOptions) == Definitions::SocketStatusType::OPTION_FAILED);
+    REQUIRE_FALSE(serverSocket->getOpened());
+}
+
+TEST_CASE_METHOD(TestSocket,
+                 "PLAIN sockets read back their mechanism and credentials",
+                 "[Socket][testPlain]")
+{
+    // open a PLAIN server and a PLAIN client
+    SocketOptions::SocketOptions serverOptions;
+    serverOptions.mechanismType = Definitions::MechanismType::PLAIN;
+    serverOptions.plainServer = true;
+    SocketOptions::SocketOptions clientOptions;
+    clientOptions.mechanismType = Definitions::MechanismType::PLAIN;
+    clientOptions.plainUserName = "operator";
+    clientOptions.plainPassword = "open-sesame";
+    REQUIRE(serverSocket->open(serverOptions) == Definitions::SocketStatusType::OPENED);
+    REQUIRE(clientSocket->open(clientOptions) == Definitions::SocketStatusType::OPENED);
+
+    // read the mechanism and the credentials back
+    REQUIRE(getIntegerOption(serverSocket->getHandle(), ZMQ_MECHANISM) == ZMQ_PLAIN);
+    REQUIRE(getIntegerOption(serverSocket->getHandle(), ZMQ_PLAIN_SERVER) == 1);
+    REQUIRE(getIntegerOption(clientSocket->getHandle(), ZMQ_MECHANISM) == ZMQ_PLAIN);
+    REQUIRE(getTextOption(clientSocket->getHandle(), ZMQ_PLAIN_USERNAME) == "operator");
+    REQUIRE(getTextOption(clientSocket->getHandle(), ZMQ_PLAIN_PASSWORD) == "open-sesame");
+}
+
+TEST_CASE_METHOD(TestSocket,
+                 "PLAIN client without both credentials is refused",
+                 "[Socket][testPlainIncomplete]")
+{
+    // a client needs a user name and a password
+    SocketOptions::SocketOptions socketOptions;
+    socketOptions.mechanismType = Definitions::MechanismType::PLAIN;
+    socketOptions.plainUserName = "operator";
+    REQUIRE(serverSocket->open(socketOptions) == Definitions::SocketStatusType::OPTION_FAILED);
+    socketOptions.plainUserName = "";
+    socketOptions.plainPassword = "open-sesame";
+    REQUIRE(serverSocket->open(socketOptions) == Definitions::SocketStatusType::OPTION_FAILED);
+    REQUIRE_FALSE(serverSocket->getOpened());
+}
+
+TEST_CASE_METHOD(TestSocket,
+                 "Mechanism that netcom does not build is refused",
+                 "[Socket][testUnsupportedMechanism]")
+{
+    // open with GSSAPI and with an unknown mechanism
+    SocketOptions::SocketOptions socketOptions;
+    socketOptions.mechanismType = Definitions::MechanismType::GSSAPI;
+    REQUIRE(serverSocket->open(socketOptions) == Definitions::SocketStatusType::OPTION_FAILED);
+    socketOptions.mechanismType = Definitions::MechanismType::UNKNOWN;
     REQUIRE(serverSocket->open(socketOptions) == Definitions::SocketStatusType::OPTION_FAILED);
     REQUIRE_FALSE(serverSocket->getOpened());
 }
