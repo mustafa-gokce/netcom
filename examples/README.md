@@ -31,6 +31,8 @@ code 64. The runners check both answers of every example.
 | 06_multipart_envelopes | L014 |  | Multipart Envelopes | Frames of one message, routing id frames and the empty delimiter of a REQ envelope | [guide](06_multipart_envelopes.md), [source](06_multipart_envelopes.cpp) |
 | 07_req_rep | L015 |  | REQ and REP | The lock-step state machine, the EFSM of a second send and the timeout recovery | [guide](07_req_rep.md), [source](07_req_rep.cpp) |
 | 08_dealer_router | L016 |  | DEALER and ROUTER | Requests in flight, routing by identity and the EHOSTUNREACH of router mandatory | [guide](08_dealer_router.md), [source](08_dealer_router.cpp) |
+| 09_pub_sub | L017 |  | Publish and Subscribe | Topics as byte prefixes, the empty subscription and the messages a late joiner misses | [guide](09_pub_sub.md), [source](09_pub_sub.cpp) |
+| 10_xpub_sync_start | L017 |  | XPUB Synchronized Start | A default XPUB that reports a shared prefix once, and a publisher that waits with `xpub_verboser` for the subscription of every subscriber before it sends | [guide](10_xpub_sync_start.md), [source](10_xpub_sync_start.cpp) |
 
 ## Building the examples
 1. Open a terminal, on Windows PowerShell 7 with MinGW and Ninja on the path as README.md shows in the section "Building the project".
