@@ -289,6 +289,7 @@ if (NETCOM_BUILD_TESTS)
     add_executable(${PROJECT_NAME}_test
         tests/test_main.cpp
         tests/test_Capability.cpp
+        tests/test_Utils.cpp
 
         tests/test_CommandLine.cpp
         tests/test_CliApplication.cpp
