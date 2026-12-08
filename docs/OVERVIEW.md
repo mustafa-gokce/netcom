@@ -148,3 +148,23 @@ message size.
 | Small limits | `tools/run_small_limit_test.sh` | The same suite with the small message limits |
 | Static analysis | `tools/run_static_analysis.sh` | clang-tidy and cppcheck |
 | Coverage | `tools/run_coverage.sh` | Every module reaches its floor below |
+
+## Coverage floors
+
+`tools/run_coverage.sh` builds the project with Clang source-based coverage, runs the tests, every example and every
+end to end script, and prints the line coverage of every library directory. The directory fails the gate when it is
+below its floor in the table. A floor is only ever raised, by a commit with the subject
+"OVERVIEW: Raise the coverage floor". The core and transport rows come together with the lecture on testing (L028).
+Each later module gets its first row in the lecture of its first class, by the commit
+"OVERVIEW: Add the coverage floor of `<module>`".
+
+| Module | Floor | First row | What reaches it |
+|---|---|---|---|
+| core | 85 % | L028 | the `test_<Class>` file of each class and the tests of the modules above |
+| transport | 90 % | L028 | the `test_<Class>` file of each class, `test_Delivery`, `test_FlowControl`, `test_SleepFree` and examples 18 and 19 |
+
+The floors are a little below the numbers that the script printed on the day of the row, so a small refactoring does not
+fail the gate. A new class comes with its test by a rule of the project, a floor catches only a larger loss. The `apps/`
+directories are printed too, but they have no floor: the
+gate holds the library only. The lines of a platform that a job cannot run (a Windows-only branch
+measured on Linux) are not a reason to lower a floor: such a branch does not exist in the library.
