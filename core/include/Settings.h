@@ -21,6 +21,10 @@ constexpr std::chrono::milliseconds POLL_PERIOD_MSEC = 100ms;            // long
 constexpr std::chrono::milliseconds SOCKET_LINGER_TIMEOUT_MSEC = 1000ms; // wait for unsent output
 constexpr std::chrono::milliseconds REQUEST_TIMEOUT_MSEC = 2500ms;       // wait for a reply
 
+constexpr std::chrono::milliseconds RECONNECT_PERIOD_MSEC = 100ms; // first wait before a reconnect
+constexpr std::chrono::milliseconds RECONNECT_MAXIMUM_PERIOD_MSEC
+    = 5 * 1000ms; // longest wait before a reconnect
+
 constexpr std::chrono::milliseconds TEST_WAIT_TIMEOUT_MSEC
     = 10 * 1000ms; // wait of a test for a condition
 
@@ -34,6 +38,9 @@ static_assert(netcom::Settings::MaximumFrameCount >= 4,
 static_assert(netcom::Settings::IO_THREAD_COUNT >= 1, "I/O thread count must be at least 1 thread");
 static_assert(netcom::Settings::SOCKET_LINGER_TIMEOUT_MSEC >= std::chrono::milliseconds::zero(),
               "Socket linger timeout must be finite and not negative");
+static_assert(netcom::Settings::RECONNECT_MAXIMUM_PERIOD_MSEC
+                  >= netcom::Settings::RECONNECT_PERIOD_MSEC,
+              "Reconnect maximum period must be at least the reconnect period");
 static_assert(netcom::Settings::REQUEST_TIMEOUT_MSEC >= netcom::Settings::POLL_PERIOD_MSEC,
               "Request timeout must be at least the poll period");
 static_assert(netcom::Settings::TEST_WAIT_TIMEOUT_MSEC > netcom::Settings::REQUEST_TIMEOUT_MSEC,
