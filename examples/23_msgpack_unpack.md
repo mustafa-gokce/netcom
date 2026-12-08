@@ -35,11 +35,11 @@ Find `// a zone that the caller owns`. `msgpack::unpack(zone, data, size)` puts 
 
 ## Step 3: Read the trailing bytes
 
-Find `// trailing bytes are ignored unless an offset is asked for`. `msgpack::unpack(data, size)` reads the first message and silently ignores what follows. With a `size_t offset` argument it tells where the message ended, so you can read the next one or refuse trailing bytes.
+Find `// trailing bytes are ignored unless an offset is asked for`. `msgpack::unpack(data, size)` reads the first message and silently ignores what follows. With a `size_t offset` argument it tells where the message ended, so you can read the next one or refuse trailing bytes: `MessageReader` refuses a message whose offset is not its size.
 
 ## Step 4: Read the exceptions
 
-Find `// every kind of bad input has its own exception`. `getExceptionName()` unpacks with an `unpack_limit` and catches the most specific type first, each `catch` under its own comment. The reserved byte `C1` gives `parse_error`, a truncated array gives `insufficient_bytes`, and each limit has its own `*_size_overflow`. The six limits are, in the order of the constructor, the sizes of array, map, str, bin and ext and the depth of nesting. The ext limit counts the type byte: the fixext 4 `D6 01 AA BB CC DD` has 4 data bytes and is refused by an ext limit of 4. Because the example teaches this, it uses `try` and `catch`; the library catches the exceptions of unpacking only in `MessageReader` and `MessageStreamReader`, the program says so on screen, and the first entry of `tools/analysis/style_exceptions.txt`, below its comment header, lists this exception with its reason.
+Find `// every kind of bad input has its own exception`. `getExceptionName()` unpacks with an `unpack_limit` and catches the most specific type first, each `catch` under its own comment. The reserved byte `C1` gives `parse_error`, a truncated array gives `insufficient_bytes`, and each limit has its own `*_size_overflow`. The six limits are, in the order of the constructor, the sizes of array, map, str, bin and ext and the depth of nesting. The ext limit counts the type byte: the fixext 4 `D6 01 AA BB CC DD` has 4 data bytes and is refused by an ext limit of 4, which is why `MessageReader` passes the extension size plus one. Because the example teaches this, it uses `try` and `catch`; the library catches the exceptions of unpacking only in `MessageReader` and `MessageStreamReader`, the program says so on screen, and the first entry of `tools/analysis/style_exceptions.txt`, below its comment header, lists this exception with its reason.
 
 ## Step 5: Read the declared sizes
 
@@ -115,5 +115,6 @@ An unknown option or argument, such as `build/netcom_example_23_msgpack_unpack -
 ## Where this is used
 
 - `tests/test_ApiMessagePackUnpack.cpp`: every exception, all limit boundaries, the zone and the reference function.
+- `message/src/MessageReader.cpp`: the one place of the library that catches the exceptions of unpacking.
 - `docs/MESSAGEPACK-API.md`: the unpack rows.
 - Lectures: L034 (this example) and L038 (the message boundary).
