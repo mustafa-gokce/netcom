@@ -10,3 +10,6 @@
 [submodule "dep/libsodium-cmake"]
 	path = dep/libsodium-cmake
 	url = https://github.com/robinlinden/libsodium-cmake.git
+[submodule "dep/Catch2"]
+	path = dep/Catch2
+	url = https://github.com/catchorg/Catch2.git
