@@ -522,6 +522,60 @@ jobs:
             fi
           done
 
+  interop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CC: gcc
+      CXX: g++
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Find the interop test
+        id: interop
+        run: |
+          if [ -e tools/interop/interop_test.py ] && [ -e tools/interop/requirements.txt ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skipped: tools/interop/interop_test.py and tools/interop/requirements.txt do not exist yet"
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-python@v7
+        if: steps.interop.outputs.present == 'true'
+        with:
+          python-version: '3.12'
+      - name: Install tools
+        if: steps.interop.outputs.present == 'true'
+        run: sudo apt-get update && sudo apt-get install -y ninja-build ccache
+      - name: Key the compiler cache by the dependency pins
+        id: dependencies
+        if: steps.interop.outputs.present == 'true'
+        run: |
+          echo "CCACHE_DIR=$GITHUB_WORKSPACE/.ccache" >> "$GITHUB_ENV"
+          echo "pins=$(git ls-tree HEAD dep/ | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - name: Restore the compiler cache
+        if: steps.interop.outputs.present == 'true'
+        uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: ccache-interop-${{ steps.dependencies.outputs.pins }}
+      - name: Install the pinned msgpack and pyzmq into their own environment
+        if: steps.interop.outputs.present == 'true'
+        run: |
+          python -m venv "$RUNNER_TEMP/interop"
+          "$RUNNER_TEMP/interop/bin/pip" install --require-hashes -r tools/interop/requirements.txt
+      - name: Build Debug
+        if: steps.interop.outputs.present == 'true'
+        run: |
+          cmake -S . -B build-debug -G Ninja -DCMAKE_BUILD_TYPE=Debug
+          cmake --build build-debug
+      - name: Interop with pip msgpack and pyzmq
+        if: steps.interop.outputs.present == 'true'
+        run: '"$RUNNER_TEMP/interop/bin/python" tools/interop/interop_test.py build-debug'
+
   coverage:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
