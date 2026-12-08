@@ -24,6 +24,11 @@ struct SocketOptions
     std::vector<uint8_t> routingId; // routing id of the socket, empty for a generated one
     bool routerMandatory = false;   // unknown id: UNROUTABLE, full peer: WOULD_BLOCK or a wait
 
+    std::chrono::milliseconds reconnectPeriod
+        = Settings::RECONNECT_PERIOD_MSEC; // first wait before a reconnect
+    std::chrono::milliseconds reconnectMaximumPeriod
+        = Settings::RECONNECT_MAXIMUM_PERIOD_MSEC; // longest wait before a reconnect
+
     bool ipv6 = false; // let TCP endpoints use IPv6 addresses
 };
 
