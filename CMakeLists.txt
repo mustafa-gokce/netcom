@@ -163,6 +163,19 @@ add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/dep/msgpack-c)
 # create the build include directory that msgpack-c lists, so the missing include directory warning passes
 file(MAKE_DIRECTORY ${PROJECT_BINARY_DIR}/dep/msgpack-c/include)
 
+# disable file prefix check
+set(CATCH_ENABLE_REPRODUCIBLE_BUILD OFF)
+
+# keep Catch2 without its development build, documents and extras, as it already is as a subproject
+set(CATCH_DEVELOPMENT_BUILD OFF)
+set(CATCH_INSTALL_DOCS OFF)
+set(CATCH_INSTALL_EXTRAS OFF)
+
+# include external library dependencies
+if (NETCOM_BUILD_TESTS)
+    add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/dep/Catch2)
+endif()
+
 # function to create a wrapper target of a dependency with system includes
 function(add_wrapper_target NAME LIBRARY)
     # create the interface target
@@ -268,6 +281,31 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
     target_link_libraries(${PROJECT_NAME}_common_lib PRIVATE
         ${PROJECT_NAME}_settings
         ${PROJECT_NAME}_modules
+    )
+endif()
+
+# create test executable for auto tests
+if (NETCOM_BUILD_TESTS)
+    add_executable(${PROJECT_NAME}_test
+        tests/test_main.cpp
+    )
+    target_link_libraries(${PROJECT_NAME}_test PRIVATE
+        ${PROJECT_NAME}_settings
+        ${PROJECT_NAME}_common_lib
+        ${PROJECT_NAME}_modules
+        Catch2::Catch2
+    )
+endif()
+
+# introduce test
+if (NETCOM_BUILD_TESTS)
+    enable_testing()
+    add_test(
+        NAME ${PROJECT_NAME}_test
+        COMMAND ${PROJECT_NAME}_test
+        --reporter JUnit::out=test_results_junit.xml
+        --reporter xml::out=test_results.xml
+        --reporter console
     )
 endif()
 
