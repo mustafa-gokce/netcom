@@ -317,6 +317,7 @@ target_link_libraries(${PROJECT_NAME}_transport_lib PRIVATE
 
 # create security library
 add_library(${PROJECT_NAME}_security_lib
+    security/include/CurveKeyPair.h
 
     security/include/Crypto.h security/src/Crypto.cpp
 )
