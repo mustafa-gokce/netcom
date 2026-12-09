@@ -154,6 +154,19 @@ try {
     $exitCode = run_cli @('dump', $bombPath)
     report 'dump of a bomb' ($exitCode -eq 1 -and $out.Trim() -eq 'LIMIT_EXCEEDED')
 
+    # keygen writes the key files into an existing directory and prints the public key only
+    $keysDirectory = Join-Path $WORK_DIRECTORY 'keys'
+    New-Item -ItemType Directory -Path $keysDirectory | Out-Null
+    $exitCode = run_cli @('keygen', '--directory', $keysDirectory, '--name', 'server')
+    $secretPath = Join-Path $keysDirectory 'server.key_secret'
+    $keygenPassed = $exitCode -eq 0 -and (Test-Path (Join-Path $keysDirectory 'server.key')) -and (Test-Path $secretPath) `
+        -and $out -match 'public key: '
+    if ($keygenPassed) {
+        $secretKey = (Get-Content $secretPath)[1]
+        $keygenPassed = -not $out.Contains($secretKey)
+    }
+    report 'keygen' $keygenPassed
+
     # ping and control against a running program that binds a wildcard control endpoint
     $server = start_program $SERVER @('--seconds', '60', '--endpoint', 'tcp://127.0.0.1:*') 'server'
     $endpoint = wait_for_endpoint 'server' '^Started ControlServer on tcp://127\.0\.0\.1:[0-9]+$'
