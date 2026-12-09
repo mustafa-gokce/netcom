@@ -3,6 +3,8 @@
 #include <cerrno>
 #include <limits>
 
+#include <zmq.h>
+
 #include "../../core/include/Settings.h"
 #include "../../core/include/Utils.h"
 
@@ -185,6 +187,24 @@ void warnAboutError(const std::string &name,
 }
 
 } // namespace
+
+std::string getMessageProperty(const zmq::message_t &frame, const std::string_view property)
+{
+    // property must have a name
+    if (property.empty()) {
+        return {};
+    }
+
+    // connection must have the property, libzmq answers null otherwise
+    const std::string propertyName(property);
+    const char *propertyValue = zmq_msg_gets(frame.handle(), propertyName.c_str());
+    if (propertyValue == nullptr) {
+        return {};
+    }
+
+    // expose the property
+    return std::string(propertyValue);
+}
 
 Socket::Socket(Context::Context &context,
                const Definitions::SocketType socketType,
@@ -956,6 +976,11 @@ Definitions::SocketStatusType Socket::applySecurityOptions(
         else if (socketOptions.mechanismType == Definitions::MechanismType::PLAIN) {
             this->socket->set(zmq::sockopt::plain_username, socketOptions.plainUserName);
             this->socket->set(zmq::sockopt::plain_password, socketOptions.plainPassword);
+        }
+
+        // ZAP domain belongs to the server of any mechanism, the NULL mechanism included
+        if (!socketOptions.zapDomain.empty()) {
+            this->socket->set(zmq::sockopt::zap_domain, socketOptions.zapDomain);
         }
     }
 

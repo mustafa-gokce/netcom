@@ -17,6 +17,12 @@
 
 namespace netcom::Socket {
 
+/*
+ * Get a property of the connection that delivered a received frame, such as the User-Id of ZAP.
+ * Get an empty text when the connection has no such property.
+ */
+[[nodiscard]] std::string getMessageProperty(const zmq::message_t &frame, std::string_view property);
+
 class Socket final
 {
 public:
