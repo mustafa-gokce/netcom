@@ -185,6 +185,9 @@ public:
         options.push_back({"ZMQ_HEARTBEAT_TIMEOUT",
                            ZMQ_HEARTBEAT_TIMEOUT,
                            static_cast<int>(Settings::HEARTBEAT_TIMEOUT_MSEC.count())});
+        options.push_back({"ZMQ_HEARTBEAT_TTL",
+                           ZMQ_HEARTBEAT_TTL,
+                           static_cast<int>(Settings::PEER_DEACTIVATION_PERIOD_MSEC.count())});
         options.push_back({"ZMQ_INVERT_MATCHING", ZMQ_INVERT_MATCHING, 1});
         options.push_back({"ZMQ_USE_FD", ZMQ_USE_FD, -1});
 
