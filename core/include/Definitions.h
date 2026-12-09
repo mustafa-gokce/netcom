@@ -31,6 +31,12 @@ constexpr std::string_view WILDCARD_PORT = "*";            // port that the syst
 constexpr size_t CURVE_KEY_TEXT_SIZE = 40; // Z85 text of a CURVE key in characters
 constexpr size_t CURVE_KEY_SIZE = 32;      // CURVE key in bytes
 
+constexpr std::string_view ZAP_ENDPOINT_NAME = "zeromq.zap.01"; // inproc name of the ZAP handler
+constexpr std::string_view ZAP_VERSION = "1.0";                 // version of the ZAP protocol
+constexpr std::string_view USER_ID_PROPERTY = "User-Id"; // message property of the ZAP user id
+constexpr std::string_view PEER_ADDRESS_PROPERTY
+    = "Peer-Address"; // message property of the peer address
+
 constexpr uint32_t CRC32_POLYNOMIAL = 0xEDB88320;      // reflected polynomial of CRC-32/ISO-HDLC
 constexpr uint32_t CRC32_INITIAL_VALUE = 0xFFFFFFFF;   // CRC32 register before the first byte
 constexpr uint32_t CRC32_FINAL_XOR_VALUE = 0xFFFFFFFF; // value XORed into the CRC32 register
