@@ -75,6 +75,7 @@ struct SocketOptions
     bool plainServer = false;               // socket is the PLAIN server of its connections
     std::string plainUserName;              // user name of a PLAIN client
     std::string plainPassword;              // password of a PLAIN client, never logged
+    std::string zapDomain;                  // ZAP domain of a server socket, empty for none
 };
 
 } // namespace netcom::SocketOptions
