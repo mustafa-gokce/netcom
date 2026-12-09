@@ -887,12 +887,29 @@ Definitions::SocketStatusType Socket::applySecurityOptions(
 {
     // mechanism must be one that netcom builds
     if (socketOptions.mechanismType != Definitions::MechanismType::NONE
-        && socketOptions.mechanismType != Definitions::MechanismType::PLAIN) {
+        && socketOptions.mechanismType != Definitions::MechanismType::PLAIN
+        && socketOptions.mechanismType != Definitions::MechanismType::CURVE) {
         // warn the user
         const std::string warningMessage = "Socket " + this->name
                                            + " can not use the security mechanism "
                                            + std::string(Definitions::fromMechanismType(
                                                socketOptions.mechanismType));
+        Utils::logWarning(warningMessage);
+
+        // do not proceed further
+        return Definitions::SocketStatusType::OPTION_FAILED;
+    }
+
+    // CURVE server needs its secret key, a client its key pair and the public key of the server
+    const bool curveClientKeysGiven = !socketOptions.curvePublicKey.empty()
+                                      && !socketOptions.curveSecretKey.empty()
+                                      && !socketOptions.curveServerKey.empty();
+    if (socketOptions.mechanismType == Definitions::MechanismType::CURVE
+        && ((socketOptions.curveServer && socketOptions.curveSecretKey.empty())
+            || (!socketOptions.curveServer && !curveClientKeysGiven))) {
+        // warn the user
+        const std::string warningMessage = "Socket " + this->name
+                                           + " can not use incomplete CURVE keys";
         Utils::logWarning(warningMessage);
 
         // do not proceed further
@@ -915,9 +932,23 @@ Definitions::SocketStatusType Socket::applySecurityOptions(
 
     // try to apply the options of the mechanism
     try {
+        // CURVE server takes only its secret key, a server key would turn it into a client
+        if (socketOptions.mechanismType == Definitions::MechanismType::CURVE
+            && socketOptions.curveServer) {
+            this->socket->set(zmq::sockopt::curve_server, true);
+            this->socket->set(zmq::sockopt::curve_secretkey, socketOptions.curveSecretKey);
+        }
+
+        // CURVE client sends its key pair to the server whose public key it knows
+        else if (socketOptions.mechanismType == Definitions::MechanismType::CURVE) {
+            this->socket->set(zmq::sockopt::curve_publickey, socketOptions.curvePublicKey);
+            this->socket->set(zmq::sockopt::curve_secretkey, socketOptions.curveSecretKey);
+            this->socket->set(zmq::sockopt::curve_serverkey, socketOptions.curveServerKey);
+        }
+
         // PLAIN server checks the credentials of its clients
-        if (socketOptions.mechanismType == Definitions::MechanismType::PLAIN
-            && socketOptions.plainServer) {
+        else if (socketOptions.mechanismType == Definitions::MechanismType::PLAIN
+                 && socketOptions.plainServer) {
             this->socket->set(zmq::sockopt::plain_server, true);
         }
 
@@ -928,7 +959,7 @@ Definitions::SocketStatusType Socket::applySecurityOptions(
         }
     }
 
-    // security option can not be applied, libzmq refuses the value
+    // security option can not be applied, libzmq refuses a key that is no Z85 text
     catch (const zmq::error_t &error) {
         // warn the user
         warnAboutError(this->name, "apply a security option", error);
