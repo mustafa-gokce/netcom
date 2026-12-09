@@ -1358,6 +1358,74 @@ TEST_CASE_METHOD(TestSocket,
 }
 
 TEST_CASE_METHOD(TestSocket,
+                 "CURVE sockets exchange a message over TCP",
+                 "[Socket][testCurveExchange]")
+{
+    // create the keys of a server and a client
+    std::string serverPublicKey;
+    std::string serverSecretKey;
+    std::string clientPublicKey;
+    std::string clientSecretKey;
+    getKeyPair(serverPublicKey, serverSecretKey);
+    getKeyPair(clientPublicKey, clientSecretKey);
+
+    // open the sockets with their keys
+    SocketOptions::SocketOptions serverOptions;
+    serverOptions.mechanismType = Definitions::MechanismType::CURVE;
+    serverOptions.curveServer = true;
+    serverOptions.curveSecretKey = serverSecretKey;
+    SocketOptions::SocketOptions clientOptions;
+    clientOptions.mechanismType = Definitions::MechanismType::CURVE;
+    clientOptions.curvePublicKey = clientPublicKey;
+    clientOptions.curveSecretKey = clientSecretKey;
+    clientOptions.curveServerKey = serverPublicKey;
+    REQUIRE(serverSocket->open(serverOptions) == Definitions::SocketStatusType::OPENED);
+    REQUIRE(clientSocket->open(clientOptions) == Definitions::SocketStatusType::OPENED);
+    REQUIRE(serverSocket->bind(TestSupport::getWildcardEndpoint())
+            == Definitions::SocketStatusType::BOUND);
+    REQUIRE(clientSocket->connect(serverSocket->getLastEndpoint())
+            == Definitions::SocketStatusType::CONNECTED);
+
+    // exchange the messages after the encrypted handshake
+    std::vector<zmq::message_t> frames = getFrames({"secret"});
+    REQUIRE(sendMessage(*clientSocket, frames));
+    REQUIRE(receiveMessage(*serverSocket, frames));
+    REQUIRE(getTexts(frames) == std::vector<std::string>({"secret"}));
+    frames = getFrames({"reply"});
+    REQUIRE(sendMessage(*serverSocket, frames));
+    REQUIRE(receiveMessage(*clientSocket, frames));
+    REQUIRE(getTexts(frames) == std::vector<std::string>({"reply"}));
+}
+
+TEST_CASE_METHOD(TestSocket,
+                 "CURVE options without their keys are refused",
+                 "[Socket][testCurveIncomplete]")
+{
+    // a server needs its secret key
+    SocketOptions::SocketOptions socketOptions;
+    socketOptions.mechanismType = Definitions::MechanismType::CURVE;
+    socketOptions.curveServer = true;
+    REQUIRE(serverSocket->open(socketOptions) == Definitions::SocketStatusType::OPTION_FAILED);
+    REQUIRE_FALSE(serverSocket->getOpened());
+
+    // a client needs its own pair and the key of the server
+    std::string publicKey;
+    std::string secretKey;
+    getKeyPair(publicKey, secretKey);
+    socketOptions = SocketOptions::SocketOptions();
+    socketOptions.mechanismType = Definitions::MechanismType::CURVE;
+    socketOptions.curvePublicKey = publicKey;
+    socketOptions.curveSecretKey = secretKey;
+    REQUIRE(serverSocket->open(socketOptions) == Definitions::SocketStatusType::OPTION_FAILED);
+    REQUIRE_FALSE(serverSocket->getOpened());
+
+    // a key that is no Z85 text is refused by libzmq
+    socketOptions.curveServerKey = "not a key";
+    REQUIRE(serverSocket->open(socketOptions) == Definitions::SocketStatusType::OPTION_FAILED);
+    REQUIRE_FALSE(serverSocket->getOpened());
+}
+
+TEST_CASE_METHOD(TestSocket,
                  "PLAIN sockets read back their mechanism and credentials",
                  "[Socket][testPlain]")
 {
@@ -1393,6 +1461,40 @@ TEST_CASE_METHOD(TestSocket,
     socketOptions.plainPassword = "open-sesame";
     REQUIRE(serverSocket->open(socketOptions) == Definitions::SocketStatusType::OPTION_FAILED);
     REQUIRE_FALSE(serverSocket->getOpened());
+}
+
+TEST_CASE_METHOD(TestSocket,
+                 "Security fields of another mechanism are ignored",
+                 "[Socket][testSecurityFieldsIgnored]")
+{
+    // fill the CURVE and PLAIN fields but choose no mechanism
+    std::string publicKey;
+    std::string secretKey;
+    getKeyPair(publicKey, secretKey);
+    SocketOptions::SocketOptions socketOptions;
+    socketOptions.mechanismType = Definitions::MechanismType::NONE;
+    socketOptions.curveServer = true;
+    socketOptions.curvePublicKey = publicKey;
+    socketOptions.curveSecretKey = secretKey;
+    socketOptions.curveServerKey = publicKey;
+    socketOptions.plainServer = true;
+    socketOptions.plainUserName = "operator";
+    socketOptions.plainPassword = "open-sesame";
+    REQUIRE(serverSocket->open(socketOptions) == Definitions::SocketStatusType::OPENED);
+
+    // the socket stays on the NULL mechanism
+    REQUIRE(getIntegerOption(serverSocket->getHandle(), ZMQ_MECHANISM) == ZMQ_NULL);
+    REQUIRE(getIntegerOption(serverSocket->getHandle(), ZMQ_CURVE_SERVER) == 0);
+    REQUIRE(getIntegerOption(serverSocket->getHandle(), ZMQ_PLAIN_SERVER) == 0);
+
+    // the PLAIN fields do not leak into a CURVE socket either
+    socketOptions.mechanismType = Definitions::MechanismType::CURVE;
+    REQUIRE(serverSocket->open(socketOptions) == Definitions::SocketStatusType::OPENED);
+    REQUIRE(getIntegerOption(serverSocket->getHandle(), ZMQ_MECHANISM) == ZMQ_CURVE);
+    REQUIRE(getIntegerOption(serverSocket->getHandle(), ZMQ_PLAIN_SERVER) == 0);
+
+    // the server key that a client needs does not turn the CURVE server into a client
+    REQUIRE(getIntegerOption(serverSocket->getHandle(), ZMQ_CURVE_SERVER) == 1);
 }
 
 TEST_CASE_METHOD(TestSocket,
