@@ -68,6 +68,10 @@ struct SocketOptions
 
     Definitions::MechanismType mechanismType
         = Definitions::MechanismType::NONE; // security mechanism of the socket
+    bool curveServer = false;               // socket is the CURVE server of its connections
+    std::string curvePublicKey;             // Z85 public key of the socket
+    std::string curveSecretKey;             // Z85 secret key of the socket, never logged
+    std::string curveServerKey;             // Z85 public key of the server of a CURVE client
     bool plainServer = false;               // socket is the PLAIN server of its connections
     std::string plainUserName;              // user name of a PLAIN client
     std::string plainPassword;              // password of a PLAIN client, never logged
