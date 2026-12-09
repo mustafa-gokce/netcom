@@ -23,6 +23,9 @@
 #include "../../../patterns/include/Publisher.h"
 #include "../../../patterns/include/Subscriber.h"
 #include "../../../security/include/Crypto.h"
+#include "../../../security/include/CurveKeyPair.h"
+#include "../../../security/include/CurveKeys.h"
+#include "../../../security/include/KeyStore.h"
 #include "../../../transport/include/Capability.h"
 #include "../../../transport/include/Poller.h"
 #include "../../../transport/include/Socket.h"
@@ -136,6 +139,7 @@ namespace {
         return {"FILE"};
     }
     case CommandType::CAPABILITIES:
+    case CommandType::KEYGEN:
     case CommandType::UNKNOWN:
     default: {
         return {"no argument"};
@@ -159,6 +163,9 @@ std::string_view fromCommandType(const CommandType commandType)
     switch (commandType) {
     case CommandType::CAPABILITIES: {
         return {"capabilities"};
+    }
+    case CommandType::KEYGEN: {
+        return {"keygen"};
     }
     case CommandType::PING: {
         return {"ping"};
@@ -187,6 +194,9 @@ CommandType toCommandType(const std::string_view commandType)
     if (commandType == std::string_view("capabilities")) {
         return CommandType::CAPABILITIES;
     }
+    if (commandType == std::string_view("keygen")) {
+        return CommandType::KEYGEN;
+    }
     if (commandType == std::string_view("ping")) {
         return CommandType::PING;
     }
@@ -208,6 +218,12 @@ CommandType toCommandType(const std::string_view commandType)
 std::string_view fromOptionType(const OptionType optionType)
 {
     switch (optionType) {
+    case OptionType::DIRECTORY: {
+        return {"--directory"};
+    }
+    case OptionType::NAME: {
+        return {"--name"};
+    }
     case OptionType::TOPIC: {
         return {"--topic"};
     }
@@ -241,6 +257,12 @@ std::string_view fromOptionType(const OptionType optionType)
 
 OptionType toOptionType(const std::string_view optionType)
 {
+    if (optionType == std::string_view("--directory")) {
+        return OptionType::DIRECTORY;
+    }
+    if (optionType == std::string_view("--name")) {
+        return OptionType::NAME;
+    }
     if (optionType == std::string_view("--topic")) {
         return OptionType::TOPIC;
     }
@@ -274,6 +296,17 @@ void addOptions(CommandLine::CommandLine &commandLine)
     static constexpr size_t minimumArgumentCount = 1;
     static constexpr size_t maximumArgumentCount = 4;
     commandLine.setArguments("COMMAND [ARGUMENT...]", minimumArgumentCount, maximumArgumentCount);
+
+    // options of keygen
+    commandLine.addTextOption(fromOptionType(OptionType::DIRECTORY),
+                              "DIR",
+                              "directory of the key files that keygen writes, it must exist",
+                              ".");
+    commandLine
+        .addTextOption(fromOptionType(OptionType::NAME),
+                       "NAME",
+                       "name of the key pair that keygen writes, NAME.key and NAME.key_secret",
+                       "netcom");
 
     // options of send
     static constexpr uint64_t defaultCount = 1;
@@ -341,6 +374,8 @@ void addOptions(CommandLine::CommandLine &commandLine)
     // the commands
     commandLine.addNote("commands:");
     commandLine.addNote("  capabilities                     print what the linked libzmq supports");
+    commandLine.addNote(
+        "  keygen                           write a CURVE key pair, print its public key");
     commandLine.addNote("  ping ENDPOINT                    ask a control endpoint for its status");
     commandLine.addNote(
         "  control ENDPOINT COMMAND         send status, statistics or stop to a control endpoint");
@@ -380,13 +415,14 @@ int CliApplication::run(const CommandLine::CommandLine &commandLine)
     static constexpr size_t secondArgumentIndex = 2;
     static constexpr size_t thirdArgumentIndex = 3;
     const size_t argumentCount = arguments.size() - 1;
-    const bool countFits = (commandType == CommandType::CAPABILITIES && argumentCount == 0)
-                           || ((commandType == CommandType::PING || commandType == CommandType::DUMP)
-                               && argumentCount == 1)
-                           || (commandType == CommandType::CONTROL && argumentCount == 2)
-                           || (commandType == CommandType::SEND && argumentCount == 3)
-                           || (commandType == CommandType::LISTEN
-                               && (argumentCount == 2 || argumentCount == 3));
+    const bool countFits
+        = ((commandType == CommandType::CAPABILITIES || commandType == CommandType::KEYGEN)
+           && argumentCount == 0)
+          || ((commandType == CommandType::PING || commandType == CommandType::DUMP)
+              && argumentCount == 1)
+          || (commandType == CommandType::CONTROL && argumentCount == 2)
+          || (commandType == CommandType::SEND && argumentCount == 3)
+          || (commandType == CommandType::LISTEN && (argumentCount == 2 || argumentCount == 3));
     if (!countFits) {
         return commandLine.refuse("the command " + arguments.front() + " takes "
                                   + getArgumentsText(commandType));
@@ -396,6 +432,10 @@ int CliApplication::run(const CommandLine::CommandLine &commandLine)
     switch (commandType) {
     case CommandType::CAPABILITIES: {
         return this->runCapabilities();
+    }
+    case CommandType::KEYGEN: {
+        return this->runKeygen(commandLine.getText(fromOptionType(OptionType::DIRECTORY)),
+                               commandLine.getText(fromOptionType(OptionType::NAME)));
     }
     case CommandType::PING: {
         return this->runPing(arguments.at(firstArgumentIndex),
@@ -466,6 +506,41 @@ int CliApplication::runCapabilities()
     // print the capability text of the linked libzmq
     const Capability::CapabilityReport capabilityReport = Capability::getCapabilityReport();
     this->addOutputLine(Capability::getCapabilityText(capabilityReport));
+
+    // command succeeded
+    return CommonSettings::SUCCEEDED_EXIT_CODE;
+}
+
+int CliApplication::runKeygen(const std::string &directory, const std::string &name)
+{
+    // generate the key pair
+    CurveKeyPair::CurveKeyPair curveKeyPair;
+    const CurveKeys::KeyStatusType generateStatusType = CurveKeys::generate(curveKeyPair);
+    if (generateStatusType != CurveKeys::KeyStatusType::VALID) {
+        const std::string warningMessage = "The key pair can not be generated: "
+                                           + std::string(
+                                               CurveKeys::fromKeyStatusType(generateStatusType));
+        Utils::logWarning(warningMessage);
+        return CommonSettings::FAILED_EXIT_CODE;
+    }
+
+    // store it in the directory, the directory must exist
+    const KeyStore::KeyStore keyStore(directory);
+    const CurveKeys::KeyStatusType saveStatusType = keyStore.saveKeyPair(name, curveKeyPair);
+    if (saveStatusType != CurveKeys::KeyStatusType::VALID) {
+        const std::string warningMessage = "The key pair " + name + " can not be stored in "
+                                           + directory + ": "
+                                           + std::string(
+                                               CurveKeys::fromKeyStatusType(saveStatusType))
+                                           + ", the directory must exist";
+        Utils::logWarning(warningMessage);
+        return CommonSettings::FAILED_EXIT_CODE;
+    }
+
+    // print the public key and the files, the secret key is never printed
+    this->addOutputLine("public key: " + curveKeyPair.publicKey);
+    this->addOutputLine("wrote " + keyStore.getPublicKeyPath(name));
+    this->addOutputLine("wrote " + keyStore.getSecretKeyPath(name));
 
     // command succeeded
     return CommonSettings::SUCCEEDED_EXIT_CODE;

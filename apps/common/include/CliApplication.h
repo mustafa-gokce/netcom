@@ -24,6 +24,7 @@ namespace netcom::CliApplication {
 enum class CommandType : uint8_t {
     UNKNOWN = 0,      // unknown command
     CAPABILITIES = 1, // print what the linked libzmq supports
+    KEYGEN = 2,       // write a CURVE key pair
     PING = 3,         // ask a control endpoint for its status
     CONTROL = 4,      // send a control command to a control endpoint
     SEND = 5,         // send heartbeat messages
@@ -46,6 +47,8 @@ CommandType toCommandType(std::string_view commandType);
  */
 enum class OptionType : uint8_t {
     UNKNOWN = 0,   // unknown option
+    DIRECTORY = 1, // directory of the key files of keygen
+    NAME = 2,      // name of the key pair of keygen
     TOPIC = 3,     // topic of the publications of send
     COUNT = 4,     // messages that send sends
     WAIT = 5,      // wait of send for the first subscription
@@ -125,6 +128,11 @@ public:
      * Print the capabilities of the linked libzmq.
      */
     [[nodiscard]] int runCapabilities();
+
+    /*
+     * Generate a CURVE key pair and store it in the directory, only the public key is printed.
+     */
+    [[nodiscard]] int runKeygen(const std::string &directory, const std::string &name);
 
     /*
      * Ask the control endpoint for its status the attempt count of times and print the answer times.
