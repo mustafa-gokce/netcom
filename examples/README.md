@@ -58,6 +58,7 @@ code 64. The runners check both answers of every example.
 | 33_heartbeat_control | L046 | `--seconds SECONDS` | Heartbeat and Control | A HeartbeatTracker that expires a silent peer and a ControlServer stopped by a ControlClient | [guide](33_heartbeat_control.md), [source](33_heartbeat_control.cpp) |
 | 34_curve | L053 |  | CURVE | Key pairs, Z85 text, key files and a client that pins the public key of its server | [guide](34_curve.md), [source](34_curve.cpp) |
 | 35_zap | L054 |  | ZAP | A ZapHandler with an AccessPolicy that allows one key, denies another and names the peer | [guide](35_zap.md), [source](35_zap.cpp) |
+| 36_benchmarks | L055 |  | Benchmarks | Latency, throughput and codec cost with small default sizes, allocations counted | [guide](36_benchmarks.md), [source](36_benchmarks.cpp) |
 
 ## Building the examples
 1. Open a terminal, on Windows PowerShell 7 with MinGW and Ninja on the path as README.md shows in the section "Building the project".
