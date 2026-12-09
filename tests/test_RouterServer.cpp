@@ -1,7 +1,9 @@
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
@@ -9,6 +11,7 @@
 #include <catch2/catch_all.hpp>
 
 #include "../core/include/Definitions.h"
+#include "../core/include/Endpoint.h"
 #include "../core/include/Settings.h"
 #include "../message/include/ControlMessages.h"
 #include "../message/include/Envelope.h"
@@ -16,6 +19,8 @@
 #include "../tests/MockClock.h"
 #include "../tests/TestSupport.h"
 #include "../transport/include/Context.h"
+#include "../transport/include/GenericWorker.h"
+#include "../transport/include/Reactor.h"
 #include "../transport/include/Socket.h"
 
 using namespace std::chrono_literals;
@@ -130,6 +135,154 @@ public:
     std::vector<HandledRequest> handledRequests;     // requests in their order
 };
 
+class MockZapWorker final : public GenericWorker::GenericWorker
+{
+public:
+    /*
+     * Mock ZAP handler in a thread: a raw REP socket on the ZAP endpoint that grants every connection a user id.
+     * The real ZapHandler belongs to the security package, the test needs only the protocol.
+     */
+    explicit MockZapWorker(Context::Context &context, const Clock::Clock &clock)
+        : GenericWorker::GenericWorker(context, clock, "zap")
+        , lock()
+        , requestCount(0)
+        , deny(false)
+        , userId("alice")
+        , domain()
+        , zapSocket(context, Definitions::SocketType::REP, "zap")
+    {}
+    ~MockZapWorker() final
+    {
+        // the thread uses the members of this class, so it must end before they are destroyed
+        this->stop();
+    }
+
+    // delete copy constructor and copy assignment operator
+    MockZapWorker(const MockZapWorker &) = delete;
+    MockZapWorker &operator=(const MockZapWorker &) = delete;
+
+    // delete move constructor and move assignment operator
+    MockZapWorker(MockZapWorker &&) = delete;
+    MockZapWorker &operator=(MockZapWorker &&) = delete;
+
+public:
+    /*
+     * Answer a ZAP request with the user id or with a denial.
+     */
+    void onReceivedMessage([[maybe_unused]] const size_t socketIndex,
+                           std::vector<zmq::message_t> &frames) final
+    {
+        // request must hold the version, the request id, the domain, the address, the identity and the mechanism
+        if (frames.size() < 6) {
+            return;
+        }
+
+        // keep track of the request
+        std::string answeredUserId;
+        bool denied = false;
+        {
+            const std::lock_guard<std::mutex> locker(this->lock);
+            this->domain = frames.at(2).to_string();
+            answeredUserId = this->userId;
+            denied = this->deny;
+        }
+        ++this->requestCount;
+
+        // reply with version, request id, status code, status text, user id and metadata
+        std::vector<zmq::message_t> reply;
+        reply.emplace_back(frames.at(0).data(), frames.at(0).size());
+        reply.emplace_back(frames.at(1).data(), frames.at(1).size());
+        const std::string statusCode = denied ? "400" : "200";
+        const std::string statusText = denied ? "denied" : "OK";
+        reply.emplace_back(statusCode.data(), statusCode.size());
+        reply.emplace_back(statusText.data(), statusText.size());
+        reply.emplace_back(answeredUserId.data(), answeredUserId.size());
+        reply.emplace_back();
+        [[maybe_unused]] const Definitions::SocketStatusType socketStatusType
+            = this->zapSocket.send(reply, true);
+    }
+
+    /*
+     * Nothing to maintain.
+     */
+    void maintain([[maybe_unused]] const std::chrono::milliseconds currentTime) final {}
+
+public:
+    /*
+     * Set the user id of the next connections.
+     */
+    void setUserId(const std::string &userId)
+    {
+        // set the user id under the lock
+        const std::lock_guard<std::mutex> locker(this->lock);
+        this->userId = userId;
+    }
+
+    /*
+     * Set whether the handler denies the next connections.
+     */
+    void setDeny(const bool deny)
+    {
+        // set the flag under the lock
+        const std::lock_guard<std::mutex> locker(this->lock);
+        this->deny = deny;
+    }
+
+    /*
+     * Get the ZAP requests that the handler answered.
+     */
+    [[nodiscard]] size_t getRequestCount() const
+    {
+        // expose the count
+        return this->requestCount;
+    }
+
+    /*
+     * Get the ZAP domain of the last request.
+     */
+    [[nodiscard]] std::string getDomain() const
+    {
+        // expose the domain under the lock
+        const std::lock_guard<std::mutex> locker(this->lock);
+        return this->domain;
+    }
+
+protected:
+    /*
+     * Bind the REP socket on the ZAP endpoint of the context.
+     */
+    [[nodiscard]] bool openSockets(Reactor::Reactor &reactor) final
+    {
+        // open and bind
+        if (this->zapSocket.open() != Definitions::SocketStatusType::OPENED
+            || this->zapSocket.bind(Endpoint::getInprocEndpoint(Definitions::ZAP_ENDPOINT_NAME))
+                   != Definitions::SocketStatusType::BOUND) {
+            return false;
+        }
+
+        // watch the socket
+        [[maybe_unused]] const size_t socketIndex = reactor.addSocket(this->zapSocket);
+        return true;
+    }
+
+    /*
+     * Close the socket in the thread that owns it.
+     */
+    void closeSockets() final
+    {
+        // close the socket
+        this->zapSocket.close();
+    }
+
+private:
+    mutable std::mutex lock;          // lock of the user id and the domain
+    std::atomic<size_t> requestCount; // answered ZAP requests
+    bool deny;                        // handler denies the connections
+    std::string userId;               // user id that the handler grants
+    std::string domain;               // domain of the last request
+    Socket::Socket zapSocket;         // REP socket of the handler
+};
+
 } // namespace
 
 class TestRouterServer
@@ -167,6 +320,18 @@ public:
     TestRouterServer &operator=(const TestRouterServer &other) = delete;
     TestRouterServer(TestRouterServer &&other) noexcept = delete;
     TestRouterServer &operator=(TestRouterServer &&other) noexcept = delete;
+
+    /*
+     * Skip a test whose ZAP messages do not fit into the frame count of this build, such as the small-limit build.
+     */
+    static void skipWithoutZapFrames()
+    {
+        // a ZAP request and its reply of the NULL mechanism have six frames each
+        static constexpr size_t zapFrameCount = 6;
+        if (Settings::MaximumFrameCount < zapFrameCount) {
+            SKIP("The maximum frame count of this build is below the frames of a ZAP request");
+        }
+    }
 
     /*
      * Open the server on its in-process endpoint.
@@ -916,4 +1081,95 @@ TEST_CASE_METHOD(TestRouterServer,
     REQUIRE(receiveEnvelope(another, response));
     REQUIRE(response.getRequestId() == static_cast<uint64_t>(2));
     REQUIRE(routerServer->getPeerCount() == static_cast<size_t>(1));
+}
+
+TEST_CASE_METHOD(TestRouterServer,
+                 "User id is empty without ZAP",
+                 "[RouterServer][testUserIdWithoutZap]")
+{
+    // a TCP connection without a ZAP handler
+    REQUIRE(routerServer->open(TestSupport::getWildcardEndpoint())
+            == Definitions::SocketStatusType::BOUND);
+    Socket::Socket dealer(*context, Definitions::SocketType::DEALER, "dealer");
+    openClient(dealer, routerServer->getEndpoint());
+    sendRequest(dealer, 1);
+    Envelope::Envelope response;
+    REQUIRE(receiveEnvelope(dealer, response));
+
+    // the handler saw no user id
+    REQUIRE(serverHandler.handledRequests.size() == static_cast<size_t>(1));
+    REQUIRE(serverHandler.handledRequests.at(0).userId.empty());
+}
+
+TEST_CASE_METHOD(TestRouterServer,
+                 "User id of the ZAP handler reaches the handler of the server",
+                 "[RouterServer][testUserIdWithZap]")
+{
+    // a ZAP handler that grants alice, a server of the ZAP domain
+    skipWithoutZapFrames();
+    MockZapWorker zapWorker(*context, mockClock);
+    REQUIRE(zapWorker.start());
+    SocketOptions::SocketOptions socketOptions;
+    socketOptions.zapDomain = "netcom";
+    REQUIRE(routerServer->open(TestSupport::getWildcardEndpoint(), socketOptions)
+            == Definitions::SocketStatusType::BOUND);
+    const std::string boundEndpoint = routerServer->getEndpoint();
+
+    // the first connection is alice
+    Socket::Socket first(*context, Definitions::SocketType::DEALER, "first");
+    openClient(first, boundEndpoint);
+    sendRequest(first, 1);
+    Envelope::Envelope response;
+    REQUIRE(receiveEnvelope(first, response));
+    REQUIRE(serverHandler.handledRequests.back().userId == "alice");
+    REQUIRE(zapWorker.getDomain() == "netcom");
+
+    // the second connection is bob
+    zapWorker.setUserId("bob");
+    Socket::Socket second(*context, Definitions::SocketType::DEALER, "second");
+    openClient(second, boundEndpoint);
+    sendRequest(second, 2);
+    REQUIRE(receiveEnvelope(second, response));
+    REQUIRE(serverHandler.handledRequests.back().userId == "bob");
+
+    // the user id belongs to the connection, so every request of the first one is still alice
+    sendRequest(first, 3);
+    REQUIRE(receiveEnvelope(first, response));
+    REQUIRE(serverHandler.handledRequests.back().requestId == static_cast<uint64_t>(3));
+    REQUIRE(serverHandler.handledRequests.back().userId == "alice");
+    REQUIRE(zapWorker.getRequestCount() == static_cast<size_t>(2));
+}
+
+TEST_CASE_METHOD(TestRouterServer,
+                 "Connection that the ZAP handler denies never reaches the handler",
+                 "[RouterServer][testZapDenied]")
+{
+    // a ZAP handler that denies the first connection
+    skipWithoutZapFrames();
+    MockZapWorker zapWorker(*context, mockClock);
+    REQUIRE(zapWorker.start());
+    SocketOptions::SocketOptions socketOptions;
+    socketOptions.zapDomain = "netcom";
+    REQUIRE(routerServer->open(TestSupport::getWildcardEndpoint(), socketOptions)
+            == Definitions::SocketStatusType::BOUND);
+    const std::string boundEndpoint = routerServer->getEndpoint();
+    zapWorker.setDeny(true);
+    Socket::Socket denied(*context, Definitions::SocketType::DEALER, "denied");
+    openClient(denied, boundEndpoint);
+    sendRequest(denied, 1);
+    REQUIRE(
+        TestSupport::waitFor([&zapWorker]() noexcept { return zapWorker.getRequestCount() >= 1; }));
+
+    // a granted connection is served
+    zapWorker.setDeny(false);
+    Socket::Socket granted(*context, Definitions::SocketType::DEALER, "granted");
+    openClient(granted, boundEndpoint);
+    sendRequest(granted, 2);
+    Envelope::Envelope response;
+    REQUIRE(receiveEnvelope(granted, response));
+
+    // only its request was handled
+    REQUIRE(serverHandler.handledRequests.size() == static_cast<size_t>(1));
+    REQUIRE(serverHandler.handledRequests.at(0).requestId == static_cast<uint64_t>(2));
+    REQUIRE(serverHandler.handledRequests.at(0).userId == "alice");
 }
