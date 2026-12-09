@@ -56,6 +56,7 @@ code 64. The runners check both answers of every example.
 | 31_router_server | L044 |  | Router Server | A RouterServer with peer limits and a WorkerPool that balances requests over threads | [guide](31_router_server.md), [source](31_router_server.cpp) |
 | 32_pub_sub_proxy | L045 |  | Publish-Subscribe Proxy | Publisher and Subscriber through a steerable Proxy, sequence gaps and the proxy counters | [guide](32_pub_sub_proxy.md), [source](32_pub_sub_proxy.cpp) |
 | 33_heartbeat_control | L046 | `--seconds SECONDS` | Heartbeat and Control | A HeartbeatTracker that expires a silent peer and a ControlServer stopped by a ControlClient | [guide](33_heartbeat_control.md), [source](33_heartbeat_control.cpp) |
+| 34_curve | L053 |  | CURVE | Key pairs, Z85 text, key files and a client that pins the public key of its server | [guide](34_curve.md), [source](34_curve.cpp) |
 
 ## Building the examples
 1. Open a terminal, on Windows PowerShell 7 with MinGW and Ninja on the path as README.md shows in the section "Building the project".
