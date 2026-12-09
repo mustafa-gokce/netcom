@@ -153,10 +153,11 @@ Definitions::MessageStatusType RouterServer::onReceivedMessage(std::vector<zmq::
         return Definitions::MessageStatusType::BUSY;
     }
 
-    // hand the request to the handler
+    // hand the request to the handler, the property proves the peer only with ZAP
     ServerHandler::PeerRequest peerRequest;
     peerRequest.routingId = routingId;
     peerRequest.envelope = envelope;
+    peerRequest.userId = Socket::getMessageProperty(envelopeFrame, Definitions::USER_ID_PROPERTY);
     ++peerState.pendingCount;
     ++this->requestCount;
     std::vector<uint8_t> response;
