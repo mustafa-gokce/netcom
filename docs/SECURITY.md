@@ -34,3 +34,30 @@ message system, the layer of netcom that stops each one and what stays open.
 
 CURVE does not authorise. A key that completes the handshake is a key that was able to start the handshake, and nothing
 more until the ZAP handler has decided.
+
+## 2. CURVE key handling
+
+- A key pair is two keys of 32 bytes. libzmq writes them as texts of 40 characters in the Z85 encoding.
+  `CurveKeys::generate()` creates a pair, `CurveKeys::getPublicKey()` derives the public key from a secret key, and
+  `CurveKeys::getZ85Text()` and `getZ85Bytes()` convert. Every call of the C API is checked for `-1` and for a null
+  pointer, because cppzmq has no key helpers.
+- The server holds its own pair. The client holds its own pair and the public key of the server, which pins the server.
+  A client that pins a wrong key or a swapped key, its own public key in the place of the key of the server, fails its
+  handshake, and the server reports `HANDSHAKE_FAILED_PROTOCOL` on its monitor. A key with a trailing newline has 41
+  characters and does not get that far: `CurveKeys::getKeyStatusType()` says `WRONG_SIZE` and the socket does not open,
+  it reports `OPTION_FAILED`. `KeyStore` drops the line end when it reads its own files.
+- A key file has two lines at most: `<name>.key` holds the public key and `<name>.key_secret` holds both keys.
+  `KeyStore` takes its directory at run time. A name may hold only letters, digits, minus and underscore, and no name of
+  a Windows device, so no file outside the directory is touched. `loadKeyPair()` checks that the secret key gives the
+  public key.
+- A secret key is never printed, never logged and never a constant of a program or of a test. The tests generate their
+  keys at run time. A program that must show a key shows the public key only.
+- The library holds no platform code (rule R-259): no file under `security/` uses a platform macro or a call of one
+  operating system. So `KeyStore` creates its files with the default permissions, on Linux those the umask gives, and
+  it replaces a file of the same name. The permissions of a secret file are set by the deploy scripts of lecture L108, for example
+  `chmod 600` on Linux and an access list for the user on Windows. A key directory must be readable by the service user
+  only. A secret file must never be in a repository, in an image of a container or in a backup that other people read.
+- Options beyond a file are an environment variable, a secret that the platform mounts and the key store of the
+  operating system. An environment variable is often visible to other processes of the same user, to its children and
+  to crash dumps. A mounted secret is a file and has the same permission question. The key store of the operating system
+  is the best place and needs platform code, which belongs to the program and not to the library.
