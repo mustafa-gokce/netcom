@@ -322,6 +322,7 @@ add_library(${PROJECT_NAME}_security_lib
     security/include/KeyStore.h security/src/KeyStore.cpp
 
     security/include/Crypto.h security/src/Crypto.cpp
+    security/include/AccessPolicy.h security/src/AccessPolicy.cpp
 )
 target_link_libraries(${PROJECT_NAME}_security_lib PRIVATE
     ${PROJECT_NAME}_settings
