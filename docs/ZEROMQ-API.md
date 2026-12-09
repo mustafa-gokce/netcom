@@ -161,6 +161,11 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 | `ZMQ_BINDTODEVICE` | stable | `[ApiOptions]` | L013 | - |
 | `ZMQ_CONFLATE` | stable | `[ApiOptions]` | L023 | 15 |
 | `ZMQ_CONNECT_TIMEOUT` | stable | `[ApiOptions]` | L024 | 16 |
+| `ZMQ_CURVE` | stable | `[ApiOptions]`, `[ApiCurve]` | L053 | - |
+| `ZMQ_CURVE_PUBLICKEY` | stable | `[ApiOptions]` | L053 | - |
+| `ZMQ_CURVE_SECRETKEY` | stable | `[ApiOptions]` | L053 | - |
+| `ZMQ_CURVE_SERVER` | stable | `[ApiOptions]` | L053 | - |
+| `ZMQ_CURVE_SERVERKEY` | stable | `[ApiOptions]` | L053 | - |
 | `ZMQ_EVENTS` | stable | `[ApiOptions]` | L025 | - |
 | `ZMQ_FD` | stable | `[ApiOptions]` | L025 | - |
 | `ZMQ_GSSAPI` | stable | `[ApiOptions]` | L013 | - |
@@ -218,6 +223,10 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 | `sockopt::conflate` | stable | `[ApiOptions]` | L023 | 15 |
 | `sockopt::connect_timeout` | stable | `[ApiOptions]` | L024 | 16 |
 | `sockopt::cppzmq_fd_t` | stable | `[ApiOptions]` | L025 | - |
+| `sockopt::curve_publickey` | stable | `[ApiOptions]` | L053 | - |
+| `sockopt::curve_secretkey` | stable | `[ApiOptions]` | L053 | - |
+| `sockopt::curve_server` | stable | `[ApiOptions]` | L053 | - |
+| `sockopt::curve_serverkey` | stable | `[ApiOptions]` | L053 | - |
 | `sockopt::events` | stable | `[ApiOptions]` | L025 | - |
 | `sockopt::fd` | stable | `[ApiOptions]` | L025 | - |
 | `sockopt::gssapi_plaintext` | stable | `[ApiOptions]` | L013 | - |
