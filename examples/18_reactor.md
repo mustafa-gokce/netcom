@@ -75,7 +75,7 @@ Run `echo $?`. It prints `0`. Without `--seconds` the program runs for three sec
 ## Step 5: Understand the output
 
 - The ticker sends four or five ticks per second, not five: a tick is due after 200 ms, but `maintain()` is called once per poll, every 100 ms when nothing arrives, so a tick waits for the next call after its due time.
-- `after 0 ms` is the round trip on inproc, measured on the millisecond clock of the library. It is below the resolution.
+- `after 0 ms` is the round trip on inproc, measured on the millisecond clock of the library. It is below the resolution. Example 36 measures round trips in microseconds.
 - The last line has three equal numbers. The program ends with the exit code `1` when they differ, or when no tick was sent in a run that ended by time. After Ctrl-C one tick may be missing from the acknowledgements, and the program accepts that one.
 - A wrong value, such as `--seconds many`, prints its reason, `option --seconds needs a number, got many`, and the usage text and ends with the exit code `64`.
 
