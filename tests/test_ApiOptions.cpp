@@ -756,6 +756,73 @@ TEST_CASE_METHOD(TestApiOptions,
 }
 
 TEST_CASE_METHOD(TestApiOptions,
+                 "CURVE key options take 40 characters of Z85 or 32 bytes and read back both",
+                 "[ApiOptions][testCurveKeys]")
+{
+    // generate a key pair and a server key
+    std::array<char, KeyTextLength + 1> publicKey = {};
+    std::array<char, KeyTextLength + 1> secretKey = {};
+    std::array<char, KeyTextLength + 1> serverKey = {};
+    std::array<char, KeyTextLength + 1> serverSecretKey = {};
+    REQUIRE(zmq_curve_keypair(publicKey.data(), secretKey.data()) == 0);
+    REQUIRE(zmq_curve_keypair(serverKey.data(), serverSecretKey.data()) == 0);
+
+    // set the keys of a client as text
+    zmq::socket_t client = openSocket(zmq::socket_type::dealer);
+    client.set(zmq::sockopt::curve_publickey, publicKey.data());
+    client.set(zmq::sockopt::curve_secretkey, secretKey.data());
+    client.set(zmq::sockopt::curve_serverkey, serverKey.data());
+
+    // they read back as text of 40 characters
+    REQUIRE(client.get(zmq::sockopt::curve_publickey) == std::string(publicKey.data()));
+    REQUIRE(client.get(zmq::sockopt::curve_secretkey) == std::string(secretKey.data()));
+    REQUIRE(client.get(zmq::sockopt::curve_serverkey) == std::string(serverKey.data()));
+
+    // and as 32 bytes, which are the decoded text
+    std::array<uint8_t, KeyByteLength> publicBytes = {};
+    REQUIRE(zmq_z85_decode(publicBytes.data(), publicKey.data()) == publicBytes.data());
+    std::array<uint8_t, KeyByteLength> readBytes = {};
+    REQUIRE(client.get(zmq::sockopt::curve_publickey, zmq::buffer(readBytes)) == KeyByteLength);
+
+    // NOTE: the keys compare as numbers, Catch2 v3.7.1 can abort on a raw 0xFF in a wrapped line
+    REQUIRE(std::vector<uint32_t>(readBytes.begin(), readBytes.end())
+            == std::vector<uint32_t>(publicBytes.begin(), publicBytes.end()));
+
+    // a key of 32 bytes is accepted as well and the text form shows the same key
+    zmq::socket_t binaryClient = openSocket(zmq::socket_type::dealer);
+    binaryClient.set(zmq::sockopt::curve_publickey, zmq::buffer(publicBytes));
+    REQUIRE(binaryClient.get(zmq::sockopt::curve_publickey) == std::string(publicKey.data()));
+
+    // the same options by their numbers of the C API
+    std::array<char, KeyTextLength + 1> text = {};
+    size_t textSize = text.size();
+    REQUIRE(zmq_getsockopt(client.handle(), ZMQ_CURVE_PUBLICKEY, text.data(), &textSize) == 0);
+    REQUIRE(std::string(text.data()) == std::string(publicKey.data()));
+    textSize = text.size();
+    REQUIRE(zmq_getsockopt(client.handle(), ZMQ_CURVE_SECRETKEY, text.data(), &textSize) == 0);
+    REQUIRE(std::string(text.data()) == std::string(secretKey.data()));
+    textSize = text.size();
+    REQUIRE(zmq_getsockopt(client.handle(), ZMQ_CURVE_SERVERKEY, text.data(), &textSize) == 0);
+    REQUIRE(std::string(text.data()) == std::string(serverKey.data()));
+
+    // a key of any other size is refused
+    const std::string shortKey = "short";
+    REQUIRE(zmq_setsockopt(client.handle(), ZMQ_CURVE_SECRETKEY, shortKey.data(), shortKey.size())
+            == -1);
+    REQUIRE(zmq_errno() == EINVAL);
+    REQUIRE(zmq_setsockopt(client.handle(), ZMQ_CURVE_SERVERKEY, publicKey.data(), KeyTextLength - 1)
+            == -1);
+    REQUIRE(zmq_errno() == EINVAL);
+
+    // a server socket takes the server flag and the secret key
+    zmq::socket_t server = openSocket(zmq::socket_type::router);
+    server.set(zmq::sockopt::curve_server, true);
+    server.set(zmq::sockopt::curve_secretkey, serverSecretKey.data());
+    REQUIRE(server.get(zmq::sockopt::mechanism) == ZMQ_CURVE);
+    REQUIRE(server.get(zmq::sockopt::curve_server) == 1);
+}
+
+TEST_CASE_METHOD(TestApiOptions,
                  "Options of mechanisms and transports that are not built fail with EINVAL",
                  "[ApiOptions][testMissingOptions]")
 {
