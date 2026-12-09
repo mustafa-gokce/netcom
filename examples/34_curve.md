@@ -2,7 +2,7 @@
 
 This example generates CURVE key pairs, writes them to key files in the working directory, reads them back and uses them for a real handshake. A client that pins the public key of its server delivers a message through the encrypted connection. A client that pins another key fails its handshake and delivers nothing. The program prints the handshake events of the server, so you see both outcomes.
 
-The server of this example runs without a ZAP handler, so CURVE encrypts and pins the server, but it does not choose the clients: every client that knows the public key of the server gets in.
+The server of this example runs without a ZAP handler, so CURVE encrypts and pins the server, but it does not choose the clients: every client that knows the public key of the server gets in. Example 35 adds the handler that decides who may connect.
 
 ## What you will learn
 
@@ -83,7 +83,7 @@ Then run `echo $?`. It prints `0`. With `--keep` the files stay, and `cat exampl
 
 - The 40 characters of the public key are the Z85 text of 32 bytes. Z85 uses 85 printable characters, among them quotes and brackets, so quote the key in a shell.
 - The order `HANDSHAKE_SUCCEEDED` before the received line is not fixed: the monitor reports the event a moment after the message arrives. The program waits for both.
-- `HANDSHAKE_FAILED_PROTOCOL` means that the peer broke the rules of the handshake. A client with the wrong server key does exactly that. A client that the server knows but does not allow gives `HANDSHAKE_FAILED_AUTH` instead.
+- `HANDSHAKE_FAILED_PROTOCOL` means that the peer broke the rules of the handshake. A client with the wrong server key does exactly that. A client that the server knows but does not allow gives `HANDSHAKE_FAILED_AUTH` instead; example 35 shows it.
 - The last check is the pitfall of the key file: a text file ends with a newline, and a key of 41 characters is no key. `getKeyStatusType()` says `WRONG_SIZE`, and `KeyStore` cuts the line ending of its own files, so a file that you edit by hand with an editor still loads.
 - A wrong command line, such as `--keeep`, prints its reason, `unknown option --keeep`, and the usage text and ends with the exit code `64`.
 
@@ -110,4 +110,4 @@ An unknown option or argument, such as `build/netcom_example_34_curve --unknown-
 - `tests/test_CurveKeys.cpp` and `tests/test_KeyStore.cpp`: key generation, derivation, the Z85 alphabet, key files and every refused name.
 - `tests/test_ApiCurve.cpp`: the CURVE API of libzmq, with pinned keys, wrong keys and the monitor events.
 - `docs/SECURITY.md`: the key handling chapter, with the permissions of the key files.
-- Lectures: L053 (this example) and L054 (ZAP, which decides who may connect).
+- Lectures: L053 (this example) and L054 (ZAP, which decides who may connect, example 35).
