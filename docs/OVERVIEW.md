@@ -230,6 +230,7 @@ number to remember.
 | 33_heartbeat_control | control endpoint `tcp://127.0.0.1:5590`, `--endpoint` changes it |
 | 34_curve | `tcp://127.0.0.1:*` |
 | 35_zap | `tcp://127.0.0.1:*`, the ZAP handler on `inproc://zeromq.zap.01` |
+| 36_benchmarks | `inproc`, `ipc` where the platform has it, `tcp://127.0.0.1:*` |
 
 ### Programs
 
