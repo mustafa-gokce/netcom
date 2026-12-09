@@ -532,6 +532,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_ApiMessagePackStream.cpp
         tests/test_ApiProxy.cpp
         tests/test_ApiCurve.cpp
+        tests/test_ApiZap.cpp
 
         tests/test_Context.cpp
         tests/test_Socket.cpp
