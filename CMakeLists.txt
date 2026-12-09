@@ -557,6 +557,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_Proxy.cpp
         tests/test_HeartbeatTracker.cpp
         tests/test_ControlServer.cpp
+        tests/test_CurveKeys.cpp
         tests/test_Crypto.cpp
 
         tests/test_CommandLine.cpp
