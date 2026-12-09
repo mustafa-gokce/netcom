@@ -106,7 +106,7 @@ An unknown option or argument, such as `build/netcom_example_31_router_server --
 
 ## Where this is used
 
-- `tests/test_RouterServer.cpp`: both request shapes, the limits, malformed envelopes and answers later.
+- `tests/test_RouterServer.cpp`: both request shapes, the limits, malformed envelopes, answers later and the user id of a ZAP connection.
 - `tests/test_WorkerPool.cpp`: every strategy, the queue cap, the credit protocol and restarts.
 - Example 30 is the client side of the same conversation.
 - Lectures: L044 (this example) and L078, which measures the selection strategies under load.
