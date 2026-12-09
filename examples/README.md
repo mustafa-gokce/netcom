@@ -57,6 +57,7 @@ code 64. The runners check both answers of every example.
 | 32_pub_sub_proxy | L045 |  | Publish-Subscribe Proxy | Publisher and Subscriber through a steerable Proxy, sequence gaps and the proxy counters | [guide](32_pub_sub_proxy.md), [source](32_pub_sub_proxy.cpp) |
 | 33_heartbeat_control | L046 | `--seconds SECONDS` | Heartbeat and Control | A HeartbeatTracker that expires a silent peer and a ControlServer stopped by a ControlClient | [guide](33_heartbeat_control.md), [source](33_heartbeat_control.cpp) |
 | 34_curve | L053 |  | CURVE | Key pairs, Z85 text, key files and a client that pins the public key of its server | [guide](34_curve.md), [source](34_curve.cpp) |
+| 35_zap | L054 |  | ZAP | A ZapHandler with an AccessPolicy that allows one key, denies another and names the peer | [guide](35_zap.md), [source](35_zap.cpp) |
 
 ## Building the examples
 1. Open a terminal, on Windows PowerShell 7 with MinGW and Ninja on the path as README.md shows in the section "Building the project".
