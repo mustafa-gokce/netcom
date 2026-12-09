@@ -838,6 +838,39 @@ TEST_CASE_METHOD(TestSocket,
 }
 
 TEST_CASE_METHOD(TestSocket,
+                 "Connection properties of a frame come from libzmq or are empty",
+                 "[Socket][testMessageProperty]")
+{
+    // receive a frame over TCP
+    REQUIRE(serverSocket->open() == Definitions::SocketStatusType::OPENED);
+    REQUIRE(clientSocket->open() == Definitions::SocketStatusType::OPENED);
+    REQUIRE(serverSocket->bind(TestSupport::getWildcardEndpoint())
+            == Definitions::SocketStatusType::BOUND);
+    REQUIRE(clientSocket->connect(serverSocket->getLastEndpoint())
+            == Definitions::SocketStatusType::CONNECTED);
+    std::vector<zmq::message_t> frames = getFrames({"data"});
+    REQUIRE(sendMessage(*clientSocket, frames));
+    REQUIRE(receiveMessage(*serverSocket, frames));
+    REQUIRE(frames.size() == static_cast<size_t>(1));
+
+    // read the properties
+    REQUIRE(Socket::getMessageProperty(frames.at(0), "Socket-Type") == "PAIR");
+    REQUIRE(Socket::getMessageProperty(frames.at(0), Definitions::USER_ID_PROPERTY).empty());
+    REQUIRE(Socket::getMessageProperty(frames.at(0), "No-Such-Property").empty());
+    REQUIRE(Socket::getMessageProperty(frames.at(0), "").empty());
+}
+
+TEST_CASE_METHOD(TestSocket,
+                 "Frame that did not come over a connection has no properties",
+                 "[Socket][testMessagePropertyOfLocalFrame]")
+{
+    // check a frame that was never sent
+    const zmq::message_t frame("local", 5);
+    REQUIRE(Socket::getMessageProperty(frame, "Socket-Type").empty());
+    REQUIRE(Socket::getMessageProperty(frame, Definitions::USER_ID_PROPERTY).empty());
+}
+
+TEST_CASE_METHOD(TestSocket,
                  "Unbind and disconnect release their endpoints",
                  "[Socket][testUnbindDisconnect]")
 {
@@ -1358,6 +1391,52 @@ TEST_CASE_METHOD(TestSocket,
 }
 
 TEST_CASE_METHOD(TestSocket,
+                 "CURVE server and client read back their keys and mechanism",
+                 "[Socket][testCurveOptions]")
+{
+    // create the keys of a server and a client
+    std::string serverPublicKey;
+    std::string serverSecretKey;
+    std::string clientPublicKey;
+    std::string clientSecretKey;
+    getKeyPair(serverPublicKey, serverSecretKey);
+    getKeyPair(clientPublicKey, clientSecretKey);
+
+    // open the server
+    SocketOptions::SocketOptions serverOptions;
+    serverOptions.mechanismType = Definitions::MechanismType::CURVE;
+    serverOptions.curveServer = true;
+    serverOptions.curveSecretKey = serverSecretKey;
+    serverOptions.zapDomain = "global";
+    REQUIRE(serverSocket->open(serverOptions) == Definitions::SocketStatusType::OPENED);
+    REQUIRE(getIntegerOption(serverSocket->getHandle(), ZMQ_MECHANISM) == ZMQ_CURVE);
+    REQUIRE(getIntegerOption(serverSocket->getHandle(), ZMQ_CURVE_SERVER) == 1);
+    REQUIRE(getTextOption(serverSocket->getHandle(), ZMQ_ZAP_DOMAIN) == "global");
+
+    // open the client
+    SocketOptions::SocketOptions clientOptions;
+    clientOptions.mechanismType = Definitions::MechanismType::CURVE;
+    clientOptions.curvePublicKey = clientPublicKey;
+    clientOptions.curveSecretKey = clientSecretKey;
+    clientOptions.curveServerKey = serverPublicKey;
+    REQUIRE(clientSocket->open(clientOptions) == Definitions::SocketStatusType::OPENED);
+    REQUIRE(getIntegerOption(clientSocket->getHandle(), ZMQ_MECHANISM) == ZMQ_CURVE);
+    REQUIRE(getIntegerOption(clientSocket->getHandle(), ZMQ_CURVE_SERVER) == 0);
+    REQUIRE(getTextOption(clientSocket->getHandle(),
+                          ZMQ_CURVE_PUBLICKEY,
+                          Definitions::CURVE_KEY_TEXT_SIZE + 1)
+            == clientPublicKey);
+    REQUIRE(getTextOption(clientSocket->getHandle(),
+                          ZMQ_CURVE_SECRETKEY,
+                          Definitions::CURVE_KEY_TEXT_SIZE + 1)
+            == clientSecretKey);
+    REQUIRE(getTextOption(clientSocket->getHandle(),
+                          ZMQ_CURVE_SERVERKEY,
+                          Definitions::CURVE_KEY_TEXT_SIZE + 1)
+            == serverPublicKey);
+}
+
+TEST_CASE_METHOD(TestSocket,
                  "CURVE sockets exchange a message over TCP",
                  "[Socket][testCurveExchange]")
 {
@@ -1495,6 +1574,17 @@ TEST_CASE_METHOD(TestSocket,
 
     // the server key that a client needs does not turn the CURVE server into a client
     REQUIRE(getIntegerOption(serverSocket->getHandle(), ZMQ_CURVE_SERVER) == 1);
+}
+
+TEST_CASE_METHOD(TestSocket,
+                 "ZAP domain applies to the NULL mechanism too",
+                 "[Socket][testZapDomain]")
+{
+    // set a domain without a mechanism
+    SocketOptions::SocketOptions socketOptions;
+    socketOptions.zapDomain = "internal";
+    REQUIRE(serverSocket->open(socketOptions) == Definitions::SocketStatusType::OPENED);
+    REQUIRE(getTextOption(serverSocket->getHandle(), ZMQ_ZAP_DOMAIN) == "internal");
 }
 
 TEST_CASE_METHOD(TestSocket,
