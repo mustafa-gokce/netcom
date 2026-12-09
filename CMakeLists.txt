@@ -442,6 +442,7 @@ if (NETCOM_BUILD_BINARIES)
     add_example(32_pub_sub_proxy)
     add_example(33_heartbeat_control)
     add_example(34_curve)
+    add_example(35_zap)
 endif()
 
 # function to create a program executable from apps/FOLDER/programs/netcom_NAME.cpp and extra libraries
