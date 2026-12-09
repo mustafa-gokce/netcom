@@ -29,6 +29,7 @@ constexpr std::string_view IPC_ENDPOINT_PREFIX = "ipc://"; // scheme of an inter
 constexpr std::string_view WILDCARD_PORT = "*";            // port that the system picks on bind
 
 constexpr size_t CURVE_KEY_TEXT_SIZE = 40; // Z85 text of a CURVE key in characters
+constexpr size_t CURVE_KEY_SIZE = 32;      // CURVE key in bytes
 
 constexpr uint32_t CRC32_POLYNOMIAL = 0xEDB88320;      // reflected polynomial of CRC-32/ISO-HDLC
 constexpr uint32_t CRC32_INITIAL_VALUE = 0xFFFFFFFF;   // CRC32 register before the first byte
