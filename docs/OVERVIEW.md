@@ -163,7 +163,7 @@ Each later module gets its first row in the lecture of its first class, by the c
 | core | 85 % | L028 | the `test_<Class>` file of each class and the tests of the modules above |
 | message | 93 % | L038 | the `test_<Class>` file of each class, `test_MessageCompatibility` with its golden files and example 29 |
 | transport | 90 % | L028 | the `test_<Class>` file of each class, `test_Delivery`, `test_FlowControl`, `test_SleepFree` and examples 18 and 19 |
-| security | 89 % | L046 | the `test_<Class>` file of each class and example 34 |
+| security | 89 % | L046 | the `test_<Class>` file of each class and examples 34 and 35 |
 | patterns | 93 % | L043 | the `test_<Class>` file of each class, `test_PublishSubscribe` and examples 30 to 33 |
 
 The floors are a little below the numbers that the script printed on the day of the row, so a small refactoring does not
@@ -229,6 +229,7 @@ number to remember.
 | 32_pub_sub_proxy | `inproc` |
 | 33_heartbeat_control | control endpoint `tcp://127.0.0.1:5590`, `--endpoint` changes it |
 | 34_curve | `tcp://127.0.0.1:*` |
+| 35_zap | `tcp://127.0.0.1:*`, the ZAP handler on `inproc://zeromq.zap.01` |
 
 ### Programs
 
