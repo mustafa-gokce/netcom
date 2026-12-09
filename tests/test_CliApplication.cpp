@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <fstream>
 #include <future>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <thread>
@@ -152,6 +153,17 @@ public:
     }
 
     /*
+     * Read a whole text file, empty when it does not exist.
+     */
+    [[nodiscard]] static std::string readText(const std::string &path)
+    {
+        // read in binary mode
+        std::ifstream stream(path, std::ios::in | std::ios::binary);
+        return std::string((std::istreambuf_iterator<char>(stream)),
+                           std::istreambuf_iterator<char>());
+    }
+
+    /*
      * Get a TCP endpoint with a port that the system gave and that was given back.
      */
     [[nodiscard]] std::string getFreeEndpoint()
@@ -271,6 +283,52 @@ TEST_CASE_METHOD(TestCliApplication,
             == CommonSettings::INVALID_COMMAND_LINE_EXIT_CODE);
     REQUIRE(runCommand({"control", "tcp://127.0.0.1:1", "restart"})
             == CommonSettings::INVALID_COMMAND_LINE_EXIT_CODE);
+    REQUIRE(cliApplication->getOutputLines().empty());
+}
+
+TEST_CASE_METHOD(TestCliApplication,
+                 "Keygen command writes the key files and prints only the public key",
+                 "[CliApplication][testKeygen]")
+{
+    // generate a key pair in the working directory
+    const std::string name = getUniquePath(std::string());
+    const std::string publicPath = name + ".key";
+    const std::string secretPath = name + ".key_secret";
+    paths.push_back(publicPath);
+    paths.push_back(secretPath);
+    REQUIRE(runCommand({"keygen", "--directory", ".", "--name", name})
+            == CommonSettings::SUCCEEDED_EXIT_CODE);
+
+    // check the lines
+    const std::vector<std::string> &lines = cliApplication->getOutputLines();
+    REQUIRE(lines.size() == static_cast<size_t>(3));
+    REQUIRE(lines.at(0).compare(0, std::string("public key: ").size(), "public key: ") == 0);
+    const std::string publicKey = lines.at(0).substr(std::string("public key: ").size());
+    REQUIRE(publicKey.size() == static_cast<size_t>(40));
+
+    // the files hold the keys and the secret key is not printed
+    REQUIRE_FALSE(readText(publicPath).find(publicKey) == std::string::npos);
+    const std::string secretText = readText(secretPath);
+    const std::string::size_type secretStart = secretText.find('\n') + 1;
+    const std::string secretKey = secretText.substr(secretStart, publicKey.size());
+    REQUIRE(secretKey.size() == static_cast<size_t>(40));
+    REQUIRE_FALSE(secretKey == publicKey);
+    std::for_each(lines.cbegin(), lines.cend(), [&secretKey](const std::string &line) {
+        // no line holds the secret key
+        REQUIRE(line.find(secretKey) == std::string::npos);
+    });
+}
+
+TEST_CASE_METHOD(TestCliApplication,
+                 "Keygen command fails with a name or a directory that is wrong",
+                 "[CliApplication][testKeygenFailure]")
+{
+    // a directory that does not exist
+    REQUIRE(runCommand({"keygen", "--directory", "netcom-no-such-directory", "--name", "server"})
+            == CommonSettings::FAILED_EXIT_CODE);
+
+    // a name that could leave the directory
+    REQUIRE(runCommand({"keygen", "--name", "../server"}) == CommonSettings::FAILED_EXIT_CODE);
     REQUIRE(cliApplication->getOutputLines().empty());
 }
 
@@ -596,6 +654,7 @@ TEST_CASE_METHOD(TestCliApplication,
     REQUIRE(CliApplication::fromCommandType(CliApplication::CommandType::UNKNOWN) == "unknown");
     REQUIRE(CliApplication::fromCommandType(CliApplication::CommandType::CAPABILITIES)
             == "capabilities");
+    REQUIRE(CliApplication::fromCommandType(CliApplication::CommandType::KEYGEN) == "keygen");
     REQUIRE(CliApplication::fromCommandType(CliApplication::CommandType::PING) == "ping");
     REQUIRE(CliApplication::fromCommandType(CliApplication::CommandType::CONTROL) == "control");
     REQUIRE(CliApplication::fromCommandType(CliApplication::CommandType::SEND) == "send");
@@ -610,6 +669,7 @@ TEST_CASE_METHOD(TestCliApplication,
     // convert every word in order
     REQUIRE(CliApplication::toCommandType("capabilities")
             == CliApplication::CommandType::CAPABILITIES);
+    REQUIRE(CliApplication::toCommandType("keygen") == CliApplication::CommandType::KEYGEN);
     REQUIRE(CliApplication::toCommandType("ping") == CliApplication::CommandType::PING);
     REQUIRE(CliApplication::toCommandType("control") == CliApplication::CommandType::CONTROL);
     REQUIRE(CliApplication::toCommandType("send") == CliApplication::CommandType::SEND);
@@ -628,6 +688,8 @@ TEST_CASE_METHOD(TestCliApplication,
 {
     // convert every option type in order
     REQUIRE(CliApplication::fromOptionType(CliApplication::OptionType::UNKNOWN) == "--unknown");
+    REQUIRE(CliApplication::fromOptionType(CliApplication::OptionType::DIRECTORY) == "--directory");
+    REQUIRE(CliApplication::fromOptionType(CliApplication::OptionType::NAME) == "--name");
     REQUIRE(CliApplication::fromOptionType(CliApplication::OptionType::TOPIC) == "--topic");
     REQUIRE(CliApplication::fromOptionType(CliApplication::OptionType::COUNT) == "--count");
     REQUIRE(CliApplication::fromOptionType(CliApplication::OptionType::WAIT) == "--wait");
@@ -643,6 +705,8 @@ TEST_CASE_METHOD(TestCliApplication,
                  "[CliApplication][toOptionType]")
 {
     // convert every option name in order
+    REQUIRE(CliApplication::toOptionType("--directory") == CliApplication::OptionType::DIRECTORY);
+    REQUIRE(CliApplication::toOptionType("--name") == CliApplication::OptionType::NAME);
     REQUIRE(CliApplication::toOptionType("--topic") == CliApplication::OptionType::TOPIC);
     REQUIRE(CliApplication::toOptionType("--count") == CliApplication::OptionType::COUNT);
     REQUIRE(CliApplication::toOptionType("--wait") == CliApplication::OptionType::WAIT);
@@ -664,7 +728,9 @@ TEST_CASE_METHOD(TestCliApplication,
 {
     // every option of netcom_cli reads back through its type
     static const std::vector<CliApplication::OptionType> optionTypes
-        = {CliApplication::OptionType::TOPIC,
+        = {CliApplication::OptionType::DIRECTORY,
+           CliApplication::OptionType::NAME,
+           CliApplication::OptionType::TOPIC,
            CliApplication::OptionType::COUNT,
            CliApplication::OptionType::WAIT,
            CliApplication::OptionType::ATTEMPTS,
