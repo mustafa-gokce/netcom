@@ -7,7 +7,7 @@
 #
 # The script builds nothing, the build directory must hold netcom_cli and the example 33 program.
 # It checks --help and --version (exit 0), a wrong command line (exit 64, the reason and the usage on the standard
-# error), capabilities, dump with a refused file, ping and control against a running program, and send with
+# error), capabilities, dump with a refused file, keygen, ping and control against a running program, and send with
 # listen for the socket types pub with sub and push with pull. Every program binds tcp://127.0.0.1:* and the script
 # reads the bound endpoint from its "Started <Class> on <endpoint>" line, so no port is fixed.
 # Every case runs before the exit code is set, 0 means that every case passed.
@@ -160,6 +160,17 @@ if [[ "${exit_code}" == "1" && "$(cat "${WORK_DIRECTORY}/out.txt")" == "LIMIT_EX
     report "dump of a bomb" "pass"
 else
     report "dump of a bomb" "fail"
+fi
+
+# keygen writes the key files into an existing directory and prints the public key only
+mkdir "${WORK_DIRECTORY}/keys"
+exit_code="$(run_cli keygen --directory "${WORK_DIRECTORY}/keys" --name server)"
+if [[ "${exit_code}" == "0" && -f "${WORK_DIRECTORY}/keys/server.key" && -f "${WORK_DIRECTORY}/keys/server.key_secret" ]] \
+   && grep -q "^public key: " "${WORK_DIRECTORY}/out.txt" \
+   && ! grep -q -F "$(sed -n 2p "${WORK_DIRECTORY}/keys/server.key_secret")" "${WORK_DIRECTORY}/out.txt"; then
+    report "keygen" "pass"
+else
+    report "keygen" "fail"
 fi
 
 # ping and control against a running program that binds a wildcard control endpoint
