@@ -21,11 +21,12 @@ The wire format is RFC 23 (ZMTP 3.0) and RFC 37 (ZMTP 3.1, which adds PING, PONG
     metadata property:   NAME-SIZE | NAME | VALUE-SIZE (4 bytes big-endian) | VALUE
 
 Both peers talk the lower version of their two greetings, so towards a ZMTP 3.0 peer a subscription is a message that
-starts with 1 (subscribe) or 0 (cancel). The commands of the mechanisms NULL (RFC 23) and PLAIN (RFC 24) are split into
-fields. When the metadata of both peers names socket types that cannot talk to each other, a MISMATCH line says so,
-libzmq ends that handshake. The exit code is 1 when the log has a malformed line, or a stream shown (--connection,
---direction) has a malformed greeting, frame or command, a version older than ZMTP 3.0 or an end inside a greeting or a
-frame.
+starts with 1 (subscribe) or 0 (cancel). The commands of the mechanisms NULL (RFC 23), PLAIN (RFC 24) and CURVE (RFC 25
+and RFC 26) are split into fields, the encrypted CURVE boxes are shown only by their length. After a CURVE handshake
+every frame is a MESSAGE that hides its flags (MORE, COMMAND) and its payload in the box, PING and PONG included. When
+the metadata of both peers names socket types that cannot talk to each other, a MISMATCH line says so, libzmq ends that
+handshake. The exit code is 1 when the log has a malformed line, or a stream shown (--connection, --direction) has a
+malformed greeting, frame or command, a version older than ZMTP 3.0 or an end inside a greeting or a frame.
 """
 
 import argparse
@@ -66,6 +67,27 @@ MAXIMUM_FRAME_SIZE = 1 << 40
 # size of the VALUE-SIZE field of a metadata property
 PROPERTY_VALUE_SIZE_SIZE = 4
 
+# sizes of the CURVE commands of RFC 26 with their name, a READY, INITIATE or MESSAGE may be longer
+CURVE_HELLO_SIZE = 200
+CURVE_WELCOME_SIZE = 168
+CURVE_INITIATE_MINIMUM_SIZE = 257
+CURVE_READY_MINIMUM_SIZE = 30
+CURVE_MESSAGE_MINIMUM_SIZE = 33
+
+# sizes of the CURVE command fields of RFC 26
+CURVE_VERSION_SIZE = 2
+CURVE_HELLO_PADDING_SIZE = 72
+CURVE_KEY_SIZE = 32
+CURVE_SHORT_NONCE_SIZE = 8
+CURVE_LONG_NONCE_SIZE = 16
+CURVE_COOKIE_SIZE = 96
+
+# bytes of a key or a random nonce that are printed
+SHOWN_KEY_SIZE = 4
+
+# the name of a CURVE MESSAGE with its size byte, the start of every frame after the CURVE handshake
+CURVE_MESSAGE_PREFIX = b'\x07MESSAGE'
+
 # the data of a PING of RFC 37: a TTL in tenths of a second, then a context of at most 16 bytes
 PING_TTL_SIZE = 2
 MAXIMUM_CONTEXT_SIZE = 16
@@ -73,6 +95,7 @@ TTL_UNITS_PER_SECOND = 10.0
 
 # mechanisms with commands of their own
 MECHANISM_PLAIN = 'PLAIN'
+MECHANISM_CURVE = 'CURVE'
 
 # the commands that carry the metadata in the clear, by mechanism
 METADATA_COMMANDS = {'NULL': ('READY',), MECHANISM_PLAIN: ('INITIATE', 'READY')}
@@ -216,6 +239,39 @@ def read_short_string(data, position):
     return data[position + 1:position + 1 + size], position + 1 + size
 
 
+def describe_curve_command(name, data):
+    """Return the fields of a CURVE command of RFC 26, its encrypted boxes by their length."""
+    size = 1 + len(name) + len(data)
+    if name == 'HELLO':
+        if size != CURVE_HELLO_SIZE:
+            raise MalformedError('a CURVE HELLO has %d bytes, this one %d' % (CURVE_HELLO_SIZE, size))
+        key_offset = CURVE_VERSION_SIZE + CURVE_HELLO_PADDING_SIZE
+        nonce_offset = key_offset + CURVE_KEY_SIZE
+        box_offset = nonce_offset + CURVE_SHORT_NONCE_SIZE
+        return 'version=%d.%d client-transient-key=%s... nonce=%d signature-box=%d bytes' % (
+            data[0], data[1], data[key_offset:key_offset + SHOWN_KEY_SIZE].hex(),
+            get_number(data[nonce_offset:box_offset]), len(data) - box_offset)
+    if name == 'WELCOME':
+        if size != CURVE_WELCOME_SIZE:
+            raise MalformedError('a CURVE WELCOME has %d bytes, this one %d' % (CURVE_WELCOME_SIZE, size))
+        return 'nonce=%s... box=%d bytes (server transient key and cookie)' % (
+            data[:SHOWN_KEY_SIZE].hex(), len(data) - CURVE_LONG_NONCE_SIZE)
+    if name == 'INITIATE':
+        if size < CURVE_INITIATE_MINIMUM_SIZE:
+            raise MalformedError('a CURVE INITIATE has at least %d bytes, this one %d' % (CURVE_INITIATE_MINIMUM_SIZE,
+                                                                                          size))
+        box_offset = CURVE_COOKIE_SIZE + CURVE_SHORT_NONCE_SIZE
+        return 'cookie=%d bytes nonce=%d box=%d bytes (client key, vouch and metadata)' % (
+            CURVE_COOKIE_SIZE, get_number(data[CURVE_COOKIE_SIZE:box_offset]), len(data) - box_offset)
+    if name in ('READY', 'MESSAGE'):
+        minimum = CURVE_READY_MINIMUM_SIZE if name == 'READY' else CURVE_MESSAGE_MINIMUM_SIZE
+        if size < minimum:
+            raise MalformedError('a CURVE %s has at least %d bytes, this one %d' % (name, minimum, size))
+        return 'nonce=%d box=%d bytes (encrypted)' % (get_number(data[:CURVE_SHORT_NONCE_SIZE]),
+                                                      len(data) - CURVE_SHORT_NONCE_SIZE)
+    return None
+
+
 def describe_plain_command(name, data, limit):
     """Return the fields of a PLAIN HELLO or WELCOME of RFC 24, user name and password travel in the clear."""
     if name == 'HELLO':
@@ -254,7 +310,9 @@ def describe_command(name, data, mechanism, limit):
 
     # the commands of the security mechanisms
     description = None
-    if mechanism == MECHANISM_PLAIN:
+    if mechanism == MECHANISM_CURVE:
+        description = describe_curve_command(name, data)
+    elif mechanism == MECHANISM_PLAIN:
         description = describe_plain_command(name, data, limit)
     if description is None and data:
         description = 'data=%s' % get_text(data, limit)
@@ -415,7 +473,22 @@ class Stream:
         return header_size + size
 
     def print_message_frame(self, flags, body, output):
-        """Print one frame of a message."""
+        """Print one frame of a message, after a CURVE handshake a MESSAGE."""
+        # a CURVE session sends nothing but MESSAGE frames after its handshake
+        if self.mechanism == MECHANISM_CURVE:
+            text = 'MESSAGE size=%d ' % len(body)
+            if not body.startswith(CURVE_MESSAGE_PREFIX):
+                text += 'MALFORMED a CURVE session sends only MESSAGE frames after its handshake'
+                self.problems += 1
+            else:
+                try:
+                    text += describe_curve_command('MESSAGE', body[len(CURVE_MESSAGE_PREFIX):])
+                except MalformedError as error:
+                    text += 'MALFORMED %s' % error
+                    self.problems += 1
+            self.emit(text, output)
+            return
+
         # a single frame message of a subscriber is a subscription when one peer talks ZMTP 3.0
         more = flags & FLAG_MORE
         text = 'FRAME %d %s%s size=%d %s' % (self.frame_number, 'MORE' if more else 'last',
@@ -524,7 +597,7 @@ def build_log(chunks):
 
 
 def self_test():
-    """Dissect bytes written from the layouts of RFC 23, 24 and 37 and a real capture, return the exit code."""
+    """Dissect bytes written from the layouts of RFC 23, 24, 25, 26 and 37 and a real capture, return the exit code."""
     failures = []
 
     def check(name, lines, expected_parts, expected_problems=0, **options):
@@ -591,6 +664,36 @@ def self_test():
           ['mechanism=PLAIN', 'COMMAND HELLO size=19 username="admin" password="secret"',
            'COMMAND WELCOME size=8 (the credentials are accepted)', 'COMMAND INITIATE size=28 Socket-Type="SUB"',
            'COMMAND READY size=25 Socket-Type="PUB"'])
+
+    # RFC 25 and 26 CURVE: HELLO of 200 bytes (05 HELLO, version 1.0, 72 zero bytes, 32 key bytes, 8 nonce bytes, 80
+    # box bytes), WELCOME of 168 bytes, INITIATE of 257 bytes, READY of 30 bytes and MESSAGE commands
+    curve_greeting = 'ff 0000000000000001 7f 03 01 4355525645' + '00' * 15 + '00' + '00' * 31
+    curve_hello = '04 c8 05 48454c4c4f 0100' + '00' * 72 + 'ab' * 32 + '0000000000000001' + 'cd' * 80
+    curve_welcome = '04 a8 07 57454c434f4d45' + '12345678' + '00' * 12 + 'ef' * 144
+    curve_initiate = '06 0000000000000101 08 494e495449415445' + 'cc' * 96 + '0000000000000002' + 'dd' * 144
+    curve_ready = '04 1e 05 5245414459 0000000000000001' + 'ee' * 16
+    curve_message = '04 31 07 4d455353414745 0000000000000003' + 'ee' * 33
+    check('CURVE', build_log([(0.0, 4, 'c2s', curve_greeting + curve_hello),
+                              (0.1, 4, 's2c', curve_greeting + curve_welcome),
+                              (0.2, 4, 'c2s', curve_initiate + curve_message), (0.3, 4, 's2c', curve_ready)]),
+          ['mechanism=CURVE', 'COMMAND HELLO size=200 version=1.0 client-transient-key=abababab... nonce=1 '
+           'signature-box=80 bytes', 'COMMAND WELCOME size=168 nonce=12345678... box=144 bytes',
+           'COMMAND INITIATE size=257 cookie=96 bytes nonce=2 box=144 bytes',
+           'COMMAND READY size=30 nonce=1 box=16 bytes (encrypted)',
+           'COMMAND MESSAGE size=49 nonce=3 box=33 bytes (encrypted)'])
+
+    # libzmq sends MESSAGE after the CURVE handshake in a frame without the COMMAND flag, the box hides its flags
+    curve_data_message = '00 31 07 4d455353414745 0000000000000004' + 'ee' * 33
+    check('CURVE data message', build_log([(0.0, 4, 's2c', curve_greeting + curve_data_message)]),
+          ['MESSAGE size=49 nonce=4 box=33 bytes (encrypted)'])
+
+    # a CURVE HELLO of the wrong size, a MESSAGE without its name and an ERROR, the stream goes on after each
+    short_hello = curve_hello.replace('04 c8', '04 c7')[:-2]
+    error = '04 0a 05 4552524f52 03 343030'
+    check('CURVE damaged', build_log([(0.0, 4, 'c2s', curve_greeting + short_hello + '00 03 616263' + error)]),
+          ['COMMAND HELLO size=199 MALFORMED a CURVE HELLO has 200 bytes, this one 199',
+           'MESSAGE size=3 MALFORMED a CURVE session sends only MESSAGE frames', 'COMMAND ERROR size=10 reason="400"'],
+          2)
 
     # ZMTP 3.0: a peer that greets with 3.0 gets subscriptions as messages that start with 1 or 0
     greeting_3_0 = greeting.replace('7f 03 01', '7f 03 00')
