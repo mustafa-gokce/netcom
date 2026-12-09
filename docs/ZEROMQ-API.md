@@ -190,6 +190,10 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 | `ZMQ_MULTICAST_HOPS` | stable | `[ApiOptions]` | L023 | - |
 | `ZMQ_MULTICAST_MAXTPDU` | stable | `[ApiOptions]` | L023 | - |
 | `ZMQ_NULL` | stable | `[ApiOptions]` | L013 | - |
+| `ZMQ_PLAIN` | stable | `[ApiOptions]`, `[ApiZap]` | L054 | - |
+| `ZMQ_PLAIN_PASSWORD` | stable | `[ApiOptions]` | L054 | - |
+| `ZMQ_PLAIN_SERVER` | stable | `[ApiOptions]` | L054 | - |
+| `ZMQ_PLAIN_USERNAME` | stable | `[ApiOptions]` | L054 | - |
 | `ZMQ_RATE` | stable | `[ApiOptions]` | L023 | - |
 | `ZMQ_RCVBUF` | stable | `[ApiOptions]` | L023 | - |
 | `ZMQ_RCVHWM` | stable | `[ApiOptions]` | L023 | 15 |
@@ -215,6 +219,7 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 | `ZMQ_VMCI_BUFFER_MIN_SIZE` | stable | `[ApiOptions]` | L013 | - |
 | `ZMQ_VMCI_BUFFER_SIZE` | stable | `[ApiOptions]` | L013 | - |
 | `ZMQ_VMCI_CONNECT_TIMEOUT` | stable | `[ApiOptions]` | L013 | - |
+| `ZMQ_ZAP_DOMAIN` | stable | `[ApiOptions]` | L054 | - |
 | `zmq_getsockopt` | stable | `[ApiOptions]` | L013 | - |
 | `zmq_setsockopt` | stable | `[ApiOptions]` | L013 | - |
 | `sockopt::affinity` | stable | `[ApiOptions]` | L023 | - |
@@ -247,6 +252,9 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 | `sockopt::mechanism` | stable | `[ApiOptions]` | L013 | - |
 | `sockopt::multicast_hops` | stable | `[ApiOptions]` | L023 | - |
 | `sockopt::multicast_maxtpdu` | stable | `[ApiOptions]` | L023 | - |
+| `sockopt::plain_password` | stable | `[ApiOptions]` | L054 | - |
+| `sockopt::plain_server` | stable | `[ApiOptions]` | L054 | - |
+| `sockopt::plain_username` | stable | `[ApiOptions]` | L054 | - |
 | `sockopt::rate` | stable | `[ApiOptions]` | L023 | - |
 | `sockopt::rcvbuf` | stable | `[ApiOptions]` | L023 | - |
 | `sockopt::rcvhwm` | stable | `[ApiOptions]` | L023 | 15 |
@@ -273,6 +281,7 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 | `sockopt::vmci_buffer_min_size` | stable | `[ApiOptions]` | L013 | - |
 | `sockopt::vmci_buffer_size` | stable | `[ApiOptions]` | L013 | - |
 | `sockopt::vmci_connect_timeout` | stable | `[ApiOptions]` | L013 | - |
+| `sockopt::zap_domain` | stable | `[ApiOptions]` | L054 | - |
 
 ## Multipart messages
 
@@ -432,6 +441,12 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 
 | Item | Status | Test tag | Lecture | Example |
 |------|--------|----------|---------|---------|
+| `ZMQ_PROTOCOL_ERROR_ZAP_BAD_REQUEST_ID` | stable | `[ApiZap]` | L054 | - |
+| `ZMQ_PROTOCOL_ERROR_ZAP_BAD_VERSION` | stable | `[ApiZap]` | L054 | - |
+| `ZMQ_PROTOCOL_ERROR_ZAP_INVALID_METADATA` | stable | `[ApiZap]` | L054 | - |
+| `ZMQ_PROTOCOL_ERROR_ZAP_INVALID_STATUS_CODE` | stable | `[ApiZap]` | L054 | - |
+| `ZMQ_PROTOCOL_ERROR_ZAP_MALFORMED_REPLY` | stable | `[ApiZap]` | L054 | - |
+| `ZMQ_PROTOCOL_ERROR_ZAP_UNSPECIFIED` | stable | `[ApiZap]` | L054 | - |
 
 ## Deprecated names
 
@@ -451,6 +466,7 @@ The checker `tools/check_api_coverage.py` reads this file; draft items are not c
 | `ZMQ_ROUTER_BEHAVIOR` | deprecated | `[ApiOptions]` | L016 | - |
 | `ZMQ_SRCFD` | deprecated | - | L131 | - |
 | `ZMQ_STREAMER` | deprecated | - | L131 | - |
+| `ZMQ_TCP_ACCEPT_FILTER` | deprecated | `[ApiOptions]` | L054 | - |
 | `ZMQ_XREP` | deprecated | `[ApiOptions]` | L016 | - |
 | `ZMQ_XREQ` | deprecated | `[ApiOptions]` | L016 | - |
 | `zmq_ctx_destroy` | deprecated | - | L131 | - |
