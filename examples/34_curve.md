@@ -109,5 +109,6 @@ An unknown option or argument, such as `build/netcom_example_34_curve --unknown-
 
 - `tests/test_CurveKeys.cpp` and `tests/test_KeyStore.cpp`: key generation, derivation, the Z85 alphabet, key files and every refused name.
 - `tests/test_ApiCurve.cpp`: the CURVE API of libzmq, with pinned keys, wrong keys and the monitor events.
+- `tests/test_Pitfalls.cpp`: the swapped keys and the key text with a newline as pitfalls of lecture L056.
 - `docs/SECURITY.md`: the key handling chapter, with the permissions of the key files.
 - Lectures: L053 (this example) and L054 (ZAP, which decides who may connect, example 35).
