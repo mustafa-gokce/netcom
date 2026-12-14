@@ -34,7 +34,7 @@ Open `examples/35_zap.cpp`. Find `// the policy knows one domain`. `addDomain()`
 
 Find `// the ZAP handler starts before any secured bind`. `ZapHandler` is a worker with a thread of its own: it opens a REP socket in that thread and binds it to the ZAP endpoint of the context. `start()` returns when the socket is bound. Only then does the secured server bind.
 
-The order matters. A CURVE socket asks the handler at every handshake, and when no handler is bound libzmq does not fail: it lets the peer in.
+The order matters. A CURVE socket asks the handler at every handshake, and when no handler is bound libzmq does not fail: it lets the peer in. Test `testZp29NoHandler` in `tests/test_Pitfalls.cpp` shows a stranger that gets in before the handler runs and is refused after it started.
 
 ## Step 3: Read the allowed client
 
