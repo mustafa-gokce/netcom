@@ -304,6 +304,16 @@ jobs:
             }
           }
           Write-Output "end to end scripts passed: $($scripts.Count)"
+      - name: Consumer projects with MinGW 7.3.0
+        run: |
+          $bin = "$env:IQTA_TOOLS/mingw730_64/bin"
+          $env:CC = "$bin/gcc.exe"
+          $env:CXX = "$bin/g++.exe"
+          pwsh -NoProfile -File tools/run_consumers.ps1 --build-dir build-consumers 2>&1 | Tee-Object -Variable output
+          if ($LASTEXITCODE -ne 0) {
+            $output | Select-Object -Last 30 | ForEach-Object { Write-Output "::error::$_" }
+            exit 1
+          }
       - name: libsodium self tests with MinGW 7.3.0
         run: |
           $bin = "$env:IQTA_TOOLS/mingw730_64/bin"
@@ -341,6 +351,47 @@ jobs:
         with:
           report_paths: test_results_junit.xml
           check_name: unit tests (windows)
+
+  consumers:
+    name: consumers (${{ matrix.compiler }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - compiler: gcc
+            cc: gcc
+            cxx: g++
+            cxx-flags: ''
+          - compiler: clang
+            cc: clang-18
+            cxx: clang++-18
+            cxx-flags: '-Wno-unknown-warning-option'
+    env:
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cxx }}
+      CXXFLAGS: ${{ matrix.cxx-flags }}
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y ninja-build ccache
+      - name: Key the compiler cache by the dependency pins
+        id: dependencies
+        run: |
+          echo "CCACHE_DIR=$GITHUB_WORKSPACE/.ccache" >> "$GITHUB_ENV"
+          echo "pins=$(git ls-tree HEAD dep/ | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - name: Restore the compiler cache
+        uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: ccache-consumers-${{ matrix.compiler }}-${{ steps.dependencies.outputs.pins }}
+      - name: Build and run the consumer projects against this checkout
+        run: tools/run_consumers.sh --build-dir build-consumers
 
   sanitizers:
     runs-on: ubuntu-24.04
@@ -472,7 +523,7 @@ jobs:
             echo "skipped: docs/ZEROMQ-API.md and docs/MESSAGEPACK-API.md do not exist yet"
             exit 0
           fi
-          python3 tools/check_api_coverage.py
+          python3 tools/check_api_coverage.py --complete
       - name: Show the help of every tool
         run: |
           shopt -s nullglob
