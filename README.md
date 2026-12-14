@@ -37,6 +37,18 @@ Packet Based Networking Library in Plain C++17 with ZeroMQ and MessagePack for L
 3. `LET_USE_DRAFT_API` builds libzmq with its draft API.
 4. `NETCOM_BUILD_BINARIES` and `NETCOM_BUILD_TESTS` are on in the main project and off when netcom is a subproject.
 
+### As a dependency
+1. A CMake project of your own uses netcom as a library with CMake 3.16 or newer and a C++17 compiler; `netcom::settings` requires C++17 of every target that links it, also without `set(CMAKE_CXX_STANDARD 17)` in your project.
+2. Add netcom as a git submodule and pin it to a release tag such as `v1.0.0`: `git submodule add https://github.com/mustafa-gokce/netcom.git dep/netcom`, `git -C dep/netcom checkout v1.0.0`, `git add dep/netcom` and `git submodule update --init --recursive`
+3. Add the submodule in the `CMakeLists.txt` of your project, so that only the libraries you link are built: `add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/dep/netcom EXCLUDE_FROM_ALL)`
+4. Or fetch netcom at a tag without a submodule: `include(FetchContent)`, `FetchContent_Declare(netcom GIT_REPOSITORY https://github.com/mustafa-gokce/netcom.git GIT_TAG <tag> GIT_SHALLOW ON GIT_SUBMODULES "dep/libsodium-cmake;dep/libzmq;dep/cppzmq;dep/msgpack-c")` and `FetchContent_MakeAvailable(netcom)`
+5. Build a fetched netcom from a local checkout in place of the download: `-DFETCHCONTENT_SOURCE_DIR_NETCOM=<checkout>`
+6. Or install netcom and find it as a package: `cmake --build build`, `cmake --install build --prefix <prefix>`, then `find_package(netcom 1.0 CONFIG REQUIRED)` in your project with `-DCMAKE_PREFIX_PATH=<prefix>`
+7. Link `netcom::settings` and every netcom library whose headers the target includes, linking is private everywhere: `target_link_libraries(my_tool PRIVATE netcom::settings netcom::core)`; the other libraries are `netcom::message`, `netcom::transport`, `netcom::security` and `netcom::patterns`. `netcom::settings` brings the thread library and the wrapper targets `netcom::zeromq`, `netcom::messagepack` and `netcom::sodium` with the headers of libzmq, cppzmq, msgpack-c and libsodium.
+8. Include the headers through the include directory of `netcom::settings`: `"core/include/Endpoint.h"`, the same line for a submodule, a fetched netcom and an installed package.
+9. As a subproject netcom builds no tests and no programs; its libraries build with the flags of your project, without the warning flags of netcom.
+10. Build and run the consumer projects of the examples and two generated probes against this checkout: `tools/run_consumers.sh`, on Windows `tools/run_consumers.ps1`
+
 ## Run tests
 ### Linux
 1. Open a terminal.
@@ -55,6 +67,7 @@ Packet Based Networking Library in Plain C++17 with ZeroMQ and MessagePack for L
 14. Run the tests three times with ThreadSanitizer in `build-thread-sanitizer`: `tools/run_thread_sanitizer_test.sh --repeat 3`
 15. Measure the line coverage of every library directory in `build-coverage`: `tools/run_coverage.sh`
 16. Fuzz every fuzz target for one minute each in `build-fuzz`: `fuzz/run_fuzzers.sh`
+17. Build and run the consumer projects against this checkout, without the warning flags of netcom: `tools/run_consumers.sh`
 
 ### Windows
 1. Open PowerShell 7 with the path of the build steps.
@@ -63,6 +76,7 @@ Packet Based Networking Library in Plain C++17 with ZeroMQ and MessagePack for L
 4. Print the capabilities of the linked libzmq and libsodium: `./netcom_test.exe "Capabilities of the build are reported"`
 5. Go to the source directory.
 6. Run every example of the build directory: `tools/run_examples.ps1 build`
+7. Build and run the consumer projects with MinGW 7.3.0: `tools/run_consumers.ps1`
 
 ## Run application
 ### Linux
