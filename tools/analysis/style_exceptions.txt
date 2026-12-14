@@ -13,3 +13,4 @@ examples/27_msgpack_custom_adaptor.cpp R-127 a convert or as adaptor reports a w
 examples/27_msgpack_custom_adaptor.cpp R-250 the types of the adaptors (strong id, token, money, uuid, mode and command) are types of the example
 examples/27_msgpack_custom_adaptor.cpp R-258 the example catches the type_error of its adaptors to show which input they refuse
 examples/36_benchmarks.cpp R-258 msgpack::unpack outside the MessageReader boundary to measure zone reuse
+examples/38_consume_with_fetch_content/CMakeLists.txt R-207 the consumer project fetches netcom at its release tag with FetchContent to show that way of use; netcom itself keeps every library it compiles from source as a git submodule under dep/
