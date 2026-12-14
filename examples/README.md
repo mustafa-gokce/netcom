@@ -94,6 +94,9 @@ repository it takes the checkout around it; its guide shows the layout of a proj
 
 | No. | Watch first | Title | What it shows | Guide and project |
 |---|---|---|---|---|
+| 37 | L057 | Consume with add_subdirectory | Adds a checkout with `add_subdirectory` and `EXCLUDE_FROM_ALL`, links `netcom::settings`, core, message, transport and `netcom::zeromq` privately, includes by relative path and sends a heartbeat envelope over inproc | [guide](37_consume_with_add_subdirectory.md), [project](37_consume_with_add_subdirectory/CMakeLists.txt) |
+| 38 | L057 | Consume with FetchContent | Fetches netcom at `v1.0.0` with four of its submodules, links the five targets of example 37 and `netcom::security` privately, includes `"core/include/..."` and sends a heartbeat envelope over CURVE with a pinned server key | [guide](38_consume_with_fetch_content.md), [project](38_consume_with_fetch_content/CMakeLists.txt) |
+| 39 | L057 | Consume an installed package | Finds an installed netcom with `find_package(netcom 1.0 CONFIG REQUIRED)` in a C++ only project, prints the capabilities of libzmq and sends a heartbeat envelope over TCP | [guide](39_consume_installed_package.md), [project](39_consume_installed_package/CMakeLists.txt) |
 
 ## Building a consumer project
 1. Open a terminal, on Windows PowerShell 7 with MinGW and Ninja on the path as README.md shows in the section "Building the project".
