@@ -232,6 +232,12 @@ target_compile_definitions(${PROJECT_NAME}_settings INTERFACE
     MAXIMUM_PENDING_REQUESTS=${MAXIMUM_PENDING_REQUESTS}
 )
 
+# include directory of the libraries for the consumers
+target_include_directories(${PROJECT_NAME}_settings INTERFACE
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/${PROJECT_NAME}>
+)
+
 # require C++ 2017 of the consumers of the libraries
 target_compile_features(${PROJECT_NAME}_settings INTERFACE cxx_std_17)
 
@@ -611,6 +617,68 @@ if (NETCOM_BUILD_TESTS)
         )
     endif()
 endif()
+
+# alias, export and install the libraries for the consumers
+foreach (LIBRARY
+    settings
+    version
+    zeromq
+    messagepack
+    sodium
+    core_lib
+    message_lib
+    transport_lib
+    security_lib
+    patterns_lib
+)
+    # name the alias and the export without the library suffix
+    string(REGEX REPLACE "_lib$" "" ALIAS_NAME ${LIBRARY})
+    add_library(${PROJECT_NAME}::${ALIAS_NAME} ALIAS ${PROJECT_NAME}_${LIBRARY})
+    set_target_properties(${PROJECT_NAME}_${LIBRARY} PROPERTIES EXPORT_NAME ${ALIAS_NAME})
+
+    # install the library into the export of the package
+    install(
+        TARGETS ${PROJECT_NAME}_${LIBRARY}
+        EXPORT ${PROJECT_NAME}-targets
+        ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    )
+
+    # install the headers of a module library with the include tree
+    if (LIBRARY MATCHES "_lib$")
+        install(
+            DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/${ALIAS_NAME}/include
+            DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/${PROJECT_NAME}/${ALIAS_NAME}
+            FILES_MATCHING PATTERN "*.h"
+        )
+    endif()
+endforeach()
+install(
+    EXPORT ${PROJECT_NAME}-targets
+    NAMESPACE ${PROJECT_NAME}::
+    DESTINATION ${PACKAGE_DIRECTORY}
+)
+
+# write the package configuration that loads the dependencies before the libraries
+file(WRITE ${PROJECT_BINARY_DIR}/${PROJECT_NAME}Config.cmake
+    "include(CMakeFindDependencyMacro)\n"
+    "include(\${CMAKE_CURRENT_LIST_DIR}/${PROJECT_NAME}-sodium-targets.cmake)\n"
+    "find_dependency(Threads)\n"
+    "find_dependency(ZeroMQ CONFIG)\n"
+    "find_dependency(cppzmq CONFIG)\n"
+    "find_dependency(msgpack-cxx CONFIG)\n"
+    "include(\${CMAKE_CURRENT_LIST_DIR}/${PROJECT_NAME}-targets.cmake)\n"
+)
+include(CMakePackageConfigHelpers)
+write_basic_package_version_file(${PROJECT_BINARY_DIR}/${PROJECT_NAME}ConfigVersion.cmake
+    VERSION ${APP_VERSION_STRING}
+    COMPATIBILITY SameMajorVersion
+)
+install(
+    FILES
+    ${PROJECT_BINARY_DIR}/${PROJECT_NAME}Config.cmake
+    ${PROJECT_BINARY_DIR}/${PROJECT_NAME}ConfigVersion.cmake
+    DESTINATION ${PACKAGE_DIRECTORY}
+)
 
 # enable the warnings and the optimizers of the main project
 if (NETCOM_IS_MAIN_PROJECT)
