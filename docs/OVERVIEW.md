@@ -132,6 +132,42 @@ the draft API. Both ends of a link must build with the same values, because they
 `Settings` turns them into constants and `static_assert`s tie them together, for example the binary limit is below the
 message size.
 
+## Library use
+
+A project of your own links `netcom::settings` and every module whose headers it includes. Linking is private
+everywhere, so the target names every module that it includes. `netcom::settings` brings the thread library and the
+wrapper targets `netcom::zeromq`, `netcom::messagepack` and `netcom::sodium` with the headers of the dependencies. The
+three ways to get netcom are a submodule with `add_subdirectory`, `FetchContent` and an installed package with
+`find_package(netcom CONFIG)`, each one has a consumer project in `examples/` that `tools/run_consumers.sh` builds. The
+numbered steps are in README.md, section "As a dependency".
+
+| Consumer project | Way of use | Targets it links |
+|---|---|---|
+| `examples/37_consume_with_add_subdirectory/` | `add_subdirectory` of a checkout with `EXCLUDE_FROM_ALL` | settings, core, message, transport, zeromq |
+| `examples/38_consume_with_fetch_content/` | `FetchContent` at `v1.0.0`, the one `FetchContent` outside `dep/` | settings, core, message, transport, security, zeromq |
+| `examples/39_consume_installed_package/` | `find_package(netcom 1.0 CONFIG REQUIRED)` of an installed prefix | settings, core, message, transport, zeromq |
+
+A consumer builds with its own flags: no compile command of its own holds `-Werror` or a warning flag of netcom, and
+its build prints no warning outside `dep/`. `tools/run_consumers.sh` checks both, and it sets
+`FETCHCONTENT_SOURCE_DIR_NETCOM` to the checkout, so example 38 builds the tested sources and not a download.
+
+## Platform parity
+
+Linux and Windows use the same sources, and the CI builds and tests them on both. The facts behind the table and the
+toolchains are in [PLATFORMS.md](PLATFORMS.md), which marks facts as measured or expected.
+
+| Feature | Linux (GCC 7.5, GCC, Clang 18) | Windows (MinGW 7.3.0) |
+|---|---|---|
+| Library modules, `netcom_test`, examples, consumer projects | yes | yes |
+| `inproc://` and `tcp://127.0.0.1:*` | yes | yes |
+| `tcp://[::1]:*` | where the host has `::1` | where the host has `::1` |
+| CURVE with libsodium 1.0.20 | yes | yes |
+| `ipc://` | yes | exception: `zmq_has("ipc")` is 0, a program falls back to TCP or inproc |
+| Stop by signal | `SIGINT` and `SIGTERM` | exception: `SIGINT` (Ctrl-C) only, or the control endpoint |
+| TIPC | the build host decides, netcom uses none | 0, netcom uses none |
+| Program linking | the system libraries | exception: `-static` (R-262), no MinGW on the `PATH` |
+| Runners | `tools/run_examples.sh`, `tools/run_consumers.sh` | `tools/run_examples.ps1`, `tools/run_consumers.ps1` |
+| Sanitizers, fuzzers, coverage, static analysis | yes | exception: Linux only, the code is the same on both platforms |
 
 ## Quality gates
 
