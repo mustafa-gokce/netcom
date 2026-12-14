@@ -97,7 +97,8 @@ version, the request id, a status code, a status text, the user id and the metad
 
 - The ZapHandler must start before any secured bind. Without a handler on the ZAP endpoint libzmq 4.3.5 does not fail:
   it lets every CURVE client that knows the server key in. `ZapHandler::start()` returns when its socket is bound, and
-  only then may a secured socket bind.
+  only then may a secured socket bind. `tests/test_Pitfalls.cpp` shows a stranger that gets in before the handler runs
+  and is refused after it started.
 - One handler serves the whole context. A second handler fails to bind and `start()` reports it.
 - `AccessPolicy` is a pure decision table, tested without a socket. It works per ZAP domain. A domain that it does not
   know is denied, and a domain without a rule is denied. The policy checks the domain itself because the option
