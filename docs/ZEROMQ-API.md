@@ -489,6 +489,11 @@ calls of L107 included (`tools/check_api_coverage.py --complete-draft`).
 | `ZMQ_NORM_CCL` | draft | `[DraftNorm]` | L116 | 46 |
 | `ZMQ_NORM_CCE` | draft | `[DraftNorm]` | L116 | 46 |
 | `ZMQ_NORM_CCE_ECNONLY` | draft | `[DraftNorm]` | L116 | 46 |
+| `ZMQ_WSS_KEY_PEM` | draft | `[DraftSecureWebSocket]` | L120 | 48 |
+| `ZMQ_WSS_CERT_PEM` | draft | `[DraftSecureWebSocket]` | L120 | 48 |
+| `ZMQ_WSS_TRUST_PEM` | draft | `[DraftSecureWebSocket]` | L120 | 48 |
+| `ZMQ_WSS_TRUST_SYSTEM` | draft | `[DraftSecureWebSocket]` | L120 | 48 |
+| `ZMQ_WSS_HOSTNAME` | draft | `[DraftSecureWebSocket]` | L120 | 48 |
 
 ## Deprecated names
 
