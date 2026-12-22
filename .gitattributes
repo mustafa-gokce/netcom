@@ -1,0 +1,2 @@
+# the golden files of the tests are compared byte for byte, a checkout on Windows keeps their line ends
+tests/test_data/** -text
