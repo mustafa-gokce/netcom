@@ -445,6 +445,16 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
         ${PROJECT_NAME}_modules
         ${PROJECT_NAME}_sqlite_lib
     )
+
+    # create jobq library of the job broker case study
+    add_library(${PROJECT_NAME}_jobq_lib
+        apps/jobq/include/JobqDefinitions.h apps/jobq/src/JobqDefinitions.cpp
+    )
+    target_link_libraries(${PROJECT_NAME}_jobq_lib PRIVATE
+        ${PROJECT_NAME}_settings
+        ${PROJECT_NAME}_common_lib
+        ${PROJECT_NAME}_modules
+    )
 endif()
 
 # function to create an example executable from examples/NAME.cpp and extra libraries
@@ -694,6 +704,7 @@ if (NETCOM_BUILD_TESTS)
     target_link_libraries(${PROJECT_NAME}_test PRIVATE
         ${PROJECT_NAME}_settings
         ${PROJECT_NAME}_ledger_lib
+        ${PROJECT_NAME}_jobq_lib
         ${PROJECT_NAME}_common_lib
         ${PROJECT_NAME}_modules
         ${PROJECT_NAME}_sqlite_lib
