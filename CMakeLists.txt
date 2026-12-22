@@ -151,6 +151,17 @@ set(WITH_PERF_TOOL OFF)
 set(ENABLE_CPACK OFF)
 set(ENABLE_PRECOMPILED OFF)
 
+# build libzmq with the OpenPGM that tools/build_openpgm.sh installed into the build directory of the PGM test build
+if (NETCOM_HAVE_PGM)
+    set(OPENPGM_PREFIX ${PROJECT_BINARY_DIR}/openpgm)
+    if (NOT EXISTS ${OPENPGM_PREFIX}/lib/pkgconfig/openpgm-5.3.pc)
+        message(FATAL_ERROR "OpenPGM is missing, run tools/build_openpgm.sh --build-dir ${PROJECT_BINARY_DIR}")
+    endif()
+    set(WITH_OPENPGM ON)
+    set(OPENPGM_PKGCONFIG_NAME openpgm-5.3)
+    set(ENV{PKG_CONFIG_PATH} ${OPENPGM_PREFIX}/lib/pkgconfig)
+endif()
+
 # include libzmq
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/dep/libzmq)
 
@@ -164,6 +175,11 @@ endif()
 get_directory_property(LIBZMQ_VERSION_MAJOR DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/dep/libzmq DEFINITION ZMQ_VERSION_MAJOR)
 get_directory_property(LIBZMQ_VERSION_MINOR DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/dep/libzmq DEFINITION ZMQ_VERSION_MINOR)
 get_directory_property(LIBZMQ_VERSION_PATCH DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/dep/libzmq DEFINITION ZMQ_VERSION_PATCH)
+
+# let the consumers of libzmq find the OpenPGM library, pkg-config names it without its directory
+if (NETCOM_HAVE_PGM)
+    target_link_directories(libzmq-static INTERFACE $<BUILD_INTERFACE:${OPENPGM_PREFIX}/lib>)
+endif()
 
 # disable the tests of cppzmq
 set(CPPZMQ_BUILD_TESTS OFF)
