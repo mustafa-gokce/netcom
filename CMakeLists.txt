@@ -1061,6 +1061,13 @@ if (NETCOM_BUILD_TESTS)
             tests/test_TransportPgm.cpp
         )
     endif()
+
+    # the NORM tests are built only in the NORM test build
+    if (NETCOM_HAVE_NORM)
+        target_sources(${PROJECT_NAME}_test PRIVATE
+            tests/test_DraftNorm.cpp
+        )
+    endif()
 endif()
 
 # copy the golden files of the tests next to the test executable
