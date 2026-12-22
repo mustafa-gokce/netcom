@@ -524,6 +524,7 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
     add_library(${PROJECT_NAME}_arena_lib
         apps/arena/include/ArenaSettings.h apps/arena/src/ArenaSettings.cpp
         apps/arena/include/ArenaDefinitions.h apps/arena/src/ArenaDefinitions.cpp
+        apps/arena/include/ArenaMessages.h apps/arena/src/ArenaMessages.cpp
     )
     target_link_libraries(${PROJECT_NAME}_arena_lib PRIVATE
         ${PROJECT_NAME}_settings
