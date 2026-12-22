@@ -615,6 +615,13 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
         ${PROJECT_NAME}_common_lib
     )
 
+    # the relay of the browser dashboard exists in the WebSocket and TLS test builds only
+    if (NETCOM_HAVE_WS)
+        target_sources(${PROJECT_NAME}_fleet_lib PRIVATE
+            apps/fleet/include/WebRelay.h apps/fleet/src/WebRelay.cpp
+        )
+    endif()
+
     # the relay and the panels of the plant floor exist in the PGM test build only, it has epgm
     if (NETCOM_HAVE_PGM)
         target_sources(${PROJECT_NAME}_fleet_lib PRIVATE
