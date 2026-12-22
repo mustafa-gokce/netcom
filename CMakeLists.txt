@@ -511,6 +511,7 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
         apps/fleet/include/LegacyFrameDecoder.h apps/fleet/src/LegacyFrameDecoder.cpp
         apps/fleet/include/LegacyGateway.h apps/fleet/src/LegacyGateway.cpp
         apps/fleet/include/FleetSecurity.h apps/fleet/src/FleetSecurity.cpp
+        apps/fleet/include/RolloutPlan.h apps/fleet/src/RolloutPlan.cpp
     )
     target_link_libraries(${PROJECT_NAME}_fleet_lib PRIVATE
         ${PROJECT_NAME}_settings
