@@ -1,4 +1,4 @@
-"""Write the seed corpus of the four fuzz targets below fuzz/corpus.
+"""Write the seed corpus of the five fuzz targets below fuzz/corpus.
 
     python3 fuzz/make_corpus.py [--corpus-directory DIRECTORY]
 
@@ -11,12 +11,16 @@ msgpack-c, so a seed is not a byte string that the C++ code produced and then tr
     message_stream_reader              journal records [sequence, wall time, record type, payload, CRC32]: intact, torn,
                                        corrupt, with garbage between them, with a bomb as a record
 
+    msgpack_upstream                   copies of the seed corpus and of the two regression inputs that msgpack-c keeps
+                                       next to its own harness, dep/msgpack-c/fuzz/unpack_pack_fuzzer_seed_corpus and
+                                       unpack_pack_fuzzer_regressions; the larger regression input is 158105 bytes
+
 The first byte of every seed of message_stream_reader selects the chunks of fuzz/fuzz_MessageStreamReader.cpp: the
 byte modulo 64, plus one, is the largest chunk size, and the byte seeds the random sizes up to it. The rest is the
 stream. The other targets take the seed as the message.
 A file is rewritten only when its bytes change. Run it again whenever a layout changes: a stale seed only reaches the
-first check of its target. Every seed is at most 4097 bytes; without -max_len libFuzzer takes the larger of 4096 bytes
-and the largest file of a corpus as its input size.
+first check of its target. Every seed of the reference tool is at most 4097 bytes; without -max_len libFuzzer takes the
+larger of 4096 bytes and the largest file of a corpus as its input size, as for the upstream inputs.
 """
 
 import argparse
@@ -28,6 +32,25 @@ TOOLS_DIRECTORY = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(_
 
 # targets of the fuzz sources, one corpus directory each, named as fuzz/run_fuzzers.sh names them
 TARGETS = ('envelope', 'message_inspector', 'message_reader', 'message_stream_reader')
+
+# target of the harness of msgpack-c and the directories of its inputs in the submodule
+UPSTREAM_TARGET = 'msgpack_upstream'
+UPSTREAM_DIRECTORY = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'dep', 'msgpack-c',
+                                  'fuzz')
+UPSTREAM_INPUT_DIRECTORIES = ('unpack_pack_fuzzer_seed_corpus', 'unpack_pack_fuzzer_regressions')
+
+
+def get_upstream_inputs():
+    """Get the seed corpus and the regression inputs of msgpack-c as a dict name -> bytes, None without them."""
+    inputs = {}
+    for input_directory in UPSTREAM_INPUT_DIRECTORIES:
+        directory = os.path.join(UPSTREAM_DIRECTORY, input_directory)
+        if not os.path.isdir(directory):
+            return None
+        for name in sorted(os.listdir(directory)):
+            with open(os.path.join(directory, name), 'rb') as input_file:
+                inputs[name] = input_file.read()
+    return inputs
 
 
 def main():
@@ -57,6 +80,14 @@ def main():
             return 1
         changed = msgpack_reference.write_files(os.path.join(arguments.corpus_directory, target), seeds)
         print('%s: %d seeds, %d written' % (target, len(seeds), changed))
+
+    # copy the inputs of msgpack-c, the submodule must be checked out
+    upstream_inputs = get_upstream_inputs()
+    if not upstream_inputs:
+        print('no inputs in %s, run git submodule update --init' % UPSTREAM_DIRECTORY, file=sys.stderr)
+        return 1
+    changed = msgpack_reference.write_files(os.path.join(arguments.corpus_directory, UPSTREAM_TARGET), upstream_inputs)
+    print('%s: %d seeds, %d written' % (UPSTREAM_TARGET, len(upstream_inputs), changed))
     return 0
 
 
