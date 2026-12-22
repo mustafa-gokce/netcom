@@ -15,7 +15,7 @@ Three other places must agree with the table:
     "msgpack-c cpp-9.0.0") must name the pinned version, a shorter version such as "libzmq 4.3" is accepted
   - the tag of the checked out submodule at the pinned commit (the tag "1.0.20-FINAL" matches the pin 1.0.20)
   - the version the submodule's own headers state (zmq.h, zmq.hpp, version_master.hpp, catch_version_macros.hpp,
-    configure.ac of libsodium)
+    sqlite3.h, configure.ac of libsodium)
 A submodule that is not checked out cannot be asked for its tag and headers, that is only noted unless --strict is
 given. Each version is printed, the exit code is 1 when one of them differs.
 
@@ -54,7 +54,7 @@ OWN_VERSION_PATTERNS = (
 # the names a document uses for a source, by the last path component of its row
 ALIASES = {
     'libzmq': ('libzmq',), 'cppzmq': ('cppzmq',), 'msgpack-c': ('msgpack-c', 'msgpack-cxx'),
-    'catch2': ('Catch2',), 'libsodium': ('libsodium',),
+    'catch2': ('Catch2',), 'sqlite-amalgamation': ('SQLite', 'sqlite-amalgamation'), 'libsodium': ('libsodium',),
 }
 
 # where the submodule's own headers state the version: path of the row, file, patterns of the parts or the whole
@@ -69,8 +69,20 @@ HEADER_VERSIONS = {
     'dep/Catch2': ('src/catch2/catch_version_macros.hpp',
                    ('#define CATCH_VERSION_MAJOR ([0-9]+)', '#define CATCH_VERSION_MINOR ([0-9]+)',
                     '#define CATCH_VERSION_PATCH ([0-9]+)')),
+    'dep/sqlite-amalgamation': ('sqlite3.h', ('#define SQLITE_VERSION +"([0-9.]+)"',)),
     'dep/libsodium-cmake/libsodium': ('configure.ac', (r'AC_INIT\(\[libsodium\],\[([0-9.]+)\]',)),
+    'dep/zlib': ('zlib.h', ('#define ZLIB_VERSION "([0-9.]+)"',)),
+    'dep/msgpack-c-c': ('include/msgpack/version_master.h',
+                        ('#define MSGPACK_VERSION_MAJOR +([0-9]+)', '#define MSGPACK_VERSION_MINOR +([0-9]+)',
+                         '#define MSGPACK_VERSION_REVISION +([0-9]+)')),
+    'dep/openpgm': ('openpgm/pgm/version_generator.py',
+                    ('pgm_major_version = ([0-9]+);', 'pgm_minor_version = ([0-9]+);', 'pgm_micro_version = ([0-9]+);')),
+    'dep/norm': ('include/normVersion.h', ('#define VERSION "([0-9.]+)"',)),
 }
+
+# the last path components of the rows whose repository holds another pinned source too, so only their own name names
+# them: the C library of msgpack-c shares its repository with the C++ library
+OWN_NAMES_ONLY = ('msgpack-c-c',)
 
 
 # the definition msgpack-cxx carries when MSGPACK_USE_BOOST is OFF, and the one that turns Boost on
@@ -118,6 +130,11 @@ def get_own_versions(text):
 
 def normalize_version(text):
     """Return a version or tag without its v or cpp- prefix: v4.3.5 and cpp-9.0.0 give 4.3.5 and 9.0.0."""
+
+    # the C library of msgpack-c tags c-7.0.2, OpenPGM tags release-5-3-128 with dashes between the numbers
+    match = re.match(r'^(?:c-|release-)([0-9]+(?:[.-][0-9]+)+)$', text.strip())
+    if match is not None:
+        return match.group(1).replace('-', '.')
     return re.sub(r'^(?:v|cpp-)', '', text.strip())
 
 
@@ -128,6 +145,10 @@ def get_names(pin):
     for name in (last, pin.repository.split('/')[-1]):
         if name and name not in names and name.lower() != 'libsodium-cmake':
             names.append(name)
+
+    # the name of a repository that holds another pinned source as well stands for that other source
+    if last.lower() in OWN_NAMES_ONLY:
+        names = [name for name in names if name != pin.repository.split('/')[-1]]
     return names
 
 
@@ -486,6 +507,13 @@ def self_test():
         failures.append('own versions')
     if [normalize_version(text) for text in ('v4.3.5', 'cpp-9.0.0', '3.54.1')] != ['4.3.5', '9.0.0', '3.54.1']:
         failures.append('normalize_version')
+    if [normalize_version(text) for text in ('c-7.0.2', 'release-5-3-128', '1.0.20-FINAL')] != [
+            '7.0.2', '5.3.128', '1.0.20-FINAL']:
+        failures.append('normalize_version of the C library, OpenPGM and libsodium')
+    c_pin = check_submodules.Pin('dep/msgpack-c-c', 'msgpack/msgpack-c', 'c-7.0.2', 'c-7.0.2', 'e' * 12)
+    if get_names(c_pin) != ['msgpack-c-c'] or get_mentions('msgpack-c cpp-9.0.0 and msgpack-c-c 7.0.1\n', c_pin) != [
+            (1, '7.0.1')]:
+        failures.append('names of the C library %r' % get_names(c_pin))
     pin = check_submodules.Pin('dep/msgpack-c', 'msgpack/msgpack-c', 'cpp-9.0.0', 'cpp-9.0.0', 'e' * 12)
     text = ('Uses msgpack-c cpp-9.0.0, msgpack-cxx 9.0.0 and msgpack-c version 8.0.0.\n| msgpack-c 1.0.0 |\n'
             'msgpack-cpp 3\n')
@@ -499,9 +527,20 @@ def self_test():
     zmq_header = '#define ZMQ_VERSION_MAJOR 4\n#define ZMQ_VERSION_MINOR 3\n#define ZMQ_VERSION_PATCH 5\n'
     if read_header_version(zmq_header, HEADER_VERSIONS['dep/libzmq'][1]) != '4.3.5':
         failures.append('zmq.h version')
+    if read_header_version('#define SQLITE_VERSION        "3.54.1"\n', HEADER_VERSIONS['dep/sqlite-amalgamation'][1]
+                           ) != '3.54.1':
+        failures.append('sqlite3.h version')
     if read_header_version('AC_INIT([libsodium],[1.0.20],[x])', HEADER_VERSIONS['dep/libsodium-cmake/libsodium'][1]
                            ) != '1.0.20':
         failures.append('configure.ac version')
+    if read_header_version('#define ZLIB_VERSION "1.4"\n', HEADER_VERSIONS['dep/zlib'][1]) != '1.4':
+        failures.append('zlib.h version')
+    openpgm_text = ('const unsigned pgm_major_version = 5;\nconst unsigned pgm_minor_version = 3;\n'
+                    'const unsigned pgm_micro_version = 128;\n')
+    if read_header_version(openpgm_text, HEADER_VERSIONS['dep/openpgm'][1]) != '5.3.128':
+        failures.append('version_generator.py version')
+    if read_header_version('#define VERSION "1.5.9"\n', HEADER_VERSIONS['dep/norm'][1]) != '1.5.9':
+        failures.append('normVersion.h version')
 
     with tempfile.TemporaryDirectory() as root:
         source, commits = check_submodules.make_fixture(root, with_nested=False)
