@@ -849,6 +849,8 @@ if (NETCOM_BUILD_TESTS)
         tests/test_FleetSecurity.cpp
         tests/test_RolloutPlan.cpp
         tests/test_RolloutServer.cpp
+
+        tests/test_ArenaDefinitions.cpp
     )
     target_compile_definitions(${PROJECT_NAME}_test PRIVATE
         NETCOM_TEST_EXPECTED_DRAFT=$<BOOL:${LET_USE_DRAFT_API}>
