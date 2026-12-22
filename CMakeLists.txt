@@ -933,6 +933,9 @@ endif()
 
 # create the programs of the draft API, only in the draft API build
 if (NETCOM_BUILD_BINARIES AND LET_USE_DRAFT_API)
+    # create fleet last value cache program executable of the draft API
+    add_program(fleet_lvc fleet ${PROJECT_NAME}_fleet_lib)
+
     # create arena LAN feed program executable of the draft API
     add_program(arena_lanfeed arena ${PROJECT_NAME}_arena_lib)
 
