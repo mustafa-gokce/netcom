@@ -842,6 +842,11 @@ if (NETCOM_BUILD_BINARIES)
     add_example(52_io_tuning ${PROJECT_NAME}_transport_lib)
 endif()
 
+# create the legacy API example executable in every build, every call that it makes is in the stable zmq.h
+if (NETCOM_BUILD_BINARIES)
+    add_example(55_legacy_api)
+endif()
+
 # create the WebSocket example executable in the WebSocket and TLS test builds only
 if (NETCOM_BUILD_BINARIES AND NETCOM_HAVE_WS)
     add_example(47_websocket ${PROJECT_NAME}_transport_lib)
