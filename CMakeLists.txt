@@ -972,6 +972,15 @@ if (NETCOM_BUILD_TESTS)
             tests/test_LanFeed.cpp
         )
     endif()
+
+    # the transport test builds expect their transports, the default build expects none of them
+    target_compile_definitions(${PROJECT_NAME}_test PRIVATE
+        NETCOM_TEST_EXPECTED_WS=$<BOOL:${NETCOM_HAVE_WS}>
+        NETCOM_TEST_EXPECTED_WSS=$<BOOL:${LIBZMQ_HAVE_WSS}>
+        NETCOM_TEST_EXPECTED_PGM=$<BOOL:${NETCOM_HAVE_PGM}>
+        NETCOM_TEST_EXPECTED_NORM=$<BOOL:${NETCOM_HAVE_NORM}>
+        NETCOM_TEST_EXPECTED_VMCI=$<BOOL:${NETCOM_HAVE_VMCI}>
+    )
 endif()
 
 # copy the golden files of the tests next to the test executable

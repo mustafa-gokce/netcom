@@ -150,6 +150,9 @@ TEST_CASE_METHOD(TestCapability,
     REQUIRE(capabilityReport.pgmAvailable == getCapability("pgm"));
     REQUIRE(capabilityReport.normAvailable == getCapability("norm"));
     REQUIRE(capabilityReport.gssapiAvailable == getCapability("gssapi"));
+    REQUIRE(capabilityReport.wsAvailable == getCapability("WS"));
+    REQUIRE(capabilityReport.wssAvailable == getCapability("WSS"));
+    REQUIRE(capabilityReport.vmciAvailable == getCapability("vmci"));
 }
 
 TEST_CASE_METHOD(TestCapability,
@@ -211,4 +214,54 @@ TEST_CASE_METHOD(TestCapability,
                                 + " draft=" + (NETCOM_TEST_EXPECTED_DRAFT ? "1" : "0"))
             != std::string::npos);
     REQUIRE_FALSE(capabilityText.find(" pgm=0 norm=0 gssapi=0") == std::string::npos);
+}
+
+TEST_CASE_METHOD(TestCapability,
+                 "Linked libzmq has the transports of its transport test build and no other",
+                 "[Capability][testTransportBuilds]")
+{
+    // check each transport against its build switch, libzmq names the WebSocket transports in upper case
+    REQUIRE(getCapability("WS") == static_cast<bool>(NETCOM_TEST_EXPECTED_WS));
+    REQUIRE(getCapability("WSS") == static_cast<bool>(NETCOM_TEST_EXPECTED_WSS));
+    REQUIRE(getCapability("pgm") == static_cast<bool>(NETCOM_TEST_EXPECTED_PGM));
+    REQUIRE(getCapability("norm") == static_cast<bool>(NETCOM_TEST_EXPECTED_NORM));
+    REQUIRE(getCapability("vmci") == static_cast<bool>(NETCOM_TEST_EXPECTED_VMCI));
+}
+
+TEST_CASE_METHOD(
+    TestCapability,
+    "Transport text names tcp and inproc always and each optional transport of the report",
+    "[Capability][testTransportText]")
+{
+    // a report without any optional transport
+    Capability::CapabilityReport capabilityReport;
+    REQUIRE(Capability::getTransportText(capabilityReport) == "transports tcp inproc");
+
+    // every optional transport in its fixed order, udp follows the draft API
+    capabilityReport.ipcAvailable = true;
+    capabilityReport.draftAvailable = true;
+    capabilityReport.pgmAvailable = true;
+    capabilityReport.normAvailable = true;
+    capabilityReport.tipcAvailable = true;
+    REQUIRE(Capability::getTransportText(capabilityReport)
+            == "transports tcp inproc ipc udp pgm epgm norm tipc");
+    capabilityReport.wsAvailable = true;
+    capabilityReport.wssAvailable = true;
+    REQUIRE(Capability::getTransportText(capabilityReport)
+            == "transports tcp inproc ipc udp pgm epgm norm ws wss tipc");
+    capabilityReport.vmciAvailable = true;
+    REQUIRE(Capability::getTransportText(capabilityReport)
+            == "transports tcp inproc ipc udp pgm epgm norm ws wss tipc vmci");
+
+    // the linked library names pgm and epgm only in the PGM test build
+    const std::string transportText = Capability::getTransportText(
+        Capability::getCapabilityReport());
+    const bool pgmNamed = transportText.find(" pgm epgm") < transportText.size();
+    REQUIRE(pgmNamed == static_cast<bool>(NETCOM_TEST_EXPECTED_PGM));
+
+    // the linked library names ws only in the WebSocket and TLS test builds
+    const bool wsNamed = transportText.find(" ws") < transportText.size();
+    REQUIRE(wsNamed == static_cast<bool>(NETCOM_TEST_EXPECTED_WS));
+    const bool vmciNamed = transportText.find(" vmci") < transportText.size();
+    REQUIRE(vmciNamed == static_cast<bool>(NETCOM_TEST_EXPECTED_VMCI));
 }
