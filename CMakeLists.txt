@@ -799,6 +799,10 @@ if (NETCOM_BUILD_BINARIES)
     target_compile_definitions(${PROJECT_NAME}_example_50_multi_homed PRIVATE
         NETCOM_EXAMPLE_LINUX_OPTIONS=$<PLATFORM_ID:Linux>
     )
+    add_example(51_inherited_sockets ${PROJECT_NAME}_transport_lib)
+    target_compile_definitions(${PROJECT_NAME}_example_51_inherited_sockets PRIVATE
+        NETCOM_EXAMPLE_LINUX_OPTIONS=$<PLATFORM_ID:Linux>
+    )
 endif()
 
 # create the WebSocket example executable in the WebSocket and TLS test builds only
