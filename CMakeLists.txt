@@ -658,6 +658,7 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
         apps/ledger/include/LedgerServer.h apps/ledger/src/LedgerServer.cpp
         apps/ledger/include/LedgerClient.h apps/ledger/src/LedgerClient.cpp
         apps/ledger/include/AuditFollower.h apps/ledger/src/AuditFollower.cpp
+        apps/ledger/include/FluentForward.h apps/ledger/src/FluentForward.cpp
         apps/ledger/include/ClearingSaga.h apps/ledger/src/ClearingSaga.cpp
         apps/ledger/include/ClearingService.h apps/ledger/src/ClearingService.cpp
         apps/ledger/include/LedgerAdmin.h apps/ledger/src/LedgerAdmin.cpp
