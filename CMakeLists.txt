@@ -350,6 +350,8 @@ add_library(${PROJECT_NAME}_security_lib
     security/include/Crypto.h security/src/Crypto.cpp
     security/include/AccessPolicy.h security/src/AccessPolicy.cpp
     security/include/ZapHandler.h security/src/ZapHandler.cpp
+
+    security/include/TokenAuthority.h security/src/TokenAuthority.cpp
 )
 target_link_libraries(${PROJECT_NAME}_security_lib PRIVATE
     ${PROJECT_NAME}_settings
