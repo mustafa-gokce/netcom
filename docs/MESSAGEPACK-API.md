@@ -208,7 +208,6 @@ The streaming unpacker and the parse visitor, tested in `tests/test_ApiMessagePa
 | `msgpack::null_visitor` | stable | `[ApiMessagePackStream]` | L035 | 24 |
 | `msgpack::null_visitor::visit_ext` | stable | `[ApiMessagePackStream]` | L035 | 24 |
 | `msgpack::detail::create_object_visitor` | stable | `[ApiMessagePackStream]` | L035 | - |
-| `msgpack::parser` | deprecated | - | L035 | - |
 
 ## Declaring types and the standard adaptors
 
@@ -411,3 +410,22 @@ The sign of char, the byte order and the sizes of the zone, the buffers and the 
 | `MSGPACK_ASSERT` | stable | `[ApiMessagePackTuning]` | L135 | - |
 | `MSGPACK_CHAR_SIGN` (an option of the msgpack-c CMake file that netcom includes; netcom does not set it) | deprecated | - | L135 | - |
 | `MSGPACK_32BIT` (an option of the msgpack-c CMake file that netcom includes; netcom does not set it) | deprecated | - | L135 | - |
+
+## The streaming parser and the upstream fuzz harness
+
+The streaming parser with an own visitor, tested in `tests/test_ApiMessagePackParser.cpp` and shown by example 60 (L136). `msgpack::parser<VisitorHolder, ReferencedBufferHook>` is the base of `msgpack::unpacker`: a class that derives from it supplies `visitor()`, `referenced()` and `set_referenced()`, and is fed through `reserve_buffer`, `buffer` and `buffer_consumed`. The parser keeps its state between chunks, so a value is visited once however the bytes arrive; it calls `parse_error` with offsets in its own buffer (4 bytes of reference counter first) and waits for the rest of a short message without a callback. A visitor that keeps pointers into the buffer sets `referenced()`; the parser then hands its old buffer to the hook instead of reusing it and clears the flag. Example 60 converts a recording to JSON lines with a peak of at most 32784 bytes held through `malloc` for records from 450 bytes to 1 MB, where the unpacker with object trees needs 41160 to 5738072 bytes. msgpack-c's own OSS-Fuzz harness runs unchanged in the fuzz job.
+
+| Item | Status | Test tag | Lecture | Example |
+|------|--------|----------|---------|---------|
+| `msgpack::parser` | stable | `[ApiMessagePackParser]` | L136 | 60 |
+| `msgpack::parser::next` (false on a parse error, a short message and a stopping visitor) | stable | `[ApiMessagePackParser]` | L136 | 60 |
+| `msgpack::parser::reserve_buffer`, `buffer` and `buffer_consumed` of the parser | stable | `[ApiMessagePackParser]` | L136 | 60 |
+| `msgpack::parser::parsed_size` | stable | `[ApiMessagePackParser]` | L136 | 60 |
+| `msgpack::parser::nonparsed_size` | stable | `[ApiMessagePackParser]` | L136 | 60 |
+| `msgpack::null_visitor::referenced` | stable | `[ApiMessagePackParser]` | L136 | 60 |
+| `msgpack::null_visitor::set_referenced` | stable | `[ApiMessagePackParser]` | L136 | 60 |
+| the referenced buffer hook of a parser (called with the old buffer while the visitor is referenced) | stable | `[ApiMessagePackParser]` | L136 | - |
+| `msgpack::detail::decr_count` (the hook drops its reference, the last one frees the buffer) | stable | `[ApiMessagePackParser]` | L136 | 60 |
+| `msgpack::basic_unpacker` (declared in cpp-9.0.0 but never defined) | deprecated | - | L136 | - |
+
+The harness of msgpack-c is no API and has no row: `fuzz/fuzz_MsgpackUpstream.cpp` includes `dep/msgpack-c/fuzz/unpack_pack_fuzzer.cpp` unchanged, `fuzz/make_corpus.py` copies its seed corpus and its two regression inputs to `fuzz/corpus/msgpack_upstream`, and the fuzz job runs it for a minute like every other target.
