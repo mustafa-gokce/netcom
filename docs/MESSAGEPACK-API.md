@@ -387,3 +387,27 @@ The conversions of msgpack-c that succeed on the wrong size, the strict wrapper 
 | a short str or bin into std::array<char, N> or std::array<uint8_t, N> keeps the old tail, a long one is a type_error | stable | `[ApiMessagePackStrict]` | L134 | 58 |
 | an empty or short array into a C array changes only the front, a long one is a type_error | stable | `[ApiMessagePackStrict]` | L134 | 58 |
 | an own adaptor that marks a wrong size instead of throwing | stable | example 58 | L134 | 58 |
+
+## Portability and tuning
+
+The sign of char, the byte order and the sizes of the zone, the buffers and the unpacker, tested in `tests/test_ApiMessagePackTuning.cpp` and shown by example 59 (L135). A plain `char` packs as the integer it holds: `FF` where char is signed (x86 Linux, MinGW) and `CC FF` where it is not (ARM Linux); `tools/run_char_sign_test.sh` runs the tuning tests in a second build with `-funsigned-char`. The macros only hold the defaults: the constructors take the sizes at run time. msgpack-c takes its zones and buffers from `malloc` and `realloc`, not from `operator new`, so example 59 counts the calls through the `--wrap` option of the GNU linker on Linux.
+
+| Item | Status | Test tag | Lecture | Example |
+|------|--------|----------|---------|---------|
+| a plain char packed as a signed or unsigned integer by the char sign of the platform; int8_t and uint8_t fixed | stable | `[ApiMessagePackTuning]` | L135 | - |
+| `MSGPACK_ENDIAN_LITTLE_BYTE` | stable | `[ApiMessagePackTuning]` | L135 | - |
+| `MSGPACK_ENDIAN_BIG_BYTE` | stable | `[ApiMessagePackTuning]` | L135 | - |
+| `MSGPACK_ZONE_CHUNK_SIZE` | stable | `[ApiMessagePackTuning]` | L135 | 59 |
+| `MSGPACK_ZONE_ALIGN` | stable | `[ApiMessagePackTuning]` | L135 | - |
+| `MSGPACK_SBUFFER_INIT_SIZE` | stable | `[ApiMessagePackTuning]` | L135 | 59 |
+| `MSGPACK_VREFBUFFER_REF_SIZE` | stable | `[ApiMessagePackTuning]` | L135 | - |
+| `MSGPACK_VREFBUFFER_CHUNK_SIZE` | stable | `[ApiMessagePackTuning]` | L135 | - |
+| `MSGPACK_UNPACKER_RESERVE_SIZE` | stable | `[ApiMessagePackTuning]` | L135 | - |
+| `MSGPACK_EMBED_STACK_SIZE` (the first reserve of the parse stack only) | stable | `[ApiMessagePackTuning]` | L135 | - |
+| `COUNTER_SIZE` (the reference counter at the front of the unpacker buffer) | stable | `[ApiMessagePackTuning]` | L135 | - |
+| the run-time sizes: the chunk size of a zone, the initial size of an sbuffer, the reference size (at least 10) and chunk size of a vrefbuffer, the initial size of an unpacker | stable | `[ApiMessagePackTuning]` | L135 | 59 |
+| `msgpack::aligned_zone_size` | stable | `[ApiMessagePackTuning]` | L135 | 59 |
+| the operators * and -> of msgpack::object_handle | stable | `[ApiMessagePackTuning]`, `[ApiMessagePackUnpack]` | L135 | - |
+| `MSGPACK_ASSERT` | stable | `[ApiMessagePackTuning]` | L135 | - |
+| `MSGPACK_CHAR_SIGN` (an option of the msgpack-c CMake file that netcom includes; netcom does not set it) | deprecated | - | L135 | - |
+| `MSGPACK_32BIT` (an option of the msgpack-c CMake file that netcom includes; netcom does not set it) | deprecated | - | L135 | - |
