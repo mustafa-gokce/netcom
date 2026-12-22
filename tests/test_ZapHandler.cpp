@@ -1,10 +1,13 @@
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <future>
 #include <iterator>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include <catch2/catch_all.hpp>
@@ -622,6 +625,23 @@ TEST_CASE_METHOD(TestZapHandler,
 }
 
 TEST_CASE_METHOD(TestZapHandler,
+                 "NULL is allowed only where the policy says so",
+                 "[ZapHandler][testNull]")
+{
+    // the policy has no NULL rule
+    startHandler();
+    REQUIRE(ask(getRequestTexts("NULL", std::vector<std::string>())).at(2) == "400");
+
+    // a reload with a NULL rule in another domain
+    AccessPolicy::AccessPolicy reloadedPolicy = accessPolicy;
+    reloadedPolicy.addDomain("open");
+    reloadedPolicy.allowNull("open");
+    zapHandler->reloadAccessPolicy(reloadedPolicy);
+    REQUIRE(ask(getRequestTexts("NULL", {}, "open")).at(2) == "200");
+    REQUIRE(ask(getRequestTexts("NULL", {}, getTestDomain())).at(2) == "400");
+}
+
+TEST_CASE_METHOD(TestZapHandler,
                  "Address lists of the policy decide before the credentials",
                  "[ZapHandler][testAddresses]")
 {
@@ -718,6 +738,102 @@ TEST_CASE_METHOD(TestZapHandler,
 }
 
 TEST_CASE_METHOD(TestZapHandler,
+                 "Reload revokes a key for the next request and allows it again",
+                 "[ZapHandler][testReload]")
+{
+    // the key is allowed
+    startHandler();
+    REQUIRE(askCurve(allowedKeys.publicKey) == "200");
+
+    // revoke it
+    AccessPolicy::AccessPolicy revokedPolicy = accessPolicy;
+    revokedPolicy.removeCurveKey(getTestDomain(), allowedKeys.publicKey);
+    zapHandler->reloadAccessPolicy(revokedPolicy);
+    REQUIRE(askCurve(allowedKeys.publicKey) == "400");
+
+    // the caller keeps its own policy, the handler holds a copy
+    REQUIRE(revokedPolicy.getCurveKeyCount(getTestDomain()) == static_cast<size_t>(0));
+    REQUIRE(accessPolicy.getCurveKeyCount(getTestDomain()) == static_cast<size_t>(1));
+
+    // allow it again together with a new key
+    AccessPolicy::AccessPolicy newPolicy = revokedPolicy;
+    newPolicy.allowCurveKey(getTestDomain(), "carol", strangerKeys.publicKey);
+    newPolicy.allowCurveKey(getTestDomain(), getAllowedKeyName(), allowedKeys.publicKey);
+    zapHandler->reloadAccessPolicy(newPolicy);
+    REQUIRE(askCurve(allowedKeys.publicKey) == "200");
+    REQUIRE(ask(getRequestTexts("CURVE", {getBinaryKey(strangerKeys.publicKey)})).at(4) == "carol");
+    REQUIRE(zapHandler->getAllowedCount() == static_cast<uint64_t>(3));
+    REQUIRE(zapHandler->getDeniedCount() == static_cast<uint64_t>(1));
+}
+
+TEST_CASE_METHOD(TestZapHandler,
+                 "Reload before the start is used by the first request",
+                 "[ZapHandler][testReloadBeforeStart]")
+{
+    // an empty policy replaces the one of the constructor
+    zapHandler->reloadAccessPolicy(AccessPolicy::AccessPolicy());
+    startHandler();
+    REQUIRE(askCurve(allowedKeys.publicKey) == "400");
+}
+
+TEST_CASE_METHOD(TestZapHandler,
+                 "Reload while another thread asks keeps every answer a decision",
+                 "[ZapHandler][testReloadWhileAsking]")
+{
+    // a thread of its own asks with its own socket, the test thread reloads the policy
+    startHandler();
+    static constexpr size_t askCount = 100;
+    const std::vector<std::string> requestTexts = getRequestTexts("CURVE",
+                                                                  {getBinaryKey(
+                                                                      allowedKeys.publicKey)});
+    std::atomic<bool> asking(true);
+    std::future<size_t> answers = std::async(std::launch::async, [this, &requestTexts, &asking]() {
+        // open the socket in this thread
+        Socket::Socket askSocket(*context, Definitions::SocketType::REQ, "asking thread");
+        SocketOptions::SocketOptions socketOptions;
+        socketOptions.lingerTimeout = std::chrono::milliseconds::zero();
+        if (askSocket.open(socketOptions) != Definitions::SocketStatusType::OPENED
+            || askSocket.connect(Endpoint::getInprocEndpoint(Definitions::ZAP_ENDPOINT_NAME))
+                   != Definitions::SocketStatusType::CONNECTED) {
+            asking = false;
+            return static_cast<size_t>(0);
+        }
+
+        // count the replies of status 200 or 400, a reply that does not come ends the thread
+        size_t decisionCount = 0;
+        for (size_t index = 0; index < askCount; ++index) {
+            std::vector<zmq::message_t> frames = getFrames(requestTexts);
+            std::vector<zmq::message_t> replyFrames;
+            if (askSocket.send(frames, false) != Definitions::SocketStatusType::SENT
+                || !TestSupport::waitFor([&askSocket, &replyFrames]() {
+                       return askSocket.receive(replyFrames, true)
+                              == Definitions::SocketStatusType::RECEIVED;
+                   })) {
+                break;
+            }
+            const std::vector<std::string> reply = getTexts(replyFrames);
+            if (reply.at(2) == "200" || reply.at(2) == "400") {
+                ++decisionCount;
+            }
+        }
+        asking = false;
+        return decisionCount;
+    });
+
+    // reload between the requests until the thread is done, the yield lets the handler decide
+    AccessPolicy::AccessPolicy revokedPolicy = accessPolicy;
+    revokedPolicy.removeCurveKey(getTestDomain(), allowedKeys.publicKey);
+    bool revoked = false;
+    while (asking) {
+        zapHandler->reloadAccessPolicy(revoked ? accessPolicy : revokedPolicy);
+        revoked = !revoked;
+        std::this_thread::yield();
+    }
+    REQUIRE(answers.get() == askCount);
+    REQUIRE(zapHandler->getAllowedCount() + zapHandler->getDeniedCount() == askCount);
+}
+
+TEST_CASE_METHOD(TestZapHandler,
                  "Secured server lets the allowed key in and names it in the User-Id property",
                  "[ZapHandler][testCurveAllowed]")
 {
@@ -782,6 +898,41 @@ TEST_CASE_METHOD(TestZapHandler,
     std::vector<zmq::message_t> frames;
     REQUIRE(serverSocket.receive(frames, true) == Definitions::SocketStatusType::WOULD_BLOCK);
     REQUIRE(zapHandler->getAllowedCount() == static_cast<uint64_t>(0));
+}
+
+TEST_CASE_METHOD(TestZapHandler,
+                 "Reload revokes a key at its next connection and leaves the open one alone",
+                 "[ZapHandler][testCurveRevoked]")
+{
+    // the allowed client connects and talks
+    startHandler();
+    Socket::Socket serverSocket(*context, Definitions::SocketType::PULL, "secured server");
+    const std::string endpoint = bindServer(serverSocket, getCurveServerOptions());
+    Socket::Socket firstSocket(*context, Definitions::SocketType::PUSH, "first client");
+    connectAndSend(firstSocket, getCurveClientOptions(allowedKeys), endpoint, "first");
+    std::string text;
+    std::string userId;
+    receiveText(serverSocket, text, userId);
+    REQUIRE(text == "first");
+
+    // revoke the key
+    AccessPolicy::AccessPolicy revokedPolicy = accessPolicy;
+    revokedPolicy.removeCurveKey(getTestDomain(), allowedKeys.publicKey);
+    zapHandler->reloadAccessPolicy(revokedPolicy);
+
+    // a new connection with the key is denied
+    Socket::Socket secondSocket(*context, Definitions::SocketType::PUSH, "second client");
+    connectAndSend(secondSocket, getCurveClientOptions(allowedKeys), endpoint, "second");
+    REQUIRE(TestSupport::waitFor([this]() { return zapHandler->getDeniedCount() >= 1; }));
+    std::vector<zmq::message_t> frames;
+    REQUIRE(serverSocket.receive(frames, true) == Definitions::SocketStatusType::WOULD_BLOCK);
+
+    // ZAP decides at the handshake, so the open connection stays until it closes
+    std::vector<zmq::message_t> thirdFrames;
+    thirdFrames.emplace_back("third", 5);
+    REQUIRE(firstSocket.send(thirdFrames, true) == Definitions::SocketStatusType::SENT);
+    receiveText(serverSocket, text, userId);
+    REQUIRE(text == "third");
 }
 
 TEST_CASE_METHOD(TestZapHandler,
