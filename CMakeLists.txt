@@ -1068,6 +1068,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_ApiMessagePackUnpack.cpp
         tests/test_ApiMessagePackStream.cpp
         tests/test_ApiMessagePackVersions.cpp
+        tests/test_ApiMessagePackCatalogue.cpp
         tests/test_ApiProxy.cpp
         tests/test_ApiCurve.cpp
         tests/test_ApiZap.cpp
