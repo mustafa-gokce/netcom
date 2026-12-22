@@ -805,6 +805,37 @@ jobs:
       - name: Interop with pip msgpack and pyzmq
         if: steps.interop.outputs.present == 'true'
         run: '"$RUNNER_TEMP/interop/bin/python" tools/interop/interop_test.py build-debug'
+      - name: Find the JavaScript and Go peers
+        id: peers
+        if: steps.interop.outputs.present == 'true'
+        run: |
+          for peer in js go; do
+            lock_file="tools/interop/js/package-lock.json"
+            if [ "$peer" = go ]; then
+              lock_file="tools/interop/go/go.sum"
+            fi
+            if [ -e "tools/interop/run_$peer.sh" ] && [ -e "$lock_file" ]; then
+              echo "$peer=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "skipped: tools/interop/run_$peer.sh and $lock_file do not exist yet"
+              echo "$peer=false" >> "$GITHUB_OUTPUT"
+            fi
+          done
+      - uses: actions/setup-node@v7
+        if: steps.peers.outputs.js == 'true'
+        with:
+          node-version: '26.14.0'
+      - name: Interop with the pinned JavaScript peer
+        if: steps.peers.outputs.js == 'true'
+        run: tools/interop/run_js.sh build-debug
+      - uses: actions/setup-go@v7
+        if: steps.peers.outputs.go == 'true'
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Interop with the pinned Go peer
+        if: steps.peers.outputs.go == 'true'
+        run: tools/interop/run_go.sh build-debug
 
   transports:
     name: transports (${{ matrix.transport }})
