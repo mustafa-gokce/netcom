@@ -107,6 +107,9 @@ set(SODIUM_ENABLE_BLOCKING_RANDOM OFF)
 # include libsodium through its CMake wrapper
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/dep/libsodium-cmake)
 
+# optimize libsodium in Debug too, its Argon2 hash at -O0 under the sanitizers outlasts the reply timeout of a login
+target_compile_options(sodium PRIVATE $<$<CONFIG:Debug>:-O2>)
+
 # let libzmq export its link to libsodium with an installable include directory
 set(SODIUM_INCLUDE_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/dep/libsodium-cmake/libsodium/src/libsodium/include)
 set_target_properties(sodium PROPERTIES INTERFACE_INCLUDE_DIRECTORIES
@@ -425,6 +428,7 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
         apps/ledger/include/IdempotencyTable.h apps/ledger/src/IdempotencyTable.cpp
         apps/ledger/include/AuditChain.h apps/ledger/src/AuditChain.cpp
         apps/ledger/include/LedgerAccess.h apps/ledger/src/LedgerAccess.cpp
+        apps/ledger/include/SessionTable.h apps/ledger/src/SessionTable.cpp
         apps/ledger/include/ResponseCollector.h apps/ledger/src/ResponseCollector.cpp
         apps/ledger/include/AuditPublisher.h apps/ledger/src/AuditPublisher.cpp
         apps/ledger/include/LedgerClient.h apps/ledger/src/LedgerClient.cpp
