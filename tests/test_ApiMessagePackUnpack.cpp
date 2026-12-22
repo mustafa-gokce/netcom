@@ -16,6 +16,7 @@
 
 #include "../core/include/Settings.h"
 #include "../core/include/Utils.h"
+#include "../tests/TestSupport.h"
 
 #if not defined(MSGPACK_NO_BOOST)
 #error "The build must define MSGPACK_NO_BOOST, so that no Boost adaptor is used"
@@ -53,25 +54,6 @@ public:
      */
     TestApiMessagePackUnpack() = default;
     ~TestApiMessagePackUnpack() = default;
-
-    /*
-     * Get whether the address or the thread sanitizer is on, both stop the process on a huge allocation.
-     */
-    [[nodiscard]] static bool isSanitizerOn()
-    {
-        // GCC and recent Clang define the macros, older Clang answers through __has_feature
-#if defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_THREAD__)
-        return true;
-#elif defined(__has_feature)
-#if __has_feature(address_sanitizer) || __has_feature(thread_sanitizer)
-        return true;
-#else
-        return false;
-#endif
-#else
-        return false;
-#endif
-    }
 
     /*
      * Get the bytes as upper case hex text.
@@ -874,7 +856,7 @@ TEST_CASE_METHOD(TestApiMessagePackUnpack,
     const std::string hugeArray = getBytes("DD FF FF FF FF");
 
     // a sanitizer stops the process on such an allocation instead of throwing
-    if (!isSanitizerOn()) {
+    if (!TestSupport::isSanitizerOn()) {
         REQUIRE_THROWS_AS(msgpack::unpack(hugeArray.data(), hugeArray.size()), std::bad_alloc);
     }
 
