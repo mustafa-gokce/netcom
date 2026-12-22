@@ -519,6 +519,7 @@ if (NETCOM_BUILD_BINARIES)
     add_example(34_curve)
     add_example(35_zap)
     add_example(36_benchmarks)
+    add_example(40_job_pipeline)
 endif()
 
 # function to create a program executable from apps/FOLDER/programs/netcom_NAME.cpp and extra libraries
