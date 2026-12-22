@@ -671,6 +671,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_AuditPublisher.cpp
         tests/test_AuditFollower.cpp
         tests/test_ClearingSaga.cpp
+        tests/test_ClearingService.cpp
         tests/test_LedgerAdmin.cpp
     )
     target_compile_definitions(${PROJECT_NAME}_test PRIVATE
