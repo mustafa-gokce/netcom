@@ -660,6 +660,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_LedgerServer.cpp
         tests/test_ResponseCollector.cpp
         tests/test_LedgerClient.cpp
+        tests/test_AuditPublisher.cpp
         tests/test_AuditFollower.cpp
         tests/test_LedgerAdmin.cpp
     )
