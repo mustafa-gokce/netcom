@@ -55,7 +55,10 @@ readonly CLI="${BUILD_DIRECTORY}/netcom_cli"
 readonly BROKER="${BUILD_DIRECTORY}/netcom_jobq_broker"
 readonly WORKER="${BUILD_DIRECTORY}/netcom_jobq_worker"
 readonly JOB_CLIENT="${BUILD_DIRECTORY}/netcom_jobq_client"
-for program in "${CLIENT}" "${SERVER}" "${CLEARING}" "${CLI}" "${BROKER}" "${WORKER}" "${JOB_CLIENT}"; do
+readonly PROXY="${BUILD_DIRECTORY}/netcom_fleet_proxy"
+readonly DEVICES="${BUILD_DIRECTORY}/netcom_fleet_devices"
+for program in "${CLIENT}" "${SERVER}" "${CLEARING}" "${CLI}" "${BROKER}" "${WORKER}" "${JOB_CLIENT}" "${PROXY}" \
+               "${DEVICES}"; do
     if [[ ! -x "${program}" ]]; then
         echo "${program} is not built" >&2
         exit 1
@@ -421,6 +424,64 @@ else
     report "the job broker counts the frames of a ZMTP 1.0 peer as malformed" "fail"
 fi
 
+# the fleetscope proxy with its live, alerter and durable sockets and the legacy gateway (L091), a valid device
+# publishes through it to a valid subscriber
+start_server proxy "${PROXY}" --mode metrics --ingest "${WILDCARD}" --public "${WILDCARD}" --alerter "${WILDCARD}" \
+    --durable-input "${WILDCARD}" --durable-output "${WILDCARD}" --legacy "${WILDCARD}" --interval 3600 \
+    --control "${WILDCARD}"
+PROXY_INGEST="$(get_started proxy IngestProxy 1)"
+PROXY_PUBLIC="$(get_started proxy IngestProxy 2)"
+PROXY_ALERTER="$(get_started proxy IngestProxy 3)"
+PROXY_DURABLE_INPUT="$(get_started proxy DurableIngest 1)"
+PROXY_DURABLE_OUTPUT="$(get_started proxy DurableIngest 2)"
+PROXY_LEGACY="$(get_started proxy LegacyGateway 1)"
+PROXY_CONTROL="$(get_started proxy ControlServer 1)"
+if [[ -z "${PROXY_INGEST}" || -z "${PROXY_PUBLIC}" || -z "${PROXY_ALERTER}" || -z "${PROXY_DURABLE_INPUT}" \
+      || -z "${PROXY_DURABLE_OUTPUT}" || -z "${PROXY_LEGACY}" || -z "${PROXY_CONTROL}" ]]; then
+    echo "the fleetscope proxy did not start" >&2
+    cat "${WORK_DIRECTORY}/proxy.log" >&2 || true
+    exit 1
+fi
+readonly PROXY_INGEST PROXY_PUBLIC PROXY_ALERTER PROXY_DURABLE_INPUT PROXY_DURABLE_OUTPUT PROXY_LEGACY PROXY_CONTROL
+
+# check that a subscriber of the public side receives the samples of two devices and that the control endpoint answers
+check_fleet_served() {
+    timeout "${TIMEOUT_SECONDS}" "${CLI}" listen sub "${PROXY_PUBLIC}" --limit 1 --seconds 20 \
+        > "${WORK_DIRECTORY}/listen.out" 2> "${WORK_DIRECTORY}/listen.err" &
+    local listener=$!
+    wait_for_line "${WORK_DIRECTORY}/listen.out" "^Started Subscriber on " > /dev/null || true
+    timeout "${TIMEOUT_SECONDS}" "${DEVICES}" --devices 2 --sensors 1 --sites 1 --rate 10 --live "${PROXY_INGEST}" \
+        --bind "" --durable "" --presence "" --command "" --rollout "" --announce "" --duration 2 --control "" \
+        > "${WORK_DIRECTORY}/devices.out" 2>&1 || true
+    wait "${listener}" || true
+    grep -E -q "^received [1-9][0-9]*, " "${WORK_DIRECTORY}/listen.out" && check_control "${PROXY_CONTROL}"
+}
+if check_fleet_served; then
+    report "valid device and subscriber of the fleetscope proxy" "pass"
+else
+    report "valid device and subscriber of the fleetscope proxy" "fail"
+fi
+attack_ports check_fleet_served "ingest port of the fleetscope proxy:${PROXY_INGEST}" \
+    "public port of the fleetscope proxy:${PROXY_PUBLIC}" "alerter port of the fleetscope proxy:${PROXY_ALERTER}" \
+    "durable input of the fleetscope proxy:${PROXY_DURABLE_INPUT}" \
+    "durable output of the fleetscope proxy:${PROXY_DURABLE_OUTPUT}" \
+    "legacy gateway of the fleetscope proxy:${PROXY_LEGACY}" "control port of the fleetscope proxy:${PROXY_CONTROL}"
+sleep 1
+proxy_malformed="$(get_statistic "${PROXY_CONTROL}" malformed)"
+durable_malformed="$(get_statistic "${PROXY_CONTROL}" durable_malformed)"
+if [[ "${proxy_malformed:-0}" -ge 1 && "${durable_malformed:-0}" -ge 1 ]]; then
+    report "the fleetscope proxy counts the frames of a ZMTP 1.0 peer as malformed" "pass"
+else
+    report "the fleetscope proxy counts the frames of a ZMTP 1.0 peer as malformed" "fail"
+fi
+legacy_skipped="$(get_statistic "${PROXY_CONTROL}" legacy_skipped_bytes)"
+legacy_accepted="$(get_statistic "${PROXY_CONTROL}" legacy_accepted)"
+if [[ "${legacy_skipped:-0}" -gt 0 && "${legacy_accepted:-0}" -ge 8 ]]; then
+    report "the legacy gateway counts the bytes that it skipped" "pass"
+else
+    report "the legacy gateway counts the bytes that it skipped" "fail"
+fi
+
 # the servers of every study still run after all attacks: two shards, the clearing service, the broker, its worker,
 # the proxy, the lobby and the room node
 running_count=0
@@ -429,7 +490,7 @@ for job in $(jobs -p); do
         running_count=$((running_count + 1))
     fi
 done
-if [[ "${running_count}" -ge 5 ]]; then
+if [[ "${running_count}" -ge 6 ]]; then
     report "the programs run after all attacks" "pass"
 else
     report "the programs run after all attacks" "fail"
