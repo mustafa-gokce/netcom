@@ -422,6 +422,7 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
         apps/ledger/include/AccountBook.h apps/ledger/src/AccountBook.cpp
         apps/ledger/include/LedgerMessages.h apps/ledger/src/LedgerMessages.cpp
         apps/ledger/include/LedgerDatabase.h apps/ledger/src/LedgerDatabase.cpp
+        apps/ledger/include/IdempotencyTable.h apps/ledger/src/IdempotencyTable.cpp
         apps/ledger/include/AuditChain.h apps/ledger/src/AuditChain.cpp
         apps/ledger/include/AuditPublisher.h apps/ledger/src/AuditPublisher.cpp
         apps/ledger/include/ClearingSaga.h apps/ledger/src/ClearingSaga.cpp
