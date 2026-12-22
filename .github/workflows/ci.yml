@@ -423,6 +423,10 @@ jobs:
       - name: Unit tests and examples with AddressSanitizer and UndefinedBehaviorSanitizer
         run: tools/run_sanitizer_test.sh --build-dir build-sanitizers
       - name: End to end smoke of every script with AddressSanitizer and UndefinedBehaviorSanitizer
+        env:
+          # the quarantine of AddressSanitizer holds freed memory, so the memory grows past the band of a plain build
+          MEMORY_BAND_PERCENT: 100
+          RSS_BAND_MIB: 1024
         run: |
           shopt -s nullglob
           scripts=(tests/e2e/*_test.sh)
@@ -513,7 +517,7 @@ jobs:
             exit 0
           fi
           python3 tools/check_submodules.py --strict
-      - name: Check that every stable API item has a test
+      - name: Check that every API item has its row and every stable one a test
         run: |
           if [ ! -e tools/check_api_coverage.py ]; then
             echo "skipped: tools/check_api_coverage.py does not exist yet"
@@ -527,7 +531,7 @@ jobs:
       - name: Show the help of every tool
         run: |
           shopt -s nullglob
-          for script in tools/*.sh tools/analysis/*.sh fuzz/*.sh tests/e2e/*.sh; do
+          for script in tools/*.sh tools/analysis/*.sh tools/interop/*.sh fuzz/*.sh tests/e2e/*.sh; do
             echo "== $script"
             "$script" --help
           done
@@ -559,7 +563,7 @@ jobs:
       - name: Check the shell scripts with shellcheck
         run: |
           shopt -s nullglob
-          scripts=(tools/*.sh tools/analysis/*.sh fuzz/*.sh tests/e2e/*.sh)
+          scripts=(tools/*.sh tools/analysis/*.sh tools/interop/*.sh fuzz/*.sh tests/e2e/*.sh)
           shellcheck --version
           shellcheck "${scripts[@]}"
           echo "shell scripts checked: ${#scripts[@]}"
