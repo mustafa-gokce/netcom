@@ -693,6 +693,9 @@ if (NETCOM_BUILD_BINARIES)
 
     # create arena bots program executable
     add_program(arena_bots arena ${PROJECT_NAME}_arena_lib)
+
+    # create arena replay program executable
+    add_program(arena_replay arena ${PROJECT_NAME}_arena_lib)
 endif()
 
 # function to create a fuzz executable from fuzz/fuzz_SOURCE.cpp and extra sources
