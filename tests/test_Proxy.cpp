@@ -381,6 +381,7 @@ TEST_CASE_METHOD(TestProxy,
     REQUIRE_FALSE(proxy.getPaused());
     REQUIRE(proxy.getFrontendEndpoint().empty());
     REQUIRE(proxy.getBackendEndpoint().empty());
+    REQUIRE(proxy.getCaptureEndpoint().empty());
     REQUIRE_FALSE(proxy.pause());
     REQUIRE_FALSE(proxy.resume());
     REQUIRE_FALSE(proxy.getPaused());
@@ -404,6 +405,7 @@ TEST_CASE_METHOD(TestProxy,
     REQUIRE(proxy.getRunning());
     REQUIRE(proxy.getFrontendEndpoint() == proxyConfiguration.frontendEndpoint);
     REQUIRE(proxy.getBackendEndpoint() == proxyConfiguration.backendEndpoint);
+    REQUIRE(proxy.getCaptureEndpoint() == proxyConfiguration.captureEndpoint);
     REQUIRE_FALSE(proxy.getPaused());
 
     // a second start is refused and changes nothing
@@ -415,6 +417,7 @@ TEST_CASE_METHOD(TestProxy,
     REQUIRE_FALSE(proxy.getRunning());
     REQUIRE(proxy.getFrontendEndpoint().empty());
     REQUIRE(proxy.getBackendEndpoint().empty());
+    REQUIRE(proxy.getCaptureEndpoint().empty());
 
     // stopping again does nothing
     proxy.stop();
@@ -425,19 +428,24 @@ TEST_CASE_METHOD(TestProxy,
                  "Proxy that binds the port of the system tells the endpoints",
                  "[Proxy][testWildcardEndpoints]")
 {
-    // both ends take a port of the system
+    // both ends and the capture take a port of the system
     Proxy::ProxyConfiguration proxyConfiguration;
     proxyConfiguration.frontendSocketType = Definitions::SocketType::PULL;
     proxyConfiguration.frontendEndpoint = TestSupport::getWildcardEndpoint();
     proxyConfiguration.backendSocketType = Definitions::SocketType::PUSH;
     proxyConfiguration.backendEndpoint = TestSupport::getWildcardEndpoint();
+    proxyConfiguration.captureEndpoint = TestSupport::getWildcardEndpoint();
     Proxy::Proxy proxy(*context, mockClock, getName(), proxyConfiguration);
     REQUIRE(proxy.start());
     const std::string frontendEndpoint = proxy.getFrontendEndpoint();
     const std::string backendEndpoint = proxy.getBackendEndpoint();
+    const std::string captureEndpoint = proxy.getCaptureEndpoint();
     REQUIRE(frontendEndpoint.find('*') == std::string::npos);
     REQUIRE(backendEndpoint.find('*') == std::string::npos);
+    REQUIRE(captureEndpoint.find('*') == std::string::npos);
     REQUIRE_FALSE(frontendEndpoint == backendEndpoint);
+    REQUIRE_FALSE(captureEndpoint == frontendEndpoint);
+    REQUIRE_FALSE(captureEndpoint == backendEndpoint);
 
     // a message goes through the ports that the proxy told
     std::unique_ptr<Socket::Socket> producer = connectSocket("producer",
