@@ -593,6 +593,8 @@ if (NETCOM_BUILD_TESTS)
         tests/test_TextTable.cpp
         tests/test_ProgramRunner.cpp
         tests/test_CliApplication.cpp
+
+        tests/test_AccountBook.cpp
     )
     target_compile_definitions(${PROJECT_NAME}_test PRIVATE
         NETCOM_TEST_EXPECTED_DRAFT=$<BOOL:${LET_USE_DRAFT_API}>
