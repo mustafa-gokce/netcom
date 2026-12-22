@@ -392,6 +392,7 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
 
     # create ledger library of the banking ledger case study, the only library with SQLite
     add_library(${PROJECT_NAME}_ledger_lib
+        apps/ledger/include/LedgerSettings.h apps/ledger/src/LedgerSettings.cpp
         apps/ledger/include/LedgerDefinitions.h apps/ledger/src/LedgerDefinitions.cpp
     )
     target_link_libraries(${PROJECT_NAME}_ledger_lib PRIVATE
