@@ -566,6 +566,18 @@ calls of L107 included (`tools/check_api_coverage.py --complete-draft`).
 | `active_poller_t::wait` | draft | `[DraftPoller]` | L127 | - |
 | `active_poller_t::empty` | draft | `[DraftPoller]` | L127 | - |
 | `active_poller_t::size` | draft | `[DraftPoller]` | L127 | - |
+| `zmq_socket_monitor_versioned` | draft | `[DraftIntrospection]` | L128 | - |
+| `zmq_socket_monitor_pipes_stats` | draft | `[DraftIntrospection]` | L128 | - |
+| `ZMQ_EVENT_PIPES_STATS` | draft | `[DraftIntrospection]` | L128 | - |
+| `ZMQ_EVENT_ALL_V1` | draft | `[DraftIntrospection]` | L128 | - |
+| `ZMQ_EVENT_ALL_V2` | draft | `[DraftIntrospection]` | L128 | - |
+| `zmq_socket_get_peer_state` | draft | `[DraftIntrospection]` | L128 | - |
+| `ZMQ_CURRENT_EVENT_VERSION` | draft | `[DraftIntrospection]` | L128 | - |
+| `ZMQ_CURRENT_EVENT_VERSION_DRAFT` | draft | `[DraftIntrospection]` | L128 | - |
+| `ZMQ_METADATA` | draft | `[DraftIntrospection]` | L128 | - |
+| `sockopt::metadata` | draft | `[DraftIntrospection]` | L128 | - |
+| `ZMQ_ZAP_ENFORCE_DOMAIN` | draft | `[DraftIntrospection]` | L128 | - |
+| `sockopt::zap_enforce_domain` | draft | `[DraftIntrospection]` | L128 | - |
 
 ## Deprecated names
 
