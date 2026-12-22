@@ -378,6 +378,8 @@ add_library(${PROJECT_NAME}_patterns_lib
     patterns/include/ControlHandler.h patterns/src/ControlHandler.cpp
     patterns/include/ControlServer.h patterns/src/ControlServer.cpp
     patterns/include/ControlClient.h patterns/src/ControlClient.cpp
+
+    patterns/include/ShardMap.h patterns/src/ShardMap.cpp
 )
 target_link_libraries(${PROJECT_NAME}_patterns_lib PRIVATE
     ${PROJECT_NAME}_settings
