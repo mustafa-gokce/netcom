@@ -85,6 +85,7 @@ code 64. The runners check both answers of every example.
 | 46_norm_feed | L116 |  | NORM feed | Ship telemetry samples from a PUB to a SUB over norm with a node id, the congestion control mode and parity through the C API, the loop that NORM keeps on, the unicast and the routeless aborts and the counts under netem; built only in the NORM test build | [guide](46_norm_feed.md), [source](46_norm_feed.cpp) |
 | 47_websocket | L118 |  | WebSocket | Requests, replies and a topic filter over ws:// with a path, the path that the server does not read, the / of a bind without a path and the monitor of a plain GET; built only in the WebSocket and TLS test builds | [guide](47_websocket.md), [source](47_websocket.cpp) |
 | 48_secure_websocket | L120 |  | Secure WebSocket | Requests over wss:// with the WSS draft options, a client of another authority, a wrong host name, no host name and the trust of the system, the write-only options; built only in the TLS test build | [guide](48_secure_websocket.md), [source](48_secure_websocket.cpp) |
+| 49_vm_transports | L121 |  | VM Transports | Requests over vmci:// to the context id of the local host with the four VMCI options, and over tipc:// to a service name, the default domain that finds nothing and the skip line without the module; built only in the VMCI test build | [guide](49_vm_transports.md), [source](49_vm_transports.cpp) |
 
 ## Building the examples
 1. Open a terminal, on Windows PowerShell 7 with MinGW and Ninja on the path as README.md shows in the section "Building the project".
