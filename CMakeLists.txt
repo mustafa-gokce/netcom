@@ -466,6 +466,7 @@ target_link_libraries(${PROJECT_NAME}_transport_lib PRIVATE
 if (LET_USE_DRAFT_API)
     target_sources(${PROJECT_NAME}_transport_lib PRIVATE
         transport/src/SocketOptionsDraft.cpp
+        transport/include/PipeStatsMonitor.h transport/src/PipeStatsMonitor.cpp
     )
 else()
     target_sources(${PROJECT_NAME}_transport_lib PRIVATE transport/src/SocketOptionsStable.cpp)
