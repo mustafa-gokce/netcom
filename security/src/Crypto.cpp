@@ -2,6 +2,8 @@
 
 #include <sodium.h>
 
+#include "../../core/include/Definitions.h"
+
 namespace netcom::Crypto {
 
 bool initialize()
@@ -94,6 +96,93 @@ bool getEqual(const std::vector<uint8_t> &first, const std::vector<uint8_t> &sec
 
     // compare in a time that does not depend on the bytes
     return sodium_memcmp(first.data(), second.data(), first.size()) == 0;
+}
+
+bool getHash(const uint8_t *data, const size_t size, std::vector<uint8_t> &hash)
+{
+    // libsodium must be initialized
+    if (!initialize()) {
+        return false;
+    }
+
+    // bytes must exist when a size is given
+    if (data == nullptr && size > 0) {
+        return false;
+    }
+
+    // hash the bytes without a key
+    std::vector<uint8_t> hashBytes(Definitions::HASH_SIZE);
+    if (crypto_generichash(hashBytes.data(), hashBytes.size(), data, size, nullptr, 0) != 0) {
+        return false;
+    }
+
+    // set the hash
+    hash = hashBytes;
+
+    // data hashed successfully
+    return true;
+}
+
+bool getAuthenticator(const uint8_t *data,
+                      const size_t size,
+                      const std::vector<uint8_t> &key,
+                      std::vector<uint8_t> &authenticator)
+{
+    // libsodium must be initialized
+    if (!initialize()) {
+        return false;
+    }
+
+    // key must have the size of an authentication key
+    if (key.size() != Definitions::AUTHENTICATION_KEY_SIZE) {
+        return false;
+    }
+
+    // bytes must exist when a size is given
+    if (data == nullptr && size > 0) {
+        return false;
+    }
+
+    // authenticate the bytes
+    std::vector<uint8_t> authenticatorBytes(Definitions::AUTHENTICATOR_SIZE);
+    if (crypto_auth(authenticatorBytes.data(), data, size, key.data()) != 0) {
+        return false;
+    }
+
+    // set the authenticator
+    authenticator = authenticatorBytes;
+
+    // data authenticated successfully
+    return true;
+}
+
+bool getAuthenticatorValid(const uint8_t *data,
+                           const size_t size,
+                           const std::vector<uint8_t> &key,
+                           const std::vector<uint8_t> &authenticator)
+{
+    // libsodium must be initialized
+    if (!initialize()) {
+        return false;
+    }
+
+    // key must have the size of an authentication key
+    if (key.size() != Definitions::AUTHENTICATION_KEY_SIZE) {
+        return false;
+    }
+
+    // authenticator must have the size of an authenticator
+    if (authenticator.size() != Definitions::AUTHENTICATOR_SIZE) {
+        return false;
+    }
+
+    // bytes must exist when a size is given
+    if (data == nullptr && size > 0) {
+        return false;
+    }
+
+    // verify in a time that does not depend on the bytes
+    return crypto_auth_verify(authenticator.data(), data, size, key.data()) == 0;
 }
 
 } // namespace netcom::Crypto
