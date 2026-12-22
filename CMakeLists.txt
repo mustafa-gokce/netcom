@@ -525,6 +525,7 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
         apps/arena/include/ArenaSettings.h apps/arena/src/ArenaSettings.cpp
         apps/arena/include/ArenaDefinitions.h apps/arena/src/ArenaDefinitions.cpp
         apps/arena/include/ArenaMessages.h apps/arena/src/ArenaMessages.cpp
+        apps/arena/include/World.h apps/arena/src/World.cpp
         apps/arena/include/TickClock.h apps/arena/src/TickClock.cpp
         apps/arena/include/InputQueue.h apps/arena/src/InputQueue.cpp
     )
