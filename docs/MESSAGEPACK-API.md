@@ -62,8 +62,8 @@ The pack function, the packer and the buffer family, tested in `tests/test_ApiMe
 
 | Item | Status | Test tag | Lecture | Example |
 |------|--------|----------|---------|---------|
-| `msgpack::pack` | stable | `[ApiMessagePackPack]` | L033 | 22 |
-| `msgpack::packer` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack::pack` | stable | `[ApiMessagePackPack]`, `[ApiMessagePackVersions]` | L033 | 22 |
+| `msgpack::packer` | stable | `[ApiMessagePackPack]`, `[ApiMessagePackVersions]` | L033 | 22 |
 | `msgpack::packer::pack` | stable | `[ApiMessagePackPack]` | L033 | 22 |
 | `msgpack::packer::pack_nil` | stable | `[ApiMessagePackPack]` | L033 | 22 |
 | `msgpack::packer::pack_true` | stable | `[ApiMessagePackPack]` | L033 | 22 |
@@ -149,7 +149,7 @@ Unpacking, the object tree, the zone, the limits and the exceptions, tested in `
 | `msgpack::object::via` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
 | `msgpack::object::type` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
 | `msgpack::object::as` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
-| `msgpack::object::convert` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
+| `msgpack::object::convert` | stable | `[ApiMessagePackUnpack]`, `[ApiMessagePackVersions]` | L034 | 23 |
 | `msgpack::object::convert_if_not_nil` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
 | `msgpack::object::is_nil` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
 | `msgpack::type::object_type` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
@@ -263,3 +263,27 @@ The idioms of the lectures L036 and L037. The library writes its codecs by hand,
 | `msgpack::x3_parse` | deprecated | - | L037 | - |
 | `MSGPACK_USE_BOOST` | deprecated | - | L037 | - |
 | `msgpack::type::define_map` | deprecated | - | L037 | - |
+
+## API versions and legacy names
+
+What the API versions of msgpack-c hold and the names of older releases, tested in `tests/test_ApiMessagePackVersions.cpp` and shown by example 56 (L132). `v1` holds the zone, the buffers, the packer, the handle, the adaptors and its own unpacker; `v2` adds `parse`, the visitors and an `unpack` built on them; `v3` takes `v2` over and moves the offset of an `unpack` that runs out of bytes to where they ended (`92 01`: `0` in v1 and v2, `2` in v3; a parse error leaves it unchanged). A whole double is a float 64 since 7.0.0; 4.1.2 up to 6.1.1 packed it as an integer. The pointer forms `pack(&buffer, value)` and `packer(&buffer)` and the implicit `convert()` without an argument (`int32_t value = object.convert();`) are tested on the rows of `msgpack::pack`, `msgpack::packer` and `msgpack::object::convert`.
+
+| Item | Status | Test tag | Lecture | Example |
+|------|--------|----------|---------|---------|
+| `MSGPACK_API_VERSION_NAMESPACE` | stable | example 27 | L132 | 27 |
+| `msgpack::v1::unpack` | stable | `[ApiMessagePackVersions]` | L132 | - |
+| `msgpack::v2::unpack` | stable | `[ApiMessagePackVersions]` | L132 | - |
+| `msgpack::v3::unpack` | stable | `[ApiMessagePackVersions]` | L132 | - |
+| `msgpack::v2::parse` | stable | `[ApiMessagePackVersions]` | L132 | 56 |
+| `msgpack::v3::parse` | stable | `[ApiMessagePackVersions]` | L132 | 56 |
+| `msgpack::parse_return` (internal, read through `msgpack::detail::parse_imp`) | stable | `[ApiMessagePackVersions]` | L132 | - |
+| `msgpack::PARSE_STOP_VISITOR` | stable | `[ApiMessagePackVersions]` | L132 | - |
+| `operator<<(msgpack::packer &, const msgpack::object &)` | deprecated | `[ApiMessagePackVersions]` | L132 | 56 |
+| `operator>>(const msgpack::object &, T &)` | deprecated | `[ApiMessagePackVersions]` | L132 | 56 |
+| `msgpack::type::FLOAT` | deprecated | `[ApiMessagePackVersions]` | L132 | 56 |
+| `msgpack::type::nil` | deprecated | `[ApiMessagePackVersions]` | L132 | - |
+| `MSGPACK_USE_LEGACY_NAME_AS_FLOAT` (does not compile in C++14 or later with cpp-9.0.0) | deprecated | - | L132 | - |
+| `MSGPACK_USE_LEGACY_NIL` | deprecated | - | L132 | - |
+| `MSGPACK_DISABLE_LEGACY_NIL` | deprecated | - | L132 | - |
+| `MSGPACK_DISABLE_LEGACY_CONVERT` | deprecated | - | L132 | - |
+| a whole double packed as float 64 (7.0.0), as an integer by 4.1.2 up to 6.1.1 | stable | `[ApiMessagePackVersions]` | L132 | 56 |
