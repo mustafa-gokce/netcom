@@ -14,7 +14,7 @@ calls of L107 included (`tools/check_api_coverage.py --complete-draft`).
 |------|--------|----------|---------|---------|
 | `EADDRINUSE` | stable | `[ApiUtilities]` | L010 | 03 |
 | `EADDRNOTAVAIL` | stable | `[ApiUtilities]` | L010 | - |
-| `EAFNOSUPPORT` | stable | `[ApiUtilities]` | L010 | - |
+| `EAFNOSUPPORT` | stable | `[ApiUtilities]` | L010 | 49 |
 | `ECONNABORTED` | stable | `[ApiUtilities]` | L010 | - |
 | `ECONNREFUSED` | stable | `[ApiUtilities]` | L010 | - |
 | `ECONNRESET` | stable | `[ApiUtilities]` | L010 | - |
@@ -219,10 +219,10 @@ calls of L107 included (`tools/check_api_coverage.py --complete-draft`).
 | `ZMQ_TOS` | stable | `[ApiOptions]` | L023 | - |
 | `ZMQ_TYPE` | stable | `[ApiOptions]` | L013 | - |
 | `ZMQ_USE_FD` | stable | `[ApiOptions]` | L013 | - |
-| `ZMQ_VMCI_BUFFER_MAX_SIZE` | stable | `[ApiOptions]` | L013 | - |
-| `ZMQ_VMCI_BUFFER_MIN_SIZE` | stable | `[ApiOptions]` | L013 | - |
-| `ZMQ_VMCI_BUFFER_SIZE` | stable | `[ApiOptions]` | L013 | - |
-| `ZMQ_VMCI_CONNECT_TIMEOUT` | stable | `[ApiOptions]` | L013 | - |
+| `ZMQ_VMCI_BUFFER_MAX_SIZE` | stable | `[ApiOptions]`, `[TransportVm]` | L013 | - |
+| `ZMQ_VMCI_BUFFER_MIN_SIZE` | stable | `[ApiOptions]`, `[TransportVm]` | L013 | - |
+| `ZMQ_VMCI_BUFFER_SIZE` | stable | `[ApiOptions]`, `[TransportVm]` | L013 | - |
+| `ZMQ_VMCI_CONNECT_TIMEOUT` | stable | `[ApiOptions]`, `[TransportVm]` | L013 | - |
 | `ZMQ_ZAP_DOMAIN` | stable | `[ApiOptions]` | L054 | - |
 | `zmq_getsockopt` | stable | `[ApiOptions]` | L013 | - |
 | `zmq_setsockopt` | stable | `[ApiOptions]` | L013 | - |
