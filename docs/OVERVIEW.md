@@ -41,6 +41,7 @@ An arrow means "may include". Nothing includes a module above it, and `tools/ana
 |---|---|---|---|---|
 | core | `netcom_core_lib` | `netcom::core` | the standard library | none |
 | message | `netcom_message_lib` | `netcom::message` | core | msgpack-c |
+| message (compression) | `netcom_compression_lib` | `netcom::compression` | core | zlib |
 | transport | `netcom_transport_lib` | `netcom::transport` | core, message | libzmq, cppzmq |
 | security | `netcom_security_lib` | `netcom::security` | core, transport | libzmq, cppzmq, libsodium |
 | patterns | `netcom_patterns_lib` | `netcom::patterns` | core, message, transport, security | libzmq, cppzmq, msgpack-c |
