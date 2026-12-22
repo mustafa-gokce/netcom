@@ -369,3 +369,21 @@ Every adaptor header of `include/msgpack/v1/adaptor` of msgpack-c cpp-9.0.0 with
 | the width of wchar_t in a std::wstring: 4 bytes on Linux, 2 on Windows | stable | `[ApiMessagePackCatalogue]` | L133 | 57 |
 | a std::variant with msgpack::type::nil_t as its empty alternative, std::monostate without an adaptor | stable | `[ApiMessagePackCatalogue]` | L133 | 57 |
 | containers with an allocator of their own | stable | `[ApiMessagePackCatalogue]` | L133 | - |
+
+## Strict decoding
+
+The conversions of msgpack-c that succeed on the wrong size, the strict wrapper and the size limit of the pack side, tested in `tests/test_ApiMessagePackStrict.cpp` and shown by example 58 (L134). netcom never converts a message through `as<std::tuple>` or a fixed array: `MessageReader::readArray` asks for the field count, refuses a shorter array and leaves the fields of a newer protocol unread (L061).
+
+| Item | Status | Test tag | Lecture | Example |
+|------|--------|----------|---------|---------|
+| `msgpack/v1/adaptor/size_equal_only.hpp` | stable | `[ApiMessagePackStrict]` | L134 | - |
+| `msgpack::type::size_equal_only` | stable | `[ApiMessagePackStrict]` | L134 | - |
+| `msgpack::type::make_size_equal_only` | stable | `[ApiMessagePackStrict]` | L134 | - |
+| `msgpack/v1/adaptor/check_container_size.hpp` | stable | `[ApiMessagePackStrict]` | L134 | - |
+| `msgpack::checked_get_container_size` | stable | `[ApiMessagePackStrict]` | L134 | - |
+| `msgpack::container_size_overflow` | stable | `[ApiMessagePackStrict]` | L134 | - |
+| the 32-bit size parameters of pack_str, pack_bin, pack_array and pack_map: a size_t cast down at the call writes a wrong header | stable | `[ApiMessagePackStrict]` | L134 | - |
+| tuple arity: a short array fills a new std::tuple or msgpack::type::tuple with defaults and keeps the old values of an existing one, a long array loses its tail | stable | `[ApiMessagePackStrict]` | L134 | 58 |
+| a short str or bin into std::array<char, N> or std::array<uint8_t, N> keeps the old tail, a long one is a type_error | stable | `[ApiMessagePackStrict]` | L134 | 58 |
+| an empty or short array into a C array changes only the front, a long one is a type_error | stable | `[ApiMessagePackStrict]` | L134 | 58 |
+| an own adaptor that marks a wrong size instead of throwing | stable | example 58 | L134 | 58 |
