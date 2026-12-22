@@ -1186,6 +1186,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_MessageInspector.cpp
         tests/test_MessageJournal.cpp
         tests/test_MessageStreamReader.cpp
+        tests/test_Compression.cpp
         tests/test_RequestClient.cpp
         tests/test_RouterServer.cpp
         tests/test_WorkerSelector.cpp
