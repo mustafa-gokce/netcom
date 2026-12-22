@@ -528,6 +528,9 @@ if (NETCOM_BUILD_BINARIES)
     # create command line tool executable
     add_program(cli common)
 
+    # create server executable of a ledger shard
+    add_program(ledger_server ledger ${PROJECT_NAME}_ledger_lib ${PROJECT_NAME}_sqlite_lib)
+
     # create client executable of the ledger
     add_program(ledger_client ledger ${PROJECT_NAME}_ledger_lib ${PROJECT_NAME}_sqlite_lib)
 
