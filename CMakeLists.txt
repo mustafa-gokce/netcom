@@ -1072,6 +1072,7 @@ if (NETCOM_BUILD_TESTS)
     if (NETCOM_HAVE_PGM)
         target_sources(${PROJECT_NAME}_test PRIVATE
             tests/test_TransportPgm.cpp
+            tests/test_FloorRelay.cpp
         )
     endif()
 
