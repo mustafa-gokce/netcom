@@ -92,6 +92,11 @@ if (DEFINED ENV{NETCOM_TEST_SMALL_LIMITS} AND "$ENV{NETCOM_TEST_SMALL_LIMITS}")
     set(MAXIMUM_PENDING_REQUESTS 4)
 endif()
 
+# get the draft API switch of the draft API test build
+if (DEFINED ENV{NETCOM_TEST_DRAFT_API})
+    set(LET_USE_DRAFT_API "$ENV{NETCOM_TEST_DRAFT_API}")
+endif()
+
 # find the install directories and the thread library
 include(GNUInstallDirs)
 find_package(Threads REQUIRED)
