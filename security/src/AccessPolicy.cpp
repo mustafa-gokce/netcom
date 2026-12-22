@@ -70,6 +70,19 @@ void AccessPolicy::allowCurveKey(const std::string &domain,
     this->domainPolicies[domain].curveKeyNames[publicKey] = keyName;
 }
 
+void AccessPolicy::removeCurveKey(const std::string &domain, const std::string &publicKey)
+{
+    // domain must exist
+    const std::map<std::string, DomainPolicy>::iterator domainPolicy = this->domainPolicies.find(
+        domain);
+    if (domainPolicy == this->domainPolicies.end()) {
+        return;
+    }
+
+    // remove the key so that its next connection is denied
+    domainPolicy->second.curveKeyNames.erase(publicKey);
+}
+
 void AccessPolicy::allowPlainUser(const std::string &domain,
                                   const std::string &userName,
                                   const std::string &passwordHash)

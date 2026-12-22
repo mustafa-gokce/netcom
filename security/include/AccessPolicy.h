@@ -97,6 +97,11 @@ public:
                        const std::string &publicKey);
 
     /*
+     * Remove a CURVE public key from a domain, so that its next connection is denied (added in L092).
+     */
+    void removeCurveKey(const std::string &domain, const std::string &publicKey);
+
+    /*
      * Allow a PLAIN user in a domain with the password hash of Crypto.
      */
     void allowPlainUser(const std::string &domain,
