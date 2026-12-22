@@ -447,3 +447,15 @@ The zbuffer of msgpack-c and netcom's own `Compression` (target `netcom_compress
 | `Compression::CompressionFormatType` (ZLIB, GZIP) | stable | `[Compression]` | L137 | 61 |
 | `Compression::deflate` | stable | `[Compression]` | L137 | 61 |
 | `Compression::inflate` (TOO_LARGE at the maximum size, TRUNCATED, TRAILING_BYTES, MALFORMED_PAYLOAD) | stable | `[Compression]`, `[ApiMessagePackCompression]` | L137 | 61 |
+
+## msgpack-rpc
+
+netcom's own `RpcMessage` speaks msgpack-rpc (github.com/msgpack-rpc/msgpack-rpc, spec.md), the protocol of Neovim, tested in `tests/test_RpcMessage.cpp` and shown by example 62 (L140). A request is `[0, msgid, method, params]`, a response `[1, msgid, error, result]` with one of error and result nil, a notification `[2, method, params]`; the message id is an unsigned 32-bit integer and the params are an array. netcom's own error in the error slot is `[status, text]`, the form `[type, message]` of Neovim's errors. Measured with Neovim 0.10.4 over STREAM: `nvim_get_api_info` answers in 32101 bytes (259 functions), within the default limits. netcom's programs keep the envelope of `docs/PROTOCOL.md`: it carries a version, message types in ranges per case study and a body that a broker forwards without decoding.
+
+| Item | Status | Test tag | Lecture | Example |
+|------|--------|----------|---------|---------|
+| `RpcMessage::RpcRequest`, `RpcMessage::RpcResponse`, `RpcMessage::RpcNotification` (exactly 4, 4 and 3 fields) | stable | `[RpcMessage]` | L140 | 62 |
+| `RpcMessage::getRpcMessageType` (from the array header and the first element) | stable | `[RpcMessage]` | L140 | 62 |
+| `RpcMessage::getErrorBytes` (a status of netcom as `[status, text]`) | stable | `[RpcMessage]` | L140 | 62 |
+| `RpcMessage::RpcStreamReader` (whole messages from a TCP byte stream, a refusal ends the stream) | stable | `[RpcStreamReader]` | L140 | 62 |
+| `MessageWriter::writeObject` (a decoded object written whole within the limits) | stable | `[writeObject]` | L140 | - |
