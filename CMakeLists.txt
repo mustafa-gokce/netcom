@@ -472,6 +472,16 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
 
     # the queue probe of the broker needs the draft API, a stable build has none
     target_sources(${PROJECT_NAME}_jobq_lib PRIVATE apps/jobq/src/QueueProbeStable.cpp)
+
+    # create fleet library of the telemetry case study, its programs and its tests
+    add_library(${PROJECT_NAME}_fleet_lib
+        apps/fleet/include/FleetDefinitions.h apps/fleet/src/FleetDefinitions.cpp
+    )
+    target_link_libraries(${PROJECT_NAME}_fleet_lib PRIVATE
+        ${PROJECT_NAME}_settings
+        ${PROJECT_NAME}_modules
+        ${PROJECT_NAME}_common_lib
+    )
 endif()
 
 # function to create an example executable from examples/NAME.cpp and extra libraries
@@ -747,10 +757,14 @@ if (NETCOM_BUILD_TESTS)
         NETCOM_TEST_EXPECTED_DRAFT=$<BOOL:${LET_USE_DRAFT_API}>
         NETCOM_TEST_EXPECTED_IPC=$<NOT:$<PLATFORM_ID:Windows>>
     )
+
+    # the fleet tests write recordings, key files and allow-lists into a directory of the build
+    file(MAKE_DIRECTORY ${PROJECT_BINARY_DIR}/tests/fleet)
     target_link_libraries(${PROJECT_NAME}_test PRIVATE
         ${PROJECT_NAME}_settings
         ${PROJECT_NAME}_ledger_lib
         ${PROJECT_NAME}_jobq_lib
+        ${PROJECT_NAME}_fleet_lib
         ${PROJECT_NAME}_common_lib
         ${PROJECT_NAME}_modules
         ${PROJECT_NAME}_sqlite_lib
