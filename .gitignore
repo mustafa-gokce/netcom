@@ -21,6 +21,9 @@
 *.mod
 *.smod
 
+# the module file of a Go program is a source
+!go.mod
+
 # Compiled Static libraries
 *.lai
 *.la
