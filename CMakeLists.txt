@@ -640,6 +640,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_AccountBook.cpp
         tests/test_LedgerMessages.cpp
         tests/test_LedgerDatabase.cpp
+        tests/test_LedgerServer.cpp
         tests/test_LedgerClient.cpp
     )
     target_compile_definitions(${PROJECT_NAME}_test PRIVATE
