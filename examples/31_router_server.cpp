@@ -324,7 +324,8 @@ int main(int argc, char *argv[])
                               "");
     commandLine.addTextOption("--strategy",
                               "NAME",
-                              "ROUND_ROBIN or LEAST_RECENTLY_USED (default)",
+                              "ROUND_ROBIN, LEAST_RECENTLY_USED (default), LEAST_LOADED, "
+                              "POWER_OF_TWO_CHOICES or STICKY_KEY",
                               "");
     commandLine.addNote(
         "Without arguments it runs the peer limits and every selection strategy in this process.");
@@ -684,7 +685,10 @@ bool runStrategies(netcom::Context::Context &context)
     static constexpr size_t sequentialCount = 20;
     const std::vector<WorkerSelector::SelectionStrategyType> strategies
         = {WorkerSelector::SelectionStrategyType::ROUND_ROBIN,
-           WorkerSelector::SelectionStrategyType::LEAST_RECENTLY_USED};
+           WorkerSelector::SelectionStrategyType::LEAST_RECENTLY_USED,
+           WorkerSelector::SelectionStrategyType::LEAST_LOADED,
+           WorkerSelector::SelectionStrategyType::POWER_OF_TWO_CHOICES,
+           WorkerSelector::SelectionStrategyType::STICKY_KEY};
     for (size_t index = 0; index < strategies.size(); ++index) {
         // pool of four workers with the barrier handler
         const MockManualClock clock;
