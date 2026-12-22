@@ -417,6 +417,7 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
         apps/ledger/include/Money.h apps/ledger/src/Money.cpp
         apps/ledger/include/AccountBook.h apps/ledger/src/AccountBook.cpp
         apps/ledger/include/LedgerMessages.h apps/ledger/src/LedgerMessages.cpp
+        apps/ledger/include/LedgerDatabase.h apps/ledger/src/LedgerDatabase.cpp
         apps/ledger/include/AuditChain.h apps/ledger/src/AuditChain.cpp
     )
     target_link_libraries(${PROJECT_NAME}_ledger_lib PRIVATE
