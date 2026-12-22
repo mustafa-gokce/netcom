@@ -728,6 +728,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_JobqMessages.cpp
         tests/test_JobTable.cpp
         tests/test_Broker.cpp
+        tests/test_BrokerLiveness.cpp
         tests/test_Worker.cpp
         tests/test_JobClient.cpp
         tests/test_JobqApplication.cpp
