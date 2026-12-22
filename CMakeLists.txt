@@ -640,7 +640,13 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
     )
 
     # the queue probe of the broker needs the draft API, a stable build has none
-    target_sources(${PROJECT_NAME}_jobq_lib PRIVATE apps/jobq/src/QueueProbeStable.cpp)
+    if (LET_USE_DRAFT_API)
+        target_sources(${PROJECT_NAME}_jobq_lib PRIVATE
+            apps/jobq/include/WorkerQueueProbe.h apps/jobq/src/WorkerQueueProbe.cpp
+        )
+    else()
+        target_sources(${PROJECT_NAME}_jobq_lib PRIVATE apps/jobq/src/QueueProbeStable.cpp)
+    endif()
 
     # create fleet library of the telemetry case study, its programs and its tests
     add_library(${PROJECT_NAME}_fleet_lib
