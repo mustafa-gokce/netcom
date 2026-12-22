@@ -1079,6 +1079,23 @@ if (NETCOM_BUILD_BINARIES)
     # create fleet load driver executable of the telemetry case study
     add_program(fleet_load fleet ${PROJECT_NAME}_fleet_lib)
 
+    # create fleet device executable written in C99 on the C API of libzmq and the C library of msgpack-c
+    add_executable(${PROJECT_NAME}_fleet_cdevice
+        apps/fleet/programs/${PROJECT_NAME}_fleet_cdevice.c
+        apps/fleet/c/FleetRecord.h apps/fleet/c/FleetRecord.c
+    )
+    set_target_properties(${PROJECT_NAME}_fleet_cdevice PROPERTIES
+        C_STANDARD 99
+        C_STANDARD_REQUIRED ON
+        LINKER_LANGUAGE CXX
+    )
+    target_compile_options(${PROJECT_NAME}_fleet_cdevice PRIVATE -Wall -Wextra -Werror)
+    target_link_libraries(${PROJECT_NAME}_fleet_cdevice PRIVATE
+        ${PROJECT_NAME}_settings
+        ${PROJECT_NAME}_version
+        ${PROJECT_NAME}_msgpack_c_lib
+    )
+
     # create arena room node program executable
     add_program(arena_room arena ${PROJECT_NAME}_arena_lib)
 
