@@ -569,6 +569,17 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
             apps/common/src/posix/AcceptedConnection.cpp
         )
     endif()
+
+    # the pending signal waits with zmq_ppoll, which only the draft API declares
+    if (LET_USE_DRAFT_API AND WIN32)
+        target_sources(${PROJECT_NAME}_common_lib PRIVATE
+            apps/common/include/PendingSignal.h apps/common/src/windows/PendingSignal.cpp
+        )
+    elseif (LET_USE_DRAFT_API)
+        target_sources(${PROJECT_NAME}_common_lib PRIVATE
+            apps/common/include/PendingSignal.h apps/common/src/posix/PendingSignal.cpp
+        )
+    endif()
     target_link_libraries(${PROJECT_NAME}_common_lib PRIVATE
         ${PROJECT_NAME}_settings
         ${PROJECT_NAME}_modules
