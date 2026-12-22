@@ -654,6 +654,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_LedgerServer.cpp
         tests/test_ResponseCollector.cpp
         tests/test_LedgerClient.cpp
+        tests/test_LedgerAdmin.cpp
     )
     target_compile_definitions(${PROJECT_NAME}_test PRIVATE
         NETCOM_TEST_EXPECTED_DRAFT=$<BOOL:${LET_USE_DRAFT_API}>
