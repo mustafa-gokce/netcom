@@ -474,6 +474,8 @@ calls of L107 included (`tools/check_api_coverage.py --complete-draft`).
 | `ZMQ_HAVE_POLLER` | draft | `[DraftApi]` | L107 | - |
 | `ZMQ_MULTICAST_LOOP` | draft | `[DraftMulticast]` | L111 | 43 |
 | `sockopt::multicast_loop` | draft | `[DraftMulticast]` | L111 | 43 |
+| `ZMQ_DGRAM` | draft | `[DraftDgram]` | L112 | 44 |
+| `socket_type::dgram` | draft | `[DraftDgram]` | L112 | 44 |
 
 ## Deprecated names
 
