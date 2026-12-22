@@ -14,9 +14,12 @@ namespace netcom::WorkerSelector {
  * Selection strategy type.
  */
 enum class SelectionStrategyType : uint8_t {
-    UNKNOWN = 0,             // unknown selection strategy
-    ROUND_ROBIN = 1,         // the next worker with credit in index order
-    LEAST_RECENTLY_USED = 2, // the worker that waited longest in the ready queue
+    UNKNOWN = 0,              // unknown selection strategy
+    ROUND_ROBIN = 1,          // the next worker with credit in index order
+    LEAST_RECENTLY_USED = 2,  // the worker that waited longest in the ready queue
+    LEAST_LOADED = 3,         // the worker with the fewest requests in flight (added in L078)
+    POWER_OF_TWO_CHOICES = 4, // the less loaded of two seeded random workers (added in L078)
+    STICKY_KEY = 5,           // the worker of the key, one key keeps its order (added in L078)
 };
 
 /*
@@ -44,7 +47,7 @@ class WorkerSelector final
 public:
     /*
      * Pure selection of a worker for the next request by credit, without sockets or threads.
-     * The seed starts the random generator of the selector.
+     * The seed makes POWER_OF_TWO_CHOICES repeat in tests and examples.
      */
     explicit WorkerSelector(SelectionStrategyType selectionStrategyType, uint32_t seed);
     ~WorkerSelector();
@@ -76,7 +79,7 @@ public:
 
     /*
      * Select a worker with credit for a request and take one credit from it.
-     * Get false when no worker has credit.
+     * Get false when no worker has credit, for STICKY_KEY also when the worker of the key has none.
      */
     [[nodiscard]] bool select(uint64_t key, size_t &workerIndex);
 
@@ -122,9 +125,26 @@ private:
      */
     [[nodiscard]] bool selectLeastRecentlyUsed(size_t &workerIndex) const;
 
+    /*
+     * Pick the worker with credit and the lowest load count, get false when none has credit.
+     */
+    [[nodiscard]] bool selectLeastLoaded(size_t &workerIndex) const;
+
+    /*
+     * Pick the less loaded of two seeded draws among the workers with credit, false without one.
+     * A draw is the raw generator output modulo the count, the same with every standard library.
+     */
+    [[nodiscard]] bool selectPowerOfTwoChoices(size_t &workerIndex);
+
+    /*
+     * Pick the worker of the key modulo the active workers, get false when it has no credit.
+     * A worker that joins or leaves moves most keys, unlike a ShardMap that moves only its own.
+     */
+    [[nodiscard]] bool selectStickyKey(uint64_t key, size_t &workerIndex) const;
+
 private:
     const SelectionStrategyType selectionStrategyType; // selection strategy
-    std::mt19937 randomGenerator;                      // generator of random choices
+    std::mt19937 randomGenerator;                      // generator of POWER_OF_TWO_CHOICES
     std::vector<WorkerLoad> workerLoads;               // load of every worker by index
     std::deque<size_t> readyQueue;                     // one entry per credit by arrival
     size_t nextWorkerIndex;                            // next index of ROUND_ROBIN

@@ -17,6 +17,15 @@ std::string_view fromSelectionStrategyType(const SelectionStrategyType selection
     case SelectionStrategyType::LEAST_RECENTLY_USED: {
         return {"LEAST_RECENTLY_USED"};
     }
+    case SelectionStrategyType::LEAST_LOADED: {
+        return {"LEAST_LOADED"};
+    }
+    case SelectionStrategyType::POWER_OF_TWO_CHOICES: {
+        return {"POWER_OF_TWO_CHOICES"};
+    }
+    case SelectionStrategyType::STICKY_KEY: {
+        return {"STICKY_KEY"};
+    }
     case SelectionStrategyType::UNKNOWN:
     default: {
         return {"UNKNOWN"};
@@ -31,6 +40,15 @@ SelectionStrategyType toSelectionStrategyType(const std::string_view selectionSt
     }
     if (selectionStrategyType == std::string_view("LEAST_RECENTLY_USED")) {
         return SelectionStrategyType::LEAST_RECENTLY_USED;
+    }
+    if (selectionStrategyType == std::string_view("LEAST_LOADED")) {
+        return SelectionStrategyType::LEAST_LOADED;
+    }
+    if (selectionStrategyType == std::string_view("POWER_OF_TWO_CHOICES")) {
+        return SelectionStrategyType::POWER_OF_TWO_CHOICES;
+    }
+    if (selectionStrategyType == std::string_view("STICKY_KEY")) {
+        return SelectionStrategyType::STICKY_KEY;
     }
     return SelectionStrategyType::UNKNOWN;
 }
@@ -116,7 +134,7 @@ void WorkerSelector::addCredit(const size_t workerIndex, const uint32_t credit)
     this->readyQueue.insert(this->readyQueue.end(), addedCredit, workerIndex);
 }
 
-bool WorkerSelector::select([[maybe_unused]] const uint64_t key, size_t &workerIndex)
+bool WorkerSelector::select(const uint64_t key, size_t &workerIndex)
 {
     // pick the worker by the strategy
     size_t pickedIndex = 0;
@@ -128,6 +146,18 @@ bool WorkerSelector::select([[maybe_unused]] const uint64_t key, size_t &workerI
     }
     case SelectionStrategyType::LEAST_RECENTLY_USED: {
         picked = this->selectLeastRecentlyUsed(pickedIndex);
+        break;
+    }
+    case SelectionStrategyType::LEAST_LOADED: {
+        picked = this->selectLeastLoaded(pickedIndex);
+        break;
+    }
+    case SelectionStrategyType::POWER_OF_TWO_CHOICES: {
+        picked = this->selectPowerOfTwoChoices(pickedIndex);
+        break;
+    }
+    case SelectionStrategyType::STICKY_KEY: {
+        picked = this->selectStickyKey(key, pickedIndex);
         break;
     }
     case SelectionStrategyType::UNKNOWN:
@@ -259,6 +289,87 @@ bool WorkerSelector::selectLeastRecentlyUsed(size_t &workerIndex) const
 
     // the worker that waited longest
     workerIndex = this->readyQueue.front();
+    return true;
+}
+
+bool WorkerSelector::selectLeastLoaded(size_t &workerIndex) const
+{
+    // find the least loaded worker with the lowest index
+    bool found = false;
+    size_t leastLoadedIndex = 0;
+    for (size_t index = 0; index < this->workerLoads.size(); ++index) {
+        // skip a worker without credit
+        if (this->workerLoads[index].credit == 0) {
+            continue;
+        }
+
+        // keep the less loaded worker
+        if (!found
+            || this->workerLoads[index].loadCount < this->workerLoads[leastLoadedIndex].loadCount) {
+            leastLoadedIndex = index;
+            found = true;
+        }
+    }
+
+    // a worker with credit must exist
+    if (!found) {
+        return false;
+    }
+
+    // expose the least loaded worker
+    workerIndex = leastLoadedIndex;
+    return true;
+}
+
+bool WorkerSelector::selectPowerOfTwoChoices(size_t &workerIndex)
+{
+    // collect the workers with credit
+    std::vector<size_t> readyIndexes;
+    for (size_t index = 0; index < this->workerLoads.size(); ++index) {
+        if (this->workerLoads[index].credit > 0) {
+            readyIndexes.push_back(index);
+        }
+    }
+
+    // a worker with credit must exist
+    if (readyIndexes.empty()) {
+        return false;
+    }
+
+    // draw two workers by the modulo of the raw generator output
+    const size_t firstIndex = readyIndexes[this->randomGenerator() % readyIndexes.size()];
+    const size_t secondIndex = readyIndexes[this->randomGenerator() % readyIndexes.size()];
+
+    // the less loaded worker wins and the first one on a tie
+    workerIndex = this->workerLoads[secondIndex].loadCount < this->workerLoads[firstIndex].loadCount
+                      ? secondIndex
+                      : firstIndex;
+    return true;
+}
+
+bool WorkerSelector::selectStickyKey(const uint64_t key, size_t &workerIndex) const
+{
+    // collect the active workers
+    std::vector<size_t> activeIndexes;
+    for (size_t index = 0; index < this->workerLoads.size(); ++index) {
+        if (this->workerLoads[index].active) {
+            activeIndexes.push_back(index);
+        }
+    }
+
+    // a worker must exist
+    if (activeIndexes.empty()) {
+        return false;
+    }
+
+    // worker of the key must have credit
+    const size_t stickyIndex = activeIndexes[static_cast<size_t>(key % activeIndexes.size())];
+    if (this->workerLoads[stickyIndex].credit == 0) {
+        return false;
+    }
+
+    // expose the worker of the key
+    workerIndex = stickyIndex;
     return true;
 }
 
