@@ -1,3 +1,14 @@
 # Suppressions of tools/run_thread_sanitizer_test.sh for ThreadSanitizer.
 # Only frames of the dependencies under dep/ may be named, never a netcom frame; each group says why under a comment.
 # A report in netcom code is a defect to fix, not a line to add here.
+
+# SQLite of dep/sqlite-amalgamation copies the header of the WAL index in shared memory without a lock on purpose:
+# a writer stores the two copies in reverse order, a reader reads both behind a memory barrier and retries when they
+# differ (tag-20200519-1 in sqlite3.c). The copies run through the memcpy of the sanitizer, which sees no barrier.
+race:walIndexTryHdr
+race:walIndexWriteHdr
+
+# libzmq 4.3.5 ypipe_conflate_t::flush reads the flag reader_awake that the reading thread writes without a lock.
+# The flag of a conflated pipe is never set to true, so the race changes nothing; the conflated spectator sockets of the
+# arena (ZMQ_CONFLATE on a SUB, docs/ARENA.md 2.9) hit it in test_Spectators.
+race:zmq::ypipe_conflate_t<zmq::msg_t>::flush
