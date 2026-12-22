@@ -805,6 +805,12 @@ if (NETCOM_BUILD_BINARIES)
     )
 endif()
 
+# create the I/O tuning example executable in every build, its batch, busy poll and name prefix steps need the draft
+# API
+if (NETCOM_BUILD_BINARIES)
+    add_example(52_io_tuning ${PROJECT_NAME}_transport_lib)
+endif()
+
 # create the WebSocket example executable in the WebSocket and TLS test builds only
 if (NETCOM_BUILD_BINARIES AND NETCOM_HAVE_WS)
     add_example(47_websocket ${PROJECT_NAME}_transport_lib)
