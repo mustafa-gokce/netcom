@@ -52,7 +52,10 @@ readonly CLIENT="${BUILD_DIRECTORY}/netcom_ledger_client"
 readonly SERVER="${BUILD_DIRECTORY}/netcom_ledger_server"
 readonly CLEARING="${BUILD_DIRECTORY}/netcom_ledger_clearing"
 readonly CLI="${BUILD_DIRECTORY}/netcom_cli"
-for program in "${CLIENT}" "${SERVER}" "${CLEARING}" "${CLI}"; do
+readonly BROKER="${BUILD_DIRECTORY}/netcom_jobq_broker"
+readonly WORKER="${BUILD_DIRECTORY}/netcom_jobq_worker"
+readonly JOB_CLIENT="${BUILD_DIRECTORY}/netcom_jobq_client"
+for program in "${CLIENT}" "${SERVER}" "${CLEARING}" "${CLI}" "${BROKER}" "${WORKER}" "${JOB_CLIENT}"; do
     if [[ ! -x "${program}" ]]; then
         echo "${program} is not built" >&2
         exit 1
@@ -376,6 +379,48 @@ get_started() {
     grep -E "^Started ${class} on tcp://127\.0\.0\.1:[0-9]+$" "${WORK_DIRECTORY}/${name}.log" | sed -n "${number}p" | get_endpoint
 }
 
+# the job broker with one echo worker (L082), a valid client gets the result of one job
+readonly WILDCARD="tcp://127.0.0.1:*"
+start_server broker "${BROKER}" --name hostile --clients "${WILDCARD}" --workers "${WILDCARD}" \
+    --statistics "${WILDCARD}" --control "${WILDCARD}"
+BROKER_CLIENTS="$(get_started broker Broker 1)"
+BROKER_WORKERS="$(get_started broker BrokerWorkers 1)"
+BROKER_STATISTICS="$(get_started broker BrokerStatistics 1)"
+BROKER_CONTROL="$(get_started broker ControlServer 1)"
+start_server worker "${WORKER}" --service echo --name hostile-worker --brokers "${BROKER_WORKERS}" --control "${WILDCARD}"
+WORKER_CONTROL="$(get_started worker ControlServer 1)"
+if [[ -z "${BROKER_CLIENTS}" || -z "${BROKER_WORKERS}" || -z "${BROKER_STATISTICS}" || -z "${BROKER_CONTROL}" \
+      || -z "${WORKER_CONTROL}" ]]; then
+    echo "the job broker or its worker did not start" >&2
+    cat "${WORK_DIRECTORY}/broker.log" "${WORK_DIRECTORY}/worker.log" >&2 || true
+    exit 1
+fi
+readonly BROKER_CLIENTS BROKER_WORKERS BROKER_STATISTICS BROKER_CONTROL WORKER_CONTROL
+echo "a job of the hostile peer test" > "${WORK_DIRECTORY}/job.txt"
+
+# check that the broker runs the next job of a valid client and that both control endpoints answer
+check_jobq_served() {
+    timeout "${TIMEOUT_SECONDS}" "${JOB_CLIENT}" --name hostile-client --brokers "${BROKER_CLIENTS}" --timeout 20000 \
+        submit echo "${WORK_DIRECTORY}/job.txt" > "${WORK_DIRECTORY}/job.out" 2> "${WORK_DIRECTORY}/job.err" \
+        && grep -q "^result of job " "${WORK_DIRECTORY}/job.out" \
+        && check_control "${BROKER_CONTROL}" && check_control "${WORKER_CONTROL}"
+}
+if check_jobq_served; then
+    report "valid client of the job broker" "pass"
+else
+    report "valid client of the job broker" "fail"
+fi
+attack_ports check_jobq_served "client port of the job broker:${BROKER_CLIENTS}" \
+    "worker port of the job broker:${BROKER_WORKERS}" "statistics feed of the job broker:${BROKER_STATISTICS}" \
+    "control port of the job broker:${BROKER_CONTROL}" "control port of the job worker:${WORKER_CONTROL}"
+sleep 1
+broker_malformed="$(get_statistic "${BROKER_CONTROL}" malformed)"
+if [[ "${broker_malformed:-0}" -ge 1 ]]; then
+    report "the job broker counts the frames of a ZMTP 1.0 peer as malformed" "pass"
+else
+    report "the job broker counts the frames of a ZMTP 1.0 peer as malformed" "fail"
+fi
+
 # the servers of every study still run after all attacks: two shards, the clearing service, the broker, its worker,
 # the proxy, the lobby and the room node
 running_count=0
@@ -384,7 +429,7 @@ for job in $(jobs -p); do
         running_count=$((running_count + 1))
     fi
 done
-if [[ "${running_count}" -ge 3 ]]; then
+if [[ "${running_count}" -ge 5 ]]; then
     report "the programs run after all attacks" "pass"
 else
     report "the programs run after all attacks" "fail"
