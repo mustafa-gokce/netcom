@@ -488,6 +488,7 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
         apps/fleet/include/RegistryMirror.h apps/fleet/src/RegistryMirror.cpp
         apps/fleet/include/RecordingIndex.h apps/fleet/src/RecordingIndex.cpp
         apps/fleet/include/RecordWriter.h apps/fleet/src/RecordWriter.cpp
+        apps/fleet/include/Recorder.h apps/fleet/src/Recorder.cpp
         apps/fleet/include/LegacyFrameDecoder.h apps/fleet/src/LegacyFrameDecoder.cpp
         apps/fleet/include/LegacyGateway.h apps/fleet/src/LegacyGateway.cpp
         apps/fleet/include/FleetSecurity.h apps/fleet/src/FleetSecurity.cpp
