@@ -67,9 +67,11 @@ $EXECUTABLE_SUFFIX = if ($IsWindows) { '.exe' } else { '' }
 $DEVICES = Join-Path $BUILD_DIRECTORY "netcom_fleet_devices$EXECUTABLE_SUFFIX"
 $PROXY = Join-Path $BUILD_DIRECTORY "netcom_fleet_proxy$EXECUTABLE_SUFFIX"
 $ADMIN = Join-Path $BUILD_DIRECTORY "netcom_fleet_admin$EXECUTABLE_SUFFIX"
+$ALERTER = Join-Path $BUILD_DIRECTORY "netcom_fleet_alerter$EXECUTABLE_SUFFIX"
+$CDEVICE = Join-Path $BUILD_DIRECTORY "netcom_fleet_cdevice$EXECUTABLE_SUFFIX"
 $CLI = Join-Path $BUILD_DIRECTORY "netcom_cli$EXECUTABLE_SUFFIX"
 $RELAY = Join-Path $SOURCE_DIRECTORY 'tools/hostile_relay.py'
-foreach ($program in @($DEVICES, $PROXY, $ADMIN, $CLI)) {
+foreach ($program in @($DEVICES, $PROXY, $ADMIN, $ALERTER, $CDEVICE, $CLI)) {
     if (-not (Test-Path $program)) {
         [Console]::Error.WriteLine("$program is not built")
         exit 1
@@ -87,6 +89,8 @@ $IMAGE_SIZE = 4 * 1024 * 1024
 $PLAN = 'canary:site1,waves:site2..site2'
 $SITE_COUNT = 2
 $HALT_WAVE_TIMEOUT_SECONDS = 15
+$CDEVICE_SAMPLE_COUNT = 20
+$CDEVICE_SENSOR_COUNT = 4
 $LOOPBACK = '127.0.0.1'
 $EMPTY = '""'
 $WAVE_PATTERN = '^(canary|wave [0-9]+): devices ([0-9]+), updated ([0-9]+), resumed ([0-9]+), failed ([0-9]+), bytes ([0-9]+), time ([0-9.]+) s(, timed out)?(, halted)?$'
@@ -238,6 +242,38 @@ try {
     & $ADMIN revoke site1.dev0042 --keys $keyDirectory --allow-list $allowList *> $null
     $secondRevokeExit = $LASTEXITCODE
 
+    # the device in C with its enrolled key, a proxy with keys and an alerter whose limits every value is above
+    & $CLI keygen --directory $keyDirectory --name alerter *> $null
+    $alerterKey = Get-Content (Join-Path $keyDirectory 'alerter.key') -TotalCount 1
+    Add-Content -Path $allowList -Value "consumer alerter alerter $alerterKey `"`""
+    & $ADMIN enrol site9.dev0001 --keys $keyDirectory --allow-list $allowList *> $null
+    $rulesFile = Join-Path $WORK_DIRECTORY 'cdevice-rules.txt'
+    Set-Content -Path $rulesFile -Value @('temp', 'hum', 'pres', 'volt' | ForEach-Object { "threshold site9 $_ above -20 -10" })
+    $secureIngest = pick_port
+    $secureAlerter = pick_port
+    $secureProxyProcess = start_program $PROXY @('--mode', 'metrics', '--ingest', "tcp://${LOOPBACK}:$secureIngest", '--public', "tcp://${LOOPBACK}:*",
+                                                 '--alerter', "tcp://${LOOPBACK}:$secureAlerter", '--capture', $EMPTY, '--durable-input', $EMPTY,
+                                                 '--durable-output', $EMPTY, '--keys', $keyDirectory, '--allow-list', $allowList,
+                                                 '--control', "tcp://${LOOPBACK}:*") 'secure-proxy'
+    $secureProxyControl = started_endpoint 'secure-proxy' 'ControlServer'
+    if (-not $secureProxyControl) { throw 'the secured proxy did not start' }
+    $alerterProcess = start_program $ALERTER @('--rules', $rulesFile, '--feed', "tcp://${LOOPBACK}:$secureAlerter", '--keys', $keyDirectory,
+                                               '--control', "tcp://${LOOPBACK}:*") 'cdevice-alerter'
+    $alerterControl = started_endpoint 'cdevice-alerter' 'ControlServer'
+    if (-not $alerterControl) { throw 'the alerter did not start' }
+    $cdeviceProcess = start_program $CDEVICE @('--name', 'site9.dev0001', '--live', "tcp://${LOOPBACK}:$secureIngest", '--keys', $keyDirectory,
+                                               '--rate', '10', '--count', "$CDEVICE_SAMPLE_COUNT") 'cdevice'
+    $cdeviceExit = if ($cdeviceProcess.WaitForExit(60000)) { $cdeviceProcess.ExitCode } else { -1 }
+    & $CDEVICE --name c-device-1 *> $null
+    $wrongNameExit = $LASTEXITCODE
+    Start-Sleep -Milliseconds 500
+    stop_program $alerterControl $alerterProcess
+    stop_program $secureProxyControl $secureProxyProcess
+    $cdeviceSummary = Get-Content (Join-Path $WORK_DIRECTORY 'cdevice.out') -ErrorAction SilentlyContinue | Where-Object { $_.StartsWith('summary ') } | Select-Object -First 1
+    $alerterLines = @(Get-Content (Join-Path $WORK_DIRECTORY 'cdevice-alerter.out') -ErrorAction SilentlyContinue)
+    $cdeviceTopics = @($alerterLines | Where-Object { $_ -match '^ALERT site9\.dev0001\.(temp|hum|pres|volt) ' } | ForEach-Object { $_.Split(' ')[1] } | Sort-Object -Unique).Count
+    $cdeviceGaps = ($alerterLines | Where-Object { $_ -match '^gaps: [0-9]+$' } | Select-Object -First 1) -replace '^gaps: ', ''
+
     # the proxy carries the samples of the devices and the announcements of the rollouts
     $proxyIngest = pick_port
     $proxyPublic = pick_port
@@ -276,6 +312,10 @@ try {
     # the invariant lines, the same as the shell script prints
     $passed = $keygenExit -eq 0 -and $enrolExit -eq 0 -and $enrolled -and -not $secretPrinted -and $revokeExit -eq 0 -and $revoked -and $secondRevokeExit -eq 1
     invariant 'enrol and revoke' $passed "enrol_exit=$enrolExit enrolled=$(yes_no $enrolled) secret_printed=$(yes_no $secretPrinted) revoke_exit=$revokeExit revoked=$(yes_no $revoked) second_revoke_exit=$secondRevokeExit"
+
+    $passed = $cdeviceExit -eq 0 -and $cdeviceTopics -eq $CDEVICE_SENSOR_COUNT -and $cdeviceGaps -eq '0' -and $wrongNameExit -eq 64 `
+        -and $cdeviceSummary -ceq "summary device=site9.dev0001 sent=$($CDEVICE_SAMPLE_COUNT * $CDEVICE_SENSOR_COUNT) refused=0"
+    invariant 'device in C with keys' $passed "exit=$cdeviceExit topics=$cdeviceTopics gaps=$cdeviceGaps wrong_name_exit=$wrongNameExit $cdeviceSummary"
 
     $passed = $flakyExit -eq 0 -and $flakyWaves -eq 2 -and ($flakyLines -ccontains 'rollout complete')
     invariant 'rollout completed both waves' $passed "exit=$flakyExit waves=$flakyWaves"
