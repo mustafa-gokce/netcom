@@ -781,6 +781,11 @@ if (NETCOM_BUILD_BINARIES AND NETCOM_HAVE_WSS)
     )
 endif()
 
+# create the VM transports example executable in the VMCI test build only
+if (NETCOM_BUILD_BINARIES AND NETCOM_HAVE_VMCI)
+    add_example(49_vm_transports ${PROJECT_NAME}_transport_lib)
+endif()
+
 # function to create a program executable from apps/FOLDER/programs/netcom_NAME.cpp and extra libraries
 function(add_program NAME FOLDER)
     # create the executable of the program
