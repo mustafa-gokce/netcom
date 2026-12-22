@@ -355,6 +355,41 @@ if (NETCOM_IS_MAIN_PROJECT OR EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/dep/zlib/zlib.h
     )
 endif()
 
+# create the C library of msgpack-c for the programs and the tests written in C, with its two generated headers
+if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
+    include(TestBigEndian)
+    test_big_endian(MSGPACK_C_BIG_ENDIAN)
+    set(MSGPACK_ENDIAN_BIG_BYTE 0)
+    set(MSGPACK_ENDIAN_LITTLE_BYTE 1)
+    if (MSGPACK_C_BIG_ENDIAN)
+        set(MSGPACK_ENDIAN_BIG_BYTE 1)
+        set(MSGPACK_ENDIAN_LITTLE_BYTE 0)
+    endif()
+    set(MSGPACK_C_INCLUDE_DIRECTORY ${PROJECT_BINARY_DIR}/dep/msgpack-c-c/include)
+    configure_file(${CMAKE_CURRENT_SOURCE_DIR}/dep/msgpack-c-c/cmake/sysdep.h.in
+        ${MSGPACK_C_INCLUDE_DIRECTORY}/msgpack/sysdep.h @ONLY
+    )
+    configure_file(${CMAKE_CURRENT_SOURCE_DIR}/dep/msgpack-c-c/cmake/pack_template.h.in
+        ${MSGPACK_C_INCLUDE_DIRECTORY}/msgpack/pack_template.h @ONLY
+    )
+    add_library(${PROJECT_NAME}_msgpack_c_lib
+        ${CMAKE_CURRENT_SOURCE_DIR}/dep/msgpack-c-c/src/objectc.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/dep/msgpack-c-c/src/unpack.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/dep/msgpack-c-c/src/version.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/dep/msgpack-c-c/src/vrefbuffer.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/dep/msgpack-c-c/src/zone.c
+    )
+    set_target_properties(${PROJECT_NAME}_msgpack_c_lib PROPERTIES
+        C_STANDARD 99
+        C_STANDARD_REQUIRED ON
+    )
+    target_include_directories(${PROJECT_NAME}_msgpack_c_lib SYSTEM PUBLIC
+        ${MSGPACK_C_INCLUDE_DIRECTORY}
+        ${MSGPACK_C_INCLUDE_DIRECTORY}/msgpack
+        ${CMAKE_CURRENT_SOURCE_DIR}/dep/msgpack-c-c/include
+    )
+endif()
+
 # disable file prefix check
 set(CATCH_ENABLE_REPRODUCIBLE_BUILD OFF)
 
@@ -1318,6 +1353,7 @@ if (NETCOM_BUILD_TESTS)
         ${PROJECT_NAME}_modules
         ${PROJECT_NAME}_compression_lib
         ${PROJECT_NAME}_zlib_lib
+        ${PROJECT_NAME}_msgpack_c_lib
         ${PROJECT_NAME}_sqlite_lib
         Catch2::Catch2
     )

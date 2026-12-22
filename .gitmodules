@@ -19,6 +19,9 @@
 [submodule "dep/zlib"]
 	path = dep/zlib
 	url = https://github.com/madler/zlib.git
+[submodule "dep/msgpack-c-c"]
+	path = dep/msgpack-c-c
+	url = https://github.com/msgpack/msgpack-c.git
 [submodule "dep/openpgm"]
 	path = dep/openpgm
 	url = https://github.com/steve-o/openpgm.git
