@@ -855,6 +855,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_RolloutServer.cpp
 
         tests/test_ArenaDefinitions.cpp
+        tests/test_ArenaMessages.cpp
         tests/test_World.cpp
         tests/test_TickClock.cpp
         tests/test_InputQueue.cpp
