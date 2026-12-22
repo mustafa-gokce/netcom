@@ -509,6 +509,22 @@ calls of L107 included (`tools/check_api_coverage.py --complete-draft`).
 | `ZMQ_LOOPBACK_FASTPATH` | draft | `[DraftTuning]` | L124 | - |
 | `zmq_ctx_set_ext` | draft | `[DraftTuning]` | L124 | 52 |
 | `zmq_ctx_get_ext` | draft | `[DraftTuning]` | L124 | 52 |
+| `ZMQ_ROUTER_NOTIFY` | draft | `[DraftPresence]` | L125 | 53 |
+| `ZMQ_NOTIFY_CONNECT` | draft | `[DraftPresence]` | L125 | 53 |
+| `ZMQ_NOTIFY_DISCONNECT` | draft | `[DraftPresence]` | L125 | 53 |
+| `sockopt::router_notify` | draft | `[DraftPresence]` | L125 | - |
+| `ZMQ_HELLO_MSG` | draft | `[DraftPresence]` | L125 | 53 |
+| `ZMQ_DISCONNECT_MSG` | draft | `[DraftPresence]` | L125 | 53 |
+| `ZMQ_HICCUP_MSG` | draft | `[DraftPresence]` | L125 | 53 |
+| `ZMQ_RECONNECT_STOP` | draft | `[DraftPresence]` | L125 | 53 |
+| `sockopt::reconnect_stop` | draft | `[DraftPresence]` | L125 | - |
+| `ZMQ_RECONNECT_STOP_CONN_REFUSED` | draft | `[DraftPresence]` | L125 | 53 |
+| `ZMQ_RECONNECT_STOP_HANDSHAKE_FAILED` | draft | `[DraftPresence]` | L125 | - |
+| `ZMQ_RECONNECT_STOP_AFTER_DISCONNECT` | draft | `[DraftPresence]` | L125 | - |
+| `ZMQ_MSG_PROPERTY_ROUTING_ID` | draft | `[DraftPresence]` | L125 | 53 |
+| `ZMQ_MSG_PROPERTY_SOCKET_TYPE` | draft | `[DraftPresence]` | L125 | 53 |
+| `ZMQ_MSG_PROPERTY_PEER_ADDRESS` | draft | `[DraftPresence]` | L125 | 53 |
+| `ZMQ_MSG_PROPERTY_USER_ID` | draft | `[DraftPresence]` | L125 | - |
 
 ## Deprecated names
 
