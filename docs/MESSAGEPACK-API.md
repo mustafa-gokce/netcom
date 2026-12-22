@@ -133,7 +133,6 @@ The pack function, the packer and the buffer family, tested in `tests/test_ApiMe
 | `msgpack::fbuffer` | stable | `[ApiMessagePackPack]` | L033 | 22 |
 | `msgpack::fbuffer::file` | stable | `[ApiMessagePackPack]` | L033 | - |
 | `msgpack::type::raw_ref` | stable | example 22 | L033 | 22 |
-| `msgpack::zbuffer` | deprecated | - | L033 | - |
 
 ## Unpacking
 
@@ -429,3 +428,22 @@ The streaming parser with an own visitor, tested in `tests/test_ApiMessagePackPa
 | `msgpack::basic_unpacker` (declared in cpp-9.0.0 but never defined) | deprecated | - | L136 | - |
 
 The harness of msgpack-c is no API and has no row: `fuzz/fuzz_MsgpackUpstream.cpp` includes `dep/msgpack-c/fuzz/unpack_pack_fuzzer.cpp` unchanged, `fuzz/make_corpus.py` copies its seed corpus and its two regression inputs to `fuzz/corpus/msgpack_upstream`, and the fuzz job runs it for a minute like every other target.
+
+## Compression
+
+The zbuffer of msgpack-c and netcom's own `Compression` (target `netcom_compression_lib`, alias `netcom::compression`, on zlib 1.4 from `dep/zlib`), tested in `tests/test_ApiMessagePackCompression.cpp` and `tests/test_Compression.cpp` and shown by example 61 (L137). A zbuffer writes a zlib stream of RFC 1950 (`78 DA` at `Z_BEST_COMPRESSION`, `78 9C` at the default); `flush()` ends the stream with `Z_FINISH`, so a write after it throws `std::bad_alloc` until `reset()`. msgpack-c has no inflating counterpart: `Compression::inflate` reads the zlib or the gzip format (RFC 1952, `1F 8B 08`) and refuses with `TOO_LARGE` before the output passes its maximum size. Measured with GCC 9.4: one sample 26 -> 29 bytes, a batch of 100 samples 2603 -> 513, a journal of 1000 strings 12003 -> 66; 64 MiB of zeros deflate to a gzip member of 65250 bytes, refused at 1 MiB. netcom's wire stays uncompressed: compression before encryption leaks the content through the length.
+
+| Item | Status | Test tag | Lecture | Example |
+|------|--------|----------|---------|---------|
+| `msgpack::zbuffer` (include `msgpack/zbuffer.hpp`, needs zlib) | stable | `[ApiMessagePackCompression]` | L137 | 61 |
+| `msgpack::zbuffer::write` | stable | `[ApiMessagePackCompression]` | L137 | 61 |
+| `msgpack::zbuffer::flush` | stable | `[ApiMessagePackCompression]` | L137 | 61 |
+| `msgpack::zbuffer::data` | stable | `[ApiMessagePackCompression]` | L137 | 61 |
+| `msgpack::zbuffer::size` | stable | `[ApiMessagePackCompression]` | L137 | 61 |
+| `msgpack::zbuffer::reset` | stable | example 61 | L137 | 61 |
+| `msgpack::zbuffer::release_buffer` | stable | `[ApiMessagePackCompression]` | L137 | - |
+| `MSGPACK_ZBUFFER_INIT_SIZE` | stable | `[ApiMessagePackCompression]` | L137 | - |
+| `MSGPACK_ZBUFFER_RESERVE_SIZE` | stable | `[ApiMessagePackCompression]` | L137 | - |
+| `Compression::CompressionFormatType` (ZLIB, GZIP) | stable | `[Compression]` | L137 | 61 |
+| `Compression::deflate` | stable | `[Compression]` | L137 | 61 |
+| `Compression::inflate` (TOO_LARGE at the maximum size, TRUNCATED, TRAILING_BYTES, MALFORMED_PAYLOAD) | stable | `[Compression]`, `[ApiMessagePackCompression]` | L137 | 61 |
