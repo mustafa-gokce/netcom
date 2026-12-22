@@ -173,10 +173,12 @@ WorkerPool::WorkerPool(Context::Context &context,
                        const std::string &frontendEndpoint,
                        const size_t workerCount,
                        const WorkerSelector::SelectionStrategyType selectionStrategyType,
-                       const uint32_t seed)
+                       const uint32_t seed,
+                       const SocketOptions::SocketOptions &frontendOptions)
     : GenericWorker::GenericWorker(context, clock, name)
     , serverHandler(serverHandler)
     , frontendEndpoint(frontendEndpoint)
+    , frontendOptions(frontendOptions)
     , backendEndpoint(Endpoint::getInprocEndpoint(std::string(name) + ".backend"))
     , workerCount(workerCount)
     , routerServer(context, clock, *this, name)
@@ -241,7 +243,8 @@ bool WorkerPool::openSockets(Reactor::Reactor &reactor)
     }
 
     // open the frontend of the clients
-    if (this->routerServer.open(this->frontendEndpoint) != Definitions::SocketStatusType::BOUND) {
+    if (this->routerServer.open(this->frontendEndpoint, this->frontendOptions)
+        != Definitions::SocketStatusType::BOUND) {
         return false;
     }
     {
@@ -338,7 +341,7 @@ Definitions::MessageStatusType WorkerPool::onReceivedRequest(
         return Definitions::MessageStatusType::BUSY;
     }
 
-    // queue the request, the request id is the key of the selection
+    // queue the request, the request id is the key that STICKY_KEY keeps on one worker
     QueuedRequest queuedRequest;
     queuedRequest.routingId = peerRequest.routingId;
     queuedRequest.envelopeBytes = peerRequest.envelope.getBytes();
@@ -408,14 +411,22 @@ void WorkerPool::onReceivedWorkerMessage(std::vector<zmq::message_t> &frames)
 
 void WorkerPool::dispatchRequests()
 {
+    // a request of STICKY_KEY waits for its own worker, the others behind it may go first
+    const bool sticky = this->workerSelector.getSelectionStrategyType()
+                        == WorkerSelector::SelectionStrategyType::STICKY_KEY;
+
     // pass the requests in their order to the workers with credit
     size_t queueIndex = 0;
     while (queueIndex < this->queuedRequests.size()) {
         // request needs a worker with credit
         size_t selectorIndex = 0;
         if (!this->workerSelector.select(this->queuedRequests.at(queueIndex).key, selectorIndex)) {
-            // without credit no worker takes any request
-            return;
+            // without credit no worker takes any request, except for the keys of other workers
+            if (!sticky) {
+                return;
+            }
+            ++queueIndex;
+            continue;
         }
 
         // take the request out of the queue

@@ -20,6 +20,7 @@
 #include "../../transport/include/GenericWorker.h"
 #include "../../transport/include/Reactor.h"
 #include "../../transport/include/Socket.h"
+#include "../../transport/include/SocketOptions.h"
 #include "../include/RouterServer.h"
 #include "../include/ServerHandler.h"
 #include "../include/WorkerSelector.h"
@@ -37,7 +38,7 @@ struct QueuedRequest
     std::vector<uint8_t> routingId;     // routing id of the client
     std::vector<uint8_t> envelopeBytes; // envelope of the request
     std::string userId;                 // user id that ZAP gave the client
-    uint64_t key = 0;                   // key of the selection, the request id of the request
+    uint64_t key = 0;                   // key of STICKY_KEY, the request id of the request
 };
 
 class PoolWorker final : public GenericWorker::GenericWorker
@@ -102,15 +103,18 @@ public:
      * The handler runs in several worker threads at once and must be safe for that.
      * The handler answers at once, a worker turns DECODED with an empty response into an error response.
      * Requests wait in the broker up to the maximum pending requests of Settings, later ones get BUSY.
+     * The frontend options reach the socket of the clients, such as the CURVE server keys and the limits (added in L064).
      */
-    explicit WorkerPool(Context::Context &context,
-                        const Clock::Clock &clock,
-                        std::string_view name,
-                        netcom::ServerHandler::ServerHandler &serverHandler,
-                        const std::string &frontendEndpoint,
-                        size_t workerCount,
-                        WorkerSelector::SelectionStrategyType selectionStrategyType,
-                        uint32_t seed);
+    explicit WorkerPool(
+        Context::Context &context,
+        const Clock::Clock &clock,
+        std::string_view name,
+        netcom::ServerHandler::ServerHandler &serverHandler,
+        const std::string &frontendEndpoint,
+        size_t workerCount,
+        WorkerSelector::SelectionStrategyType selectionStrategyType,
+        uint32_t seed,
+        const SocketOptions::SocketOptions &frontendOptions = SocketOptions::SocketOptions());
     ~WorkerPool() final;
 
     // delete copy constructor and copy assignment operator
@@ -173,6 +177,7 @@ private:
 private:
     netcom::ServerHandler::ServerHandler &serverHandler;  // reference for server handler
     const std::string frontendEndpoint;                   // endpoint of the frontend
+    const SocketOptions::SocketOptions frontendOptions;   // options of the frontend socket
     const std::string backendEndpoint;                    // inproc endpoint of the backend
     const size_t workerCount;                             // number of workers
     RouterServer::RouterServer routerServer;              // frontend of the clients
