@@ -527,6 +527,9 @@ endfunction()
 if (NETCOM_BUILD_BINARIES)
     # create command line tool executable
     add_program(cli common)
+
+    # create admin executable of the ledger
+    add_program(ledger_admin ledger ${PROJECT_NAME}_ledger_lib ${PROJECT_NAME}_sqlite_lib)
 endif()
 
 # function to create a fuzz executable from fuzz/fuzz_SOURCE.cpp and extra sources
