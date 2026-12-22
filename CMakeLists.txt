@@ -1169,6 +1169,13 @@ if (NETCOM_BUILD_TESTS)
             tests/test_DraftNorm.cpp
         )
     endif()
+
+    # the VMCI and TIPC tests are built only in the VMCI test build
+    if (NETCOM_HAVE_VMCI)
+        target_sources(${PROJECT_NAME}_test PRIVATE
+            tests/test_TransportVm.cpp
+        )
+    endif()
 endif()
 
 # copy the golden files of the tests next to the test executable
