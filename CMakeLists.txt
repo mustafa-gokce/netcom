@@ -891,6 +891,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_ReplayRecorder.cpp
         tests/test_Room.cpp
         tests/test_RoomServer.cpp
+        tests/test_ArenaCheats.cpp
         tests/test_ArenaView.cpp
         tests/test_PlayerClient.cpp
         tests/test_BotClient.cpp
