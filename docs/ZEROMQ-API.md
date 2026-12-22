@@ -3,6 +3,10 @@
 One row for each stable and deprecated item of `zmq.h` (libzmq 4.3.5) and of cppzmq 4.11.0 (`zmq.hpp`, `zmq_addon.hpp`).
 Every stable row names the Catch2 tag of the tests that use the item, the lecture that teaches it and the example that shows it.
 The checker `tools/check_api_coverage.py` reads this file; draft items are not covered here.
+From L111 on, the section "Draft API" adds the draft items that Part IV teaches, each tested by a
+`tests/test_Draft*.cpp` file that builds only with the draft API of libzmq.
+From L143 on, it has a row for every name that `zmq.h` declares only with the draft API, the sockets and message
+calls of L107 included (`tools/check_api_coverage.py --complete-draft`).
 
 ## Version, capabilities, errors, Z85, CURVE keys, atomic counters, stopwatch, threads
 
