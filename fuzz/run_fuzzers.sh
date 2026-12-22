@@ -9,8 +9,9 @@
 # compilers; CMakeLists.txt creates the netcom_fuzz_<target> executables only with these flags.
 # Each fuzzer starts from its own copy of fuzz/corpus/<target> in the build directory, or from nothing when the
 # target has no corpus; the inputs of its findings land in the findings directory of the build directory.
+# Fuzz sources named on the command line, such as fuzz_LedgerMessages, run alone; without a name every one runs.
 #
-# usage: fuzz/run_fuzzers.sh [--build-dir DIR] [--seconds N]
+# usage: fuzz/run_fuzzers.sh [--build-dir DIR] [--seconds N] [fuzz_<Name> ...]
 #
 
 set -euo pipefail
@@ -27,24 +28,37 @@ readonly JOBS="${JOBS:-${CMAKE_BUILD_PARALLEL_LEVEL:-$(nproc)}}"
 
 # print the usage text
 print_usage() {
-    echo "usage: fuzz/run_fuzzers.sh [--build-dir DIR] [--seconds N]"
+    echo "usage: fuzz/run_fuzzers.sh [--build-dir DIR] [--seconds N] [fuzz_<Name> ...]"
     echo "  --build-dir DIR  build directory (default ${BUILD_DIRECTORY})"
     echo "  --seconds N      run time of each fuzzer in seconds (default ${FUZZ_SECONDS})"
+    echo "  fuzz_<Name>      fuzz source to run without its .cpp, such as fuzz_LedgerMessages (default every source)"
     echo "  CC and CXX select the Clang compilers (default ${C_COMPILER} and ${COMPILER})"
     echo "  JOBS sets the build jobs (default ${JOBS}: CMAKE_BUILD_PARALLEL_LEVEL, else the processor count)"
 }
 
 # parse the arguments
+SELECTED_SOURCES=()
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --build-dir) BUILD_DIRECTORY="$2"; shift 2 ;;
         --seconds) FUZZ_SECONDS="$2"; shift 2 ;;
         --help) print_usage; exit 0 ;;
-        *) echo "unknown option: $1" >&2; print_usage >&2; exit 64 ;;
+        -*) echo "unknown option: $1" >&2; print_usage >&2; exit 64 ;;
+        *) SELECTED_SOURCES+=("$1"); shift ;;
     esac
 done
 readonly BUILD_DIRECTORY
 readonly FUZZ_SECONDS
+readonly SELECTED_SOURCES
+
+# every named fuzz source must exist
+for selected_source in "${SELECTED_SOURCES[@]}"; do
+    if [[ ! -e "${SOURCE_DIRECTORY}/fuzz/${selected_source}.cpp" ]]; then
+        echo "unknown fuzz source: ${selected_source}, fuzz/${selected_source}.cpp does not exist" >&2
+        print_usage >&2
+        exit 64
+    fi
+done
 
 # configure the fuzz executables only, with the fuzzer flags on C and C++
 cmake -S "${SOURCE_DIRECTORY}" -B "${BUILD_DIRECTORY}" -DCMAKE_BUILD_TYPE=Debug \
@@ -61,6 +75,11 @@ fuzzer_count=0
 for source_file in "${SOURCE_DIRECTORY}"/fuzz/fuzz_*.cpp; do
     # skip the pattern itself when there is no fuzz target yet
     if [[ ! -e "${source_file}" ]]; then
+        continue
+    fi
+
+    # skip a source that the command line did not name
+    if [[ ${#SELECTED_SOURCES[@]} -gt 0 && " ${SELECTED_SOURCES[*]} " != *" $(basename "${source_file}" .cpp) "* ]]; then
         continue
     fi
 
