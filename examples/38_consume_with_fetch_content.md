@@ -40,7 +40,7 @@ Copy `CMakeLists.txt` and `main.cpp` of this directory into `my_tool/`. The incl
 Open `examples/38_consume_with_fetch_content/CMakeLists.txt`.
 
 - `set(NETCOM_GIT_REPOSITORY ...)` and `set(NETCOM_GIT_TAG v1.0.0)` stand above the banner: the tag is the pin of this project, the release 1.0 of netcom.
-- `FetchContent_Declare(netcom ...)` names the repository and the tag. `GIT_SHALLOW ON` clones only the commit of the tag. `GIT_SUBMODULES "dep/libsodium-cmake;dep/libzmq;dep/cppzmq;dep/msgpack-c"` clones the four submodules that the libraries build from, recursively, so libsodium inside `dep/libsodium-cmake` comes too. `dep/Catch2` is left out: it is for the tests of netcom, which a subproject does not build.
+- `FetchContent_Declare(netcom ...)` names the repository and the tag. `GIT_SHALLOW ON` clones only the commit of the tag. `GIT_SUBMODULES "dep/libsodium-cmake;dep/libzmq;dep/cppzmq;dep/msgpack-c"` clones the four submodules that the libraries build from, recursively, so libsodium inside `dep/libsodium-cmake` comes too. `dep/Catch2` and `dep/sqlite-amalgamation` are left out: they are for the tests and the case studies of netcom, which a subproject does not build.
 - `FetchContent_MakeAvailable(netcom)` clones the tag, or takes the checkout of `FETCHCONTENT_SOURCE_DIR_NETCOM`, and adds it with `add_subdirectory`. netcom then builds as a subproject, without its tests, its programs and its warning flags, as in example 37.
 - `target_link_libraries` links six targets, all `PRIVATE`: the five of example 37 and `netcom::security`, the library of `CurveKeys`. libsodium and its header `<sodium.h>` reach the program through `netcom::settings`, so the program links no `netcom::sodium`.
 
