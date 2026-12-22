@@ -870,6 +870,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_World.cpp
         tests/test_TickClock.cpp
         tests/test_InputQueue.cpp
+        tests/test_SnapshotBuilder.cpp
         tests/test_Room.cpp
         tests/test_RoomServer.cpp
     )
