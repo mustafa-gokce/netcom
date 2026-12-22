@@ -812,6 +812,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_RecordingIndex.cpp
         tests/test_Recorder.cpp
         tests/test_Replayer.cpp
+        tests/test_AlertRules.cpp
     )
     target_compile_definitions(${PROJECT_NAME}_test PRIVATE
         NETCOM_TEST_EXPECTED_DRAFT=$<BOOL:${LET_USE_DRAFT_API}>
