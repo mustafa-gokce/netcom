@@ -733,6 +733,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_BrokerLiveness.cpp
         tests/test_Worker.cpp
         tests/test_JobClient.cpp
+        tests/test_JobqLargeResult.cpp
         tests/test_JobqApplication.cpp
     )
     target_compile_definitions(${PROJECT_NAME}_test PRIVATE
