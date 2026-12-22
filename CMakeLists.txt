@@ -595,6 +595,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_CliApplication.cpp
 
         tests/test_LedgerDefinitions.cpp
+        tests/test_Money.cpp
         tests/test_AccountBook.cpp
     )
     target_compile_definitions(${PROJECT_NAME}_test PRIVATE
