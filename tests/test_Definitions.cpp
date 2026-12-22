@@ -40,6 +40,9 @@ TEST_CASE_METHOD(TestDefinitions,
     REQUIRE(Definitions::fromSocketType(Definitions::SocketType::XPUB) == "XPUB");
     REQUIRE(Definitions::fromSocketType(Definitions::SocketType::XSUB) == "XSUB");
     REQUIRE(Definitions::fromSocketType(Definitions::SocketType::STREAM) == "STREAM");
+    REQUIRE(Definitions::fromSocketType(Definitions::SocketType::RADIO) == "RADIO");
+    REQUIRE(Definitions::fromSocketType(Definitions::SocketType::DISH) == "DISH");
+    REQUIRE(Definitions::fromSocketType(Definitions::SocketType::DGRAM) == "DGRAM");
 
     // check a value outside the enum
     REQUIRE(Definitions::fromSocketType(static_cast<Definitions::SocketType>(0xFF)) == "UNKNOWN");
@@ -63,6 +66,9 @@ TEST_CASE_METHOD(TestDefinitions,
     REQUIRE(Definitions::toSocketType("XPUB") == Definitions::SocketType::XPUB);
     REQUIRE(Definitions::toSocketType("XSUB") == Definitions::SocketType::XSUB);
     REQUIRE(Definitions::toSocketType("STREAM") == Definitions::SocketType::STREAM);
+    REQUIRE(Definitions::toSocketType("RADIO") == Definitions::SocketType::RADIO);
+    REQUIRE(Definitions::toSocketType("DISH") == Definitions::SocketType::DISH);
+    REQUIRE(Definitions::toSocketType("DGRAM") == Definitions::SocketType::DGRAM);
 
     // check texts that name no value
     REQUIRE(Definitions::toSocketType("") == Definitions::SocketType::UNKNOWN);
@@ -79,6 +85,14 @@ TEST_CASE_METHOD(TestDefinitions,
     REQUIRE(Definitions::fromTransportType(Definitions::TransportType::INPROC) == "INPROC");
     REQUIRE(Definitions::fromTransportType(Definitions::TransportType::TCP) == "TCP");
     REQUIRE(Definitions::fromTransportType(Definitions::TransportType::IPC) == "IPC");
+    REQUIRE(Definitions::fromTransportType(Definitions::TransportType::UDP) == "UDP");
+    REQUIRE(Definitions::fromTransportType(Definitions::TransportType::PGM) == "PGM");
+    REQUIRE(Definitions::fromTransportType(Definitions::TransportType::EPGM) == "EPGM");
+    REQUIRE(Definitions::fromTransportType(Definitions::TransportType::NORM) == "NORM");
+    REQUIRE(Definitions::fromTransportType(Definitions::TransportType::WS) == "WS");
+    REQUIRE(Definitions::fromTransportType(Definitions::TransportType::WSS) == "WSS");
+    REQUIRE(Definitions::fromTransportType(Definitions::TransportType::TIPC) == "TIPC");
+    REQUIRE(Definitions::fromTransportType(Definitions::TransportType::VMCI) == "VMCI");
 
     // check a value outside the enum
     REQUIRE(Definitions::fromTransportType(static_cast<Definitions::TransportType>(0xFF))
@@ -94,11 +108,46 @@ TEST_CASE_METHOD(TestDefinitions,
     REQUIRE(Definitions::toTransportType("INPROC") == Definitions::TransportType::INPROC);
     REQUIRE(Definitions::toTransportType("TCP") == Definitions::TransportType::TCP);
     REQUIRE(Definitions::toTransportType("IPC") == Definitions::TransportType::IPC);
+    REQUIRE(Definitions::toTransportType("UDP") == Definitions::TransportType::UDP);
+    REQUIRE(Definitions::toTransportType("PGM") == Definitions::TransportType::PGM);
+    REQUIRE(Definitions::toTransportType("EPGM") == Definitions::TransportType::EPGM);
+    REQUIRE(Definitions::toTransportType("NORM") == Definitions::TransportType::NORM);
+    REQUIRE(Definitions::toTransportType("WS") == Definitions::TransportType::WS);
+    REQUIRE(Definitions::toTransportType("WSS") == Definitions::TransportType::WSS);
+    REQUIRE(Definitions::toTransportType("TIPC") == Definitions::TransportType::TIPC);
+    REQUIRE(Definitions::toTransportType("VMCI") == Definitions::TransportType::VMCI);
 
     // check texts that name no value
     REQUIRE(Definitions::toTransportType("") == Definitions::TransportType::UNKNOWN);
     REQUIRE(Definitions::toTransportType("inproc") == Definitions::TransportType::UNKNOWN);
     REQUIRE(Definitions::toTransportType("INPROC ") == Definitions::TransportType::UNKNOWN);
+}
+
+TEST_CASE_METHOD(TestDefinitions,
+                 "Transport types of every libzmq transport follow the first three in order",
+                 "[Definitions][testTransportTypeValues]")
+{
+    // check that the values of the first three stay and the others follow them
+    REQUIRE(static_cast<uint8_t>(Definitions::TransportType::IPC) == 3);
+    REQUIRE(static_cast<uint8_t>(Definitions::TransportType::UDP) == 4);
+    REQUIRE(static_cast<uint8_t>(Definitions::TransportType::PGM) == 5);
+    REQUIRE(static_cast<uint8_t>(Definitions::TransportType::EPGM) == 6);
+    REQUIRE(static_cast<uint8_t>(Definitions::TransportType::NORM) == 7);
+    REQUIRE(static_cast<uint8_t>(Definitions::TransportType::WS) == 8);
+    REQUIRE(static_cast<uint8_t>(Definitions::TransportType::WSS) == 9);
+    REQUIRE(static_cast<uint8_t>(Definitions::TransportType::TIPC) == 10);
+    REQUIRE(static_cast<uint8_t>(Definitions::TransportType::VMCI) == 11);
+}
+
+TEST_CASE_METHOD(TestDefinitions,
+                 "Socket types of the draft sockets of udp follow the stable socket types in order",
+                 "[Definitions][testSocketTypeValues]")
+{
+    // check that the last stable value stays and the draft sockets of udp follow it
+    REQUIRE(static_cast<uint8_t>(Definitions::SocketType::STREAM) == 12);
+    REQUIRE(static_cast<uint8_t>(Definitions::SocketType::RADIO) == 13);
+    REQUIRE(static_cast<uint8_t>(Definitions::SocketType::DISH) == 14);
+    REQUIRE(static_cast<uint8_t>(Definitions::SocketType::DGRAM) == 15);
 }
 
 TEST_CASE_METHOD(TestDefinitions,
