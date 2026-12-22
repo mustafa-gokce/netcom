@@ -520,6 +520,13 @@ target_link_libraries(${PROJECT_NAME}_patterns_lib PRIVATE
     ${PROJECT_NAME}_security_lib
 )
 
+# the last value cache of the draft API exists in the draft API build only
+if (LET_USE_DRAFT_API)
+    target_sources(${PROJECT_NAME}_patterns_lib PRIVATE
+        patterns/include/ManualLastValueCache.h patterns/src/ManualLastValueCache.cpp
+    )
+endif()
+
 # create interface library of the module libraries
 add_library(${PROJECT_NAME}_modules INTERFACE)
 target_link_libraries(${PROJECT_NAME}_modules INTERFACE
