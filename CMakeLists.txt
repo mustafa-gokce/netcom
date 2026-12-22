@@ -621,6 +621,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_LedgerDefinitions.cpp
         tests/test_Money.cpp
         tests/test_AccountBook.cpp
+        tests/test_LedgerDatabase.cpp
     )
     target_compile_definitions(${PROJECT_NAME}_test PRIVATE
         NETCOM_TEST_EXPECTED_DRAFT=$<BOOL:${LET_USE_DRAFT_API}>
