@@ -427,6 +427,7 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
         apps/ledger/include/LedgerAccess.h apps/ledger/src/LedgerAccess.cpp
         apps/ledger/include/ResponseCollector.h apps/ledger/src/ResponseCollector.cpp
         apps/ledger/include/AuditPublisher.h apps/ledger/src/AuditPublisher.cpp
+        apps/ledger/include/LedgerClient.h apps/ledger/src/LedgerClient.cpp
         apps/ledger/include/ClearingSaga.h apps/ledger/src/ClearingSaga.cpp
         apps/ledger/include/LedgerAdmin.h apps/ledger/src/LedgerAdmin.cpp
     )
