@@ -877,6 +877,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_TickClock.cpp
         tests/test_InputQueue.cpp
         tests/test_SnapshotBuilder.cpp
+        tests/test_ReplayRecorder.cpp
         tests/test_Room.cpp
         tests/test_RoomServer.cpp
         tests/test_ArenaView.cpp
