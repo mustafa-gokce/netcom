@@ -716,6 +716,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_LedgerAdmin.cpp
 
         tests/test_JobqDefinitions.cpp
+        tests/test_JobqMessages.cpp
         tests/test_JobTable.cpp
         tests/test_Broker.cpp
         tests/test_JobClient.cpp
