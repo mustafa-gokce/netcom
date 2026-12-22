@@ -60,9 +60,12 @@ $SERVER = Join-Path $BUILD_DIRECTORY "netcom_ledger_server$EXECUTABLE_SUFFIX"
 $CLIENT = Join-Path $BUILD_DIRECTORY "netcom_ledger_client$EXECUTABLE_SUFFIX"
 $CLEARING = Join-Path $BUILD_DIRECTORY "netcom_ledger_clearing$EXECUTABLE_SUFFIX"
 $CLI = Join-Path $BUILD_DIRECTORY "netcom_cli$EXECUTABLE_SUFFIX"
+$BROKER = Join-Path $BUILD_DIRECTORY "netcom_jobq_broker$EXECUTABLE_SUFFIX"
+$WORKER = Join-Path $BUILD_DIRECTORY "netcom_jobq_worker$EXECUTABLE_SUFFIX"
+$JOB_CLIENT = Join-Path $BUILD_DIRECTORY "netcom_jobq_client$EXECUTABLE_SUFFIX"
 $WILDCARD = 'tcp://127.0.0.1:*'
 $ACCOUNT = 'hostile-main'
-foreach ($program in @($SERVER, $CLIENT, $CLEARING, $CLI)) {
+foreach ($program in @($SERVER, $CLIENT, $CLEARING, $CLI, $BROKER, $WORKER, $JOB_CLIENT)) {
     if (-not (Test-Path $program)) {
         [Console]::Error.WriteLine("$program is not built")
         exit 1
@@ -347,10 +350,49 @@ try {
         }
     }
 
+    # the job broker with one echo worker (L082), a valid client gets the result of one job
+    $null = start_program $BROKER @('--name', 'hostile', '--clients', $WILDCARD, '--workers', $WILDCARD,
+                                    '--statistics', $WILDCARD, '--control', $WILDCARD) 'broker'
+    $brokerClients = get_started 'broker' 'Broker' 1
+    $brokerWorkers = get_started 'broker' 'BrokerWorkers' 1
+    $brokerStatistics = get_started 'broker' 'BrokerStatistics' 1
+    $brokerControl = get_started 'broker' 'ControlServer' 1
+    if ((-not $brokerClients) -or (-not $brokerWorkers) -or (-not $brokerStatistics) -or (-not $brokerControl)) {
+        [Console]::Error.WriteLine('the job broker did not start')
+        exit 1
+    }
+    $null = start_program $WORKER @('--service', 'echo', '--name', 'hostile-worker', '--brokers', $brokerWorkers,
+                                    '--control', $WILDCARD) 'worker'
+    $workerControl = get_started 'worker' 'ControlServer' 1
+    if (-not $workerControl) {
+        [Console]::Error.WriteLine('the job worker did not start')
+        exit 1
+    }
+    $jobFile = Join-Path $WORK_DIRECTORY 'job.txt'
+    Set-Content -Path $jobFile -Value 'a job of the hostile peer test'
+
+    # check that the broker runs the next job of a valid client and that both control endpoints answer
+    $checkJobq = {
+        $exitCode = run_program $JOB_CLIENT @('--name', 'hostile-client', '--brokers', $brokerClients, '--timeout', '20000',
+                                              'submit', 'echo', $jobFile)
+        return ($exitCode -eq 0 -and $script:out -match '(?m)^result of job ' -and (check_control $brokerControl) -and
+                (check_control $workerControl))
+    }
+    report 'valid client of the job broker' (& $checkJobq)
+    attack_ports $checkJobq ([ordered]@{
+        'client port of the job broker' = $brokerClients
+        'worker port of the job broker' = $brokerWorkers
+        'statistics feed of the job broker' = $brokerStatistics
+        'control port of the job broker' = $brokerControl
+        'control port of the job worker' = $workerControl
+    })
+    Start-Sleep -Seconds 1
+    report 'the job broker counts the frames of a ZMTP 1.0 peer as malformed' ((get_statistic $brokerControl 'malformed') -ge 1)
+
     # the servers of every study still run after all attacks: two shards, the clearing service, the broker, its worker,
     # the proxy, the lobby and the room node
     $running = @($startedProcesses | Where-Object { -not $_.HasExited -and $_.Id -ne 0 })
-    report 'the programs run after all attacks' ($running.Count -ge 3)
+    report 'the programs run after all attacks' ($running.Count -ge 5)
 } finally {
     $startedProcesses | ForEach-Object { if (-not $_.HasExited) { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue } }
     Remove-Item -Recurse -Force $WORK_DIRECTORY -ErrorAction SilentlyContinue
