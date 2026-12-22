@@ -732,6 +732,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_BrokerJournal.cpp
         tests/test_Broker.cpp
         tests/test_BrokerLiveness.cpp
+        tests/test_BrokerSecurity.cpp
         tests/test_Worker.cpp
         tests/test_JobClient.cpp
         tests/test_JobqLargeResult.cpp
