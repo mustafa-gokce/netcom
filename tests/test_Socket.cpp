@@ -1661,3 +1661,66 @@ TEST_CASE_METHOD(TestSocket,
     REQUIRE(frames.size() == static_cast<size_t>(1));
     REQUIRE(frames.at(0).size() == Settings::MaximumMessageSize);
 }
+
+TEST_CASE_METHOD(TestSocket,
+                 "Draft option opens in a draft API build and is refused in a stable build",
+                 "[Socket][testDraftOptions]")
+{
+    // the stable hops apply in every build
+    SocketOptions::SocketOptions socketOptions;
+    socketOptions.multicastHops = 3;
+    Socket::Socket hopsSocket(*context, Definitions::SocketType::PUB, "hops");
+    REQUIRE(hopsSocket.open(socketOptions) == Definitions::SocketStatusType::OPENED);
+    int hops = 0;
+    size_t hopsSize = sizeof(hops);
+    REQUIRE(zmq_getsockopt(hopsSocket.getHandle(), ZMQ_MULTICAST_HOPS, &hops, &hopsSize) == 0);
+    REQUIRE(hops == 3);
+
+    // the loop is a draft option, a stable build can not turn it off
+    socketOptions.multicastLoop = false;
+    Socket::Socket loopSocket(*context, Definitions::SocketType::PUB, "loop");
+    const Definitions::SocketStatusType expectedStatusType
+        = static_cast<bool>(NETCOM_TEST_EXPECTED_DRAFT)
+              ? Definitions::SocketStatusType::OPENED
+              : Definitions::SocketStatusType::OPTION_FAILED;
+    REQUIRE(loopSocket.open(socketOptions) == expectedStatusType);
+
+    // the presence options of a ROUTER are draft options too, a stable zmq.h does not name their values
+    static constexpr int notifyConnect = 1;
+    static constexpr int reconnectStopConnectionRefused = 1;
+    SocketOptions::SocketOptions presenceOptions;
+    presenceOptions.routerNotify = notifyConnect;
+    presenceOptions.helloMessage = {'h', 'i'};
+    presenceOptions.disconnectMessage = {'b', 'y', 'e'};
+    presenceOptions.reconnectStop = reconnectStopConnectionRefused;
+    Socket::Socket presenceSocket(*context, Definitions::SocketType::ROUTER, "presence");
+    REQUIRE(presenceSocket.open(presenceOptions) == expectedStatusType);
+
+    // the subscription options of an XPUB and an XSUB need the draft API as well
+    SocketOptions::SocketOptions publisherOptions;
+    publisherOptions.xpubManualLastValue = true;
+    publisherOptions.onlyFirstSubscribe = true;
+    Socket::Socket publisherSocket(*context, Definitions::SocketType::XPUB, "last-value");
+    REQUIRE(publisherSocket.open(publisherOptions) == expectedStatusType);
+    SocketOptions::SocketOptions subscriberOptions;
+    subscriberOptions.xsubVerboseUnsubscribe = true;
+    Socket::Socket subscriberSocket(*context, Definitions::SocketType::XSUB, "verbose-cancels");
+    REQUIRE(subscriberSocket.open(subscriberOptions) == expectedStatusType);
+}
+
+TEST_CASE_METHOD(
+    TestSocket,
+    "Draft socket types of udp open in a draft API build and are refused in a stable build",
+    "[Socket][testDraftSocketTypes]")
+{
+    // a stable libzmq 4.3.5 creates them all the same, so netcom refuses them as an unknown socket type
+    const Definitions::SocketStatusType expectedStatusType
+        = static_cast<bool>(NETCOM_TEST_EXPECTED_DRAFT) ? Definitions::SocketStatusType::OPENED
+                                                        : Definitions::SocketStatusType::UNKNOWN;
+    Socket::Socket radioSocket(*context, Definitions::SocketType::RADIO, "radio");
+    Socket::Socket dishSocket(*context, Definitions::SocketType::DISH, "dish");
+    Socket::Socket datagramSocket(*context, Definitions::SocketType::DGRAM, "datagram");
+    REQUIRE(radioSocket.open(SocketOptions::SocketOptions()) == expectedStatusType);
+    REQUIRE(dishSocket.open(SocketOptions::SocketOptions()) == expectedStatusType);
+    REQUIRE(datagramSocket.open(SocketOptions::SocketOptions()) == expectedStatusType);
+}
