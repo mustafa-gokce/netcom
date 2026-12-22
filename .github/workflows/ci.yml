@@ -665,7 +665,7 @@ jobs:
             echo "skipped: docs/ZEROMQ-API.md and docs/MESSAGEPACK-API.md do not exist yet"
             exit 0
           fi
-          python3 tools/check_api_coverage.py --complete
+          python3 tools/check_api_coverage.py --complete --complete-draft --complete-msgpack
       - name: Show the help of every tool
         run: |
           shopt -s nullglob
