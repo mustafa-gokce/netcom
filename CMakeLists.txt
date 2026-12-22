@@ -833,6 +833,12 @@ if (NETCOM_BUILD_BINARIES AND LET_USE_DRAFT_API)
     add_program(arena_lanview arena ${PROJECT_NAME}_arena_lib)
 endif()
 
+# create the program of the plant floor, only in the PGM test build
+if (NETCOM_BUILD_BINARIES AND NETCOM_HAVE_PGM)
+    # create fleet floor relay and panel program executable
+    add_program(fleet_floor fleet ${PROJECT_NAME}_fleet_lib)
+endif()
+
 # function to create a fuzz executable from fuzz/fuzz_SOURCE.cpp and extra sources
 function(add_fuzzer NAME SOURCE)
     # create the executable of the fuzzer
