@@ -566,6 +566,7 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
     if (LET_USE_DRAFT_API)
         target_sources(${PROJECT_NAME}_arena_lib PRIVATE
             apps/arena/include/LanFeed.h apps/arena/src/LanFeed.cpp
+            apps/arena/include/LanViewer.h apps/arena/src/LanViewer.cpp
         )
     endif()
 endif()
