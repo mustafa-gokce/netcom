@@ -21,10 +21,13 @@
 #include "../message/include/Envelope.h"
 #include "../patterns/include/WorkerPool.h"
 #include "../patterns/include/WorkerSelector.h"
+#include "../security/include/CurveKeyPair.h"
+#include "../security/include/CurveKeys.h"
 #include "../tests/MockClock.h"
 #include "../tests/TestSupport.h"
 #include "../transport/include/Context.h"
 #include "../transport/include/Socket.h"
+#include "../transport/include/SocketOptions.h"
 
 using namespace std::chrono_literals;
 using namespace netcom;
@@ -58,6 +61,7 @@ public:
         , arrivedCount(0)
         , threadIds()
         , threadsOfRequests()
+        , requestIds()
         , userIds()
     {}
     ~MockPoolHandler() final = default;
@@ -85,6 +89,7 @@ public:
             ++this->arrivedCount;
             this->threadIds.insert(std::this_thread::get_id());
             this->threadsOfRequests[peerRequest.envelope.getRequestId()] = std::this_thread::get_id();
+            this->requestIds.push_back(peerRequest.envelope.getRequestId());
             this->userIds.push_back(peerRequest.userId);
             this->gateCondition.wait_for(locker, Settings::TEST_WAIT_TIMEOUT_MSEC, [this]() {
                 return !this->gateClosed;
@@ -185,6 +190,16 @@ public:
     }
 
     /*
+     * Get the request ids in the order of their arrival.
+     */
+    [[nodiscard]] std::vector<uint64_t> getRequestIds() const
+    {
+        // expose a copy under the lock
+        const std::lock_guard<std::mutex> locker(this->lock);
+        return this->requestIds;
+    }
+
+    /*
      * Get the user ids in the order of the arrival.
      */
     [[nodiscard]] std::vector<std::string> getUserIds() const
@@ -204,6 +219,7 @@ private:
     size_t arrivedCount;                                   // requests that reached the handler
     std::set<std::thread::id> threadIds;                   // threads that ran the handler
     std::map<uint64_t, std::thread::id> threadsOfRequests; // thread of every request id
+    std::vector<uint64_t> requestIds;                      // request ids in their order
     std::vector<std::string> userIds;                      // user ids in their order
 };
 
@@ -242,10 +258,12 @@ public:
     /*
      * Create a pool without starting it, the pool before it stops first.
      */
-    void createPool(const std::string &poolName,
-                    const size_t workerCount,
-                    const WorkerSelector::SelectionStrategyType selectionStrategyType,
-                    const std::string &frontendEndpoint)
+    void createPool(
+        const std::string &poolName,
+        const size_t workerCount,
+        const WorkerSelector::SelectionStrategyType selectionStrategyType,
+        const std::string &frontendEndpoint,
+        const SocketOptions::SocketOptions &frontendOptions = SocketOptions::SocketOptions())
     {
         // the pool before this one stops first
         this->workerPool.reset(nullptr);
@@ -258,7 +276,8 @@ public:
                                                           frontendEndpoint,
                                                           workerCount,
                                                           selectionStrategyType,
-                                                          TestSeed));
+                                                          TestSeed,
+                                                          frontendOptions));
     }
 
     /*
@@ -472,7 +491,10 @@ TEST_CASE_METHOD(TestWorkerPool,
     // every strategy of the selector
     const std::vector<WorkerSelector::SelectionStrategyType> strategies
         = {WorkerSelector::SelectionStrategyType::ROUND_ROBIN,
-           WorkerSelector::SelectionStrategyType::LEAST_RECENTLY_USED};
+           WorkerSelector::SelectionStrategyType::LEAST_RECENTLY_USED,
+           WorkerSelector::SelectionStrategyType::LEAST_LOADED,
+           WorkerSelector::SelectionStrategyType::POWER_OF_TWO_CHOICES,
+           WorkerSelector::SelectionStrategyType::STICKY_KEY};
     std::for_each(strategies.cbegin(),
                   strategies.cend(),
                   [this](const WorkerSelector::SelectionStrategyType selectionStrategyType) {
@@ -540,6 +562,67 @@ TEST_CASE_METHOD(
                       }
                       REQUIRE(workerPool->getAnsweredCounts() == std::vector<uint64_t>({5, 5, 5}));
                   });
+}
+
+TEST_CASE_METHOD(TestWorkerPool,
+                 "Sticky key sends a request id to its own worker",
+                 "[WorkerPool][testStickyKey]")
+{
+    // eight requests one after the other, the request id modulo four chooses the worker
+    startPool(4, WorkerSelector::SelectionStrategyType::STICKY_KEY);
+    Socket::Socket dealer(*context, Definitions::SocketType::DEALER, "dealer");
+    openClient(dealer);
+    serveOneRequestPerWorker(dealer, 4);
+    Envelope::Envelope response;
+    for (size_t count = 5; count <= 12; ++count) {
+        sendRequest(dealer, count);
+        REQUIRE(receiveEnvelope(dealer, response));
+    }
+
+    // every worker answered two more requests, and ids that differ by four ran in the same thread
+    REQUIRE(workerPool->getAnsweredCounts() == std::vector<uint64_t>({3, 3, 3, 3}));
+    for (uint64_t requestId = 1; requestId <= 4; ++requestId) {
+        CAPTURE(requestId);
+        REQUIRE(serverHandler.getThreadId(requestId) == serverHandler.getThreadId(requestId + 4));
+        REQUIRE(serverHandler.getThreadId(requestId) == serverHandler.getThreadId(requestId + 8));
+    }
+}
+
+TEST_CASE_METHOD(TestWorkerPool,
+                 "Sticky request that waits for its busy worker does not block the others",
+                 "[WorkerPool][testStickyHeadOfLine]")
+{
+    // two workers, requests 10 and 12 belong to the first one, request 11 to the second one
+    startPool(2, WorkerSelector::SelectionStrategyType::STICKY_KEY);
+    Socket::Socket dealer(*context, Definitions::SocketType::DEALER, "dealer");
+    openClient(dealer);
+    serveOneRequestPerWorker(dealer, 2);
+    const size_t firstArrivedCount = serverHandler.getArrivedCount();
+    serverHandler.closeGate();
+    sendRequest(dealer, 10);
+    REQUIRE(TestSupport::waitFor([this, firstArrivedCount]() {
+        return serverHandler.getArrivedCount() == firstArrivedCount + 1;
+    }));
+    sendRequest(dealer, 12);
+    sendRequest(dealer, 11);
+
+    // request 11 passes request 12, which waits for the worker of 10
+    REQUIRE(TestSupport::waitFor([this, firstArrivedCount]() {
+        return serverHandler.getArrivedCount() == firstArrivedCount + 2;
+    }));
+    const std::vector<uint64_t> requestIds = serverHandler.getRequestIds();
+    REQUIRE(requestIds.at(requestIds.size() - 2) == static_cast<uint64_t>(10));
+    REQUIRE(requestIds.back() == static_cast<uint64_t>(11));
+
+    // all three are answered once the gate opens
+    serverHandler.openGate();
+    Envelope::Envelope response;
+    std::set<uint64_t> answeredIds;
+    for (size_t count = 0; count < 3; ++count) {
+        REQUIRE(receiveEnvelope(dealer, response));
+        answeredIds.insert(response.getRequestId());
+    }
+    REQUIRE(answeredIds == std::set<uint64_t>({10, 11, 12}));
 }
 
 TEST_CASE_METHOD(TestWorkerPool,
@@ -672,6 +755,55 @@ TEST_CASE_METHOD(TestWorkerPool,
     sendRequest(dealer, 1);
     REQUIRE(receiveEnvelope(dealer, response));
     REQUIRE(response.getRequestId() == static_cast<uint64_t>(1));
+}
+
+TEST_CASE_METHOD(TestWorkerPool,
+                 "Many requests of several clients are all answered exactly once",
+                 "[WorkerPool][testLoad]")
+{
+    // three clients send forty requests each to four workers, in rounds that fit the places of the pool
+    startPool(4, WorkerSelector::SelectionStrategyType::LEAST_LOADED);
+    static constexpr size_t clientCount = 3;
+    static constexpr size_t requestsPerClient = 40;
+    const size_t requestsPerRound = std::max<size_t>(1,
+                                                     Settings::MaximumPendingRequests / clientCount);
+    std::vector<std::unique_ptr<Socket::Socket>> clients;
+    for (size_t index = 0; index < clientCount; ++index) {
+        clients.emplace_back(new Socket::Socket(*context,
+                                                Definitions::SocketType::DEALER,
+                                                "client" + std::to_string(index)));
+        openClient(*clients.back());
+    }
+    std::vector<std::set<uint64_t>> answeredIds(clientCount);
+    for (size_t sentCount = 0; sentCount < requestsPerClient; sentCount += requestsPerRound) {
+        // every client sends a round of requests, as many as the places of the pool allow
+        const size_t roundCount = std::min(requestsPerRound, requestsPerClient - sentCount);
+        for (size_t index = 0; index < clientCount; ++index) {
+            for (size_t count = 0; count < roundCount; ++count) {
+                sendRequest(*clients.at(index),
+                            1 + sentCount + count,
+                            {static_cast<uint8_t>(index)});
+            }
+        }
+
+        // each client gets its answers with its own body
+        for (size_t index = 0; index < clientCount; ++index) {
+            Envelope::Envelope response;
+            for (size_t count = 0; count < roundCount; ++count) {
+                REQUIRE(receiveEnvelope(*clients.at(index), response));
+                REQUIRE(response.getMessageType() == TestMessageType + 1);
+                REQUIRE(response.getBody() == std::vector<uint8_t>({static_cast<uint8_t>(index)}));
+                answeredIds.at(index).insert(response.getRequestId());
+            }
+        }
+    }
+
+    // every request was answered once
+    for (size_t index = 0; index < clientCount; ++index) {
+        REQUIRE(answeredIds.at(index).size() == requestsPerClient);
+    }
+    REQUIRE(serverHandler.getArrivedCount() == clientCount * requestsPerClient);
+    REQUIRE(getAnsweredSum() == clientCount * requestsPerClient);
 }
 
 TEST_CASE_METHOD(TestWorkerPool,
@@ -866,4 +998,46 @@ TEST_CASE_METHOD(TestWorkerPool,
             == Definitions::MessageStatusType::DECODED);
     REQUIRE_FALSE(getErrorStatus(response) == Definitions::MessageStatusType::UNKNOWN);
     REQUIRE(serverHandler.getArrivedCount() == static_cast<size_t>(2));
+}
+
+TEST_CASE_METHOD(TestWorkerPool,
+                 "Pool opens its frontend with the socket options of its owner",
+                 "[WorkerPool][testFrontendOptions]")
+{
+    // the frontend is a CURVE server, a client without the server key would fail its handshake
+    CurveKeyPair::CurveKeyPair serverPair;
+    CurveKeyPair::CurveKeyPair clientPair;
+    REQUIRE(CurveKeys::generate(serverPair) == CurveKeys::KeyStatusType::VALID);
+    REQUIRE(CurveKeys::generate(clientPair) == CurveKeys::KeyStatusType::VALID);
+    SocketOptions::SocketOptions frontendOptions;
+    frontendOptions.mechanismType = Definitions::MechanismType::CURVE;
+    frontendOptions.curveServer = true;
+    frontendOptions.curveSecretKey = serverPair.secretKey;
+    serverHandler.setMode(PoolHandlerModeType::ECHO);
+    createPool("curve",
+               2,
+               WorkerSelector::SelectionStrategyType::ROUND_ROBIN,
+               TestSupport::getWildcardEndpoint(),
+               frontendOptions);
+    REQUIRE(workerPool->start());
+
+    // a CURVE client that pins the server key gets its answer through a worker
+    SocketOptions::SocketOptions clientOptions;
+    clientOptions.mechanismType = Definitions::MechanismType::CURVE;
+    clientOptions.curvePublicKey = clientPair.publicKey;
+    clientOptions.curveSecretKey = clientPair.secretKey;
+    clientOptions.curveServerKey = serverPair.publicKey;
+    Socket::Socket client(*context, Definitions::SocketType::DEALER, "client");
+    REQUIRE(client.open(clientOptions) == Definitions::SocketStatusType::OPENED);
+    REQUIRE(client.connect(workerPool->getFrontendEndpoint())
+            == Definitions::SocketStatusType::CONNECTED);
+    sendRequest(client, 7, std::vector<uint8_t>({0x2A}));
+    Envelope::Envelope response;
+    REQUIRE(receiveEnvelope(client, response));
+    REQUIRE(response.getRequestId() == static_cast<uint64_t>(7));
+    REQUIRE(response.getBody() == std::vector<uint8_t>({0x2A}));
+    REQUIRE(getAnsweredSum() == static_cast<uint64_t>(1));
+
+    // close the client before the pool and the context
+    client.close();
 }
