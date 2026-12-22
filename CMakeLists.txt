@@ -448,6 +448,7 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
 
     # create jobq library of the job broker case study
     add_library(${PROJECT_NAME}_jobq_lib
+        apps/jobq/include/JobqSettings.h apps/jobq/src/JobqSettings.cpp
         apps/jobq/include/JobqDefinitions.h apps/jobq/src/JobqDefinitions.cpp
     )
     target_link_libraries(${PROJECT_NAME}_jobq_lib PRIVATE
