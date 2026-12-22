@@ -95,6 +95,41 @@ TEST_CASE_METHOD(TestCommandLine,
     REQUIRE(commandLine.getArguments() == std::vector<std::string>({"first.bin", "second.bin"}));
 }
 
+TEST_CASE_METHOD(TestCommandLine,
+                 "Text option splits at the commas without the empty items",
+                 "[CommandLine][testTextList]")
+{
+    // a list with an empty item and a trailing comma
+    REQUIRE(commandLine.parseArguments({"--name", "site1.,,site2.,"}, reason)
+            == CommandLine::ParseStatusType::PARSED);
+    REQUIRE(commandLine.getTextList("--name") == std::vector<std::string>({"site1.", "site2."}));
+
+    // an empty text and an unknown option give no item, the default gives one
+    REQUIRE(commandLine.parseArguments({"--name", ""}, reason)
+            == CommandLine::ParseStatusType::PARSED);
+    REQUIRE(commandLine.getTextList("--name").empty());
+    REQUIRE(commandLine.getTextList("--unknown").empty());
+    REQUIRE(commandLine.parseArguments({}, reason) == CommandLine::ParseStatusType::PARSED);
+    REQUIRE(commandLine.getTextList("--name") == std::vector<std::string>({"demo"}));
+}
+
+TEST_CASE_METHOD(TestCommandLine,
+                 "Text that depends on other options holds until the option is given",
+                 "[CommandLine][testTextOr]")
+{
+    // an option that is not on the command line leaves the other text, its own default does not count
+    REQUIRE(commandLine.parseArguments({}, reason) == CommandLine::ParseStatusType::PARSED);
+    REQUIRE(commandLine.getTextOr("--name", "node2") == "node2");
+
+    // a text of the command line wins, also an empty one
+    REQUIRE(commandLine.parseArguments({"--name", "alpha"}, reason)
+            == CommandLine::ParseStatusType::PARSED);
+    REQUIRE(commandLine.getTextOr("--name", "node2") == "alpha");
+    REQUIRE(commandLine.parseArguments({"--name", ""}, reason)
+            == CommandLine::ParseStatusType::PARSED);
+    REQUIRE(commandLine.getTextOr("--name", "node2").empty());
+}
+
 TEST_CASE_METHOD(TestCommandLine, "Second parse forgets the first one", "[CommandLine][testReset]")
 {
     // parse a command line with values and then one without
