@@ -1,6 +1,7 @@
-"""Dissect ZMTP 3.0 and 3.1 traffic from the byte log of tools/hostile_relay.py.
+"""Dissect ZMTP 2.0, 3.0 and 3.1 traffic from the byte log of tools/hostile_relay.py.
 
     python3 tools/zmtp_dissect.py [LOG] [--connection N] [--direction c2s|s2c] [--hex] [--payload-limit N]
+    python3 tools/zmtp_dissect.py [LOG] --websocket [--connection N] [--direction c2s|s2c] [--payload-limit N]
     python3 tools/zmtp_dissect.py --self-test
 
 LOG is the file written by hostile_relay.py --bytes, - or an omitted argument reads standard input. Every line of the
@@ -20,13 +21,26 @@ The wire format is RFC 23 (ZMTP 3.0) and RFC 37 (ZMTP 3.1, which adds PING, PONG
     command body:        NAME-SIZE | NAME | DATA
     metadata property:   NAME-SIZE | NAME | VALUE-SIZE (4 bytes big-endian) | VALUE
 
-Both peers talk the lower version of their two greetings, so towards a ZMTP 3.0 peer a subscription is a message that
+A ZMTP 2.0 peer (RFC 15) sends a shorter greeting and no commands, its identity is the first frame:
+
+    greeting, 12 bytes:  FF | 8 padding bytes | 7F | REVISION 01 | SOCKET-TYPE
+    FLAGS bits:          0x01 MORE, 0x02 LONG
+
+libzmq 4.3.5 answers it with 12 bytes too, but with its own major version 3 in the place of the revision. Both peers
+talk the lower version of their two greetings, so towards a ZMTP 3.0 or 2.0 peer a subscription is a message that
 starts with 1 (subscribe) or 0 (cancel). The commands of the mechanisms NULL (RFC 23), PLAIN (RFC 24) and CURVE (RFC 25
 and RFC 26) are split into fields, the encrypted CURVE boxes are shown only by their length. After a CURVE handshake
 every frame is a MESSAGE that hides its flags (MORE, COMMAND) and its payload in the box, PING and PONG included. When
 the metadata of both peers names socket types that cannot talk to each other, a MISMATCH line says so, libzmq ends that
 handshake. The exit code is 1 when the log has a malformed line, or a stream shown (--connection, --direction) has a
-malformed greeting, frame or command, a version older than ZMTP 3.0 or an end inside a greeting or a frame.
+malformed greeting, frame or command, a version that is neither ZMTP 2.0 nor 3.x or an end inside a greeting or a frame.
+
+With --websocket every connection is a ws:// connection (RFC 6455 and ZWS 2.0, RFC 45): an HTTP upgrade request and
+its response instead of the greetings, then WebSocket frames, masked from the client. ZWS 2.0 puts one ZeroMQ frame
+into one binary WebSocket message whose first byte is the flag byte (0x01 MORE, 0x02 COMMAND); the frame or command
+behind it is shown as above. The subprotocol of the response names the mechanism: ZWS2.0/NULL runs the NULL handshake
+(READY), bare ZWS2.0 runs none and starts with one routing-id frame each way. libzmq 4.3.5 has no SUBSCRIBE command on
+ws, so a subscription is a message that starts with 1 (as on ZMTP 3.0), and its heartbeats are WebSocket PING and PONG.
 """
 
 import argparse
@@ -44,8 +58,18 @@ MINOR_OFFSET = 11
 MECHANISM_OFFSET = 12
 AS_SERVER_OFFSET = 32
 
-# the first major version with this frame layout
+# the greeting of ZMTP 2.0, RFC 15: the revision byte 1 in the place of the major version, then the socket type
+OLD_GREETING_SIZE = 12
+OLD_REVISION = 1
+SOCKET_TYPE_OFFSET = 11
+OLD_VERSION = (2, 0)
+
+# the first version with the greeting of 64 bytes and the first one with heartbeats and subscription commands
 FIRST_MAJOR_VERSION = 3
+FIRST_COMMAND_VERSION = (3, 1)
+
+# the socket types of a ZMTP 2.0 greeting by their number, libzmq also sends the last two, which RFC 15 does not list
+OLD_SOCKET_TYPES = ('PAIR', 'PUB', 'SUB', 'REQ', 'REP', 'DEALER', 'ROUTER', 'PULL', 'PUSH', 'XPUB', 'XSUB')
 
 # the characters of a mechanism name, RFC 23
 MECHANISM_CHARACTERS = frozenset(b'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.+')
@@ -100,8 +124,7 @@ MECHANISM_CURVE = 'CURVE'
 # the commands that carry the metadata in the clear, by mechanism
 METADATA_COMMANDS = {'NULL': ('READY',), MECHANISM_PLAIN: ('INITIATE', 'READY')}
 
-# the first minor version with heartbeats and subscription commands, and those commands
-FIRST_COMMAND_MINOR = 1
+# the commands that ZMTP 3.1 added
 ZMTP_3_1_COMMANDS = ('PING', 'PONG', 'SUBSCRIBE', 'CANCEL')
 
 # the metadata property that names the socket type, property names are case-insensitive
@@ -139,6 +162,29 @@ SERVER_TO_CLIENT = 's2c'
 DIRECTION_TEXT = {CLIENT_TO_SERVER: 'client>server', SERVER_TO_CLIENT: 'server>client'}
 OPPOSITE_DIRECTION = {CLIENT_TO_SERVER: SERVER_TO_CLIENT, SERVER_TO_CLIENT: CLIENT_TO_SERVER}
 
+# the end of an HTTP head, the longest head the dissector waits for, and the subprotocols of ZWS 2.0 by mechanism
+HTTP_HEAD_END = b'\r\n\r\n'
+MAXIMUM_HTTP_HEAD_SIZE = 8192
+ZWS_MECHANISMS = {'ZWS2.0': None, 'ZWS2.0/NULL': 'NULL', 'ZWS2.0/PLAIN': MECHANISM_PLAIN,
+                  'ZWS2.0/CURVE': MECHANISM_CURVE}
+
+# the bits of the first two bytes of a WebSocket frame, its size forms and the names of its opcodes, RFC 6455
+WEBSOCKET_FINAL = 0x80
+WEBSOCKET_OPCODE_MASK = 0x0F
+WEBSOCKET_MASKED = 0x80
+WEBSOCKET_SIZE_MASK = 0x7F
+WEBSOCKET_SIZE_16 = 126
+WEBSOCKET_SIZE_64 = 127
+WEBSOCKET_MASK_SIZE = 4
+WEBSOCKET_BINARY = 0x2
+WEBSOCKET_CONTINUATION = 0x0
+WEBSOCKET_OPCODES = {0x0: 'CONTINUATION', 0x1: 'TEXT', 0x2: 'BINARY', 0x8: 'CLOSE', 0x9: 'PING', 0xA: 'PONG'}
+
+# the flag bits of a ZWS 2.0 frame, the other bits are reserved; a ZWS frame has no LONG flag
+ZWS_FLAG_MORE = 0x01
+ZWS_FLAG_COMMAND = 0x02
+ZWS_FLAGS = ZWS_FLAG_MORE | ZWS_FLAG_COMMAND
+
 # default number of payload bytes printed for a message frame
 DEFAULT_PAYLOAD_LIMIT = 48
 
@@ -163,6 +209,34 @@ REQ_REP_CAPTURE = '''\
 1.0299 1 s2c 0100000c6563686f3a68656c6c6f2031
 1.0688 1 c2s 0100000768656c6c6f2032
 1.1195 1 s2c 0100000c6563686f3a68656c6c6f2032
+'''
+
+# the capture of a libzmq 4.3.5 REQ and the REP of examples/47_websocket.cpp --serve over ws:// through
+# hostile_relay.py --profile clean, two round trips, the times rounded to 0.1 ms; the client masks every frame
+WS_CAPTURE = (
+    '0.4627 1 c2s 474554202f6e6574636f6d20485454502f312e310d0a486f73743a203132372e302e302e310d0a557067726164653a207765'
+    '62736f636b65740d0a436f6e6e656374696f6e3a20557067726164650d0a5365632d576562536f636b65742d4b65793a2061'
+    '5a6738354648637350524b6c4f67714b522b4f6f773d3d0d0a5365632d576562536f636b65742d50726f746f636f6c3a205a'
+    '5753322e302f4e554c4c2c5a5753322e300d0a5365632d576562536f636b65742d56657273696f6e3a2031330d0a0d0a\n'
+    '0.4629 1 s2c 485454502f312e312031303120537769746368696e672050726f746f636f6c730d0a557067726164653a20776562736f636b'
+    '65740d0a436f6e6e656374696f6e3a20557067726164650d0a5365632d576562536f636b65742d4163636570743a20337248'
+    '4776393842414d34596c317a774d72705463706e6d7276633d0d0a5365632d576562536f636b65742d50726f746f636f6c3a'
+    '205a5753322e302f4e554c4c0d0a0d0a821a020552454144590b536f636b65742d5479706500000003524550\n'
+    '0.4631 1 c2s 82a7bd1b58babf1e0afffc5f01b1ee743bd1d86f75eec46b3dbabd1b5be8f84a50f3d97e36ced46f21babd1b588281aeb141'
+    'f2af828879e2a9e3798acc8f158d89d3\n'
+    '0.4634 1 s2c 820101821000706f6e6720746f2068656c6c6f2030\n'
+    '0.4639 1 c2s 8281515f007c5082881220085412486d387e4f2865\n'
+    '0.4641 1 s2c 820101821000706f6e6720746f2068656c6c6f2031\n'
+)
+
+# the capture of tools/zmtp_old_peer.py --version 2.0 and netcom_cli listen sub ENDPOINT abc (libzmq 4.3.5) through
+# hostile_relay.py --profile clean, the times rounded to 0.1 ms; the client learns the version of the peer before it
+# sends the last byte of its greeting
+OLD_PEER_CAPTURE = '''\
+0.4208 1 c2s ff00000000000000017f
+0.4209 1 s2c ff00000000000000017f0101
+0.4210 1 c2s 03020000000401616263
+0.4211 1 s2c 0000
 '''
 
 
@@ -320,18 +394,21 @@ def describe_command(name, data, mechanism, limit):
 
 
 class ConnectionState:
-    """What both streams of one connection learn: the minor version of each greeting and each socket type."""
+    """What both streams of one connection learn: the version of each greeting and each socket type."""
 
     def __init__(self):
-        self.minors = {}  # minor version of the greeting by direction
+        self.versions = {}  # (major, minor) version of the greeting by direction
         self.socket_types = {}  # socket type of the metadata by direction
         self.pair_checked = False
+        self.websocket_mechanism = None  # mechanism of the subprotocol that the server chose on ws
 
 
 class Stream:
     """The bytes of one direction of one connection, split into the greeting, frames and commands."""
 
-    def __init__(self, connection, direction, state, payload_limit, show_hex):
+    def __init__(self, connection, direction, state, payload_limit, show_hex, websocket=False):
+        self.websocket = websocket
+        self.upgraded = False
         self.connection = connection
         self.direction = direction
         self.state = state
@@ -339,6 +416,7 @@ class Stream:
         self.show_hex = show_hex
         self.buffer = bytearray()
         self.greeted = False
+        self.identified = True  # False between a ZMTP 2.0 greeting and its identity frame
         self.broken = False
         self.mechanism = None
         self.frame_number = 1  # number of the next message frame within its message
@@ -362,10 +440,10 @@ class Stream:
         self.problems += 1
         self.broken = True
 
-    def get_minor(self):
-        """Return the minor version this stream talks: the lower one of both greetings once the peer's is known."""
-        minor = self.state.minors[self.direction]
-        return min(minor, self.state.minors.get(OPPOSITE_DIRECTION[self.direction], minor))
+    def get_version(self):
+        """Return the version this stream talks: the lower one of both greetings once the peer's is known."""
+        version = self.state.versions[self.direction]
+        return min(version, self.state.versions.get(OPPOSITE_DIRECTION[self.direction], version))
 
     def feed(self, timestamp, data, output):
         """Add the bytes of one chunk and print every item they complete."""
@@ -375,7 +453,11 @@ class Stream:
         self.buffer += data
         position = 0
         while position < len(self.buffer) and not self.broken:
-            if self.greeted:
+            if self.websocket and self.upgraded:
+                size = self.parse_websocket_frame(position, output)
+            elif self.websocket:
+                size = self.parse_http_head(position, output)
+            elif self.greeted:
                 size = self.parse_frame(position, output)
             else:
                 size = self.parse_greeting(position, output)
@@ -388,7 +470,8 @@ class Stream:
         """Report the bytes of an incomplete item at the end of the log, return the number of problems."""
         if self.buffer and not self.broken:
             self.emit('TRUNCATED %d bytes of an incomplete %s at the end of the log' % (
-                len(self.buffer), 'frame' if self.greeted else 'greeting'), output)
+                len(self.buffer), 'frame' if self.greeted or self.upgraded else
+                'HTTP head' if self.websocket else 'greeting'), output)
             self.problems += 1
         return self.problems
 
@@ -404,19 +487,23 @@ class Stream:
             self.report_broken('not a ZMTP greeting, the tenth byte is 0x%02x instead of 0x7f' % self.buffer[
                 position + SIGNATURE_SIZE - 1], output)
             return 0
-        if available > MAJOR_OFFSET and self.buffer[position + MAJOR_OFFSET] < FIRST_MAJOR_VERSION:
-            self.report_broken('the version byte %d is older than ZMTP 3.0, the frames are not dissected' % self.buffer[
-                position + MAJOR_OFFSET], output)
+        if available <= MAJOR_OFFSET:
             return 0
+        major = self.buffer[position + MAJOR_OFFSET]
+        if major != OLD_REVISION and major < FIRST_MAJOR_VERSION:
+            self.report_broken('the version byte %d is neither ZMTP 2.0 nor 3.x, the frames are not dissected' % major,
+                               output)
+            return 0
+        if major == OLD_REVISION or self.state.versions.get(OPPOSITE_DIRECTION[self.direction]) == OLD_VERSION:
+            return self.parse_old_greeting(position, output)
         if available < GREETING_SIZE:
             return 0
         greeting = bytes(self.buffer[position:position + GREETING_SIZE])
         self.greeted = True
 
         # version, mechanism and role
-        major = greeting[MAJOR_OFFSET]
         minor = greeting[MINOR_OFFSET]
-        self.state.minors[self.direction] = minor
+        self.state.versions[self.direction] = (major, minor)
         field = greeting[MECHANISM_OFFSET:AS_SERVER_OFFSET]
         mechanism = field.split(b'\x00', 1)[0]
         self.mechanism = mechanism.decode('latin-1')
@@ -444,6 +531,108 @@ class Stream:
             self.emit_hex(greeting, output)
         return GREETING_SIZE
 
+    def parse_old_greeting(self, position, output):
+        """Print the 12-byte greeting of or towards a ZMTP 2.0 peer, return its size or 0 when more bytes are needed."""
+        if len(self.buffer) - position < OLD_GREETING_SIZE:
+            return 0
+        greeting = bytes(self.buffer[position:position + OLD_GREETING_SIZE])
+        self.greeted = True
+        self.identified = False
+        self.state.versions[self.direction] = OLD_VERSION
+
+        # libzmq names its own major version and sends the socket type that ZMTP 2.0 wants behind it
+        text = 'GREETING version=2.0'
+        if greeting[MAJOR_OFFSET] != OLD_REVISION:
+            text = 'GREETING version=%d towards a ZMTP 2.0 peer' % greeting[MAJOR_OFFSET]
+        number = greeting[SOCKET_TYPE_OFFSET]
+        known = number < len(OLD_SOCKET_TYPES)
+        text += ' socket-type=%s padding=0x%x' % (OLD_SOCKET_TYPES[number] if known else number,
+                                                  get_number(greeting[1:SIGNATURE_SIZE - 1]))
+        if known:
+            self.state.socket_types[self.direction] = OLD_SOCKET_TYPES[number]
+        else:
+            text += ' MALFORMED the socket type is not known'
+            self.problems += 1
+        self.emit(text, output)
+        if self.show_hex:
+            self.emit_hex(greeting, output)
+        self.check_socket_types(output)
+        return OLD_GREETING_SIZE
+
+    def parse_http_head(self, position, output):
+        """Print the HTTP upgrade request or response at a position, return its size or 0 when more bytes are needed."""
+        end = self.buffer.find(HTTP_HEAD_END, position)
+        if end < 0:
+            if len(self.buffer) - position > MAXIMUM_HTTP_HEAD_SIZE:
+                self.report_broken('an HTTP head of more than %d bytes' % MAXIMUM_HTTP_HEAD_SIZE, output)
+            return 0
+        lines = bytes(self.buffer[position:end]).decode('latin-1').split('\r\n')
+        headers = {}
+        for line in lines[1:]:
+            name, _, value = line.partition(':')
+            headers[name.strip().lower()] = value.strip()
+        protocol = headers.get('sec-websocket-protocol', '')
+        text = 'HTTP %s' % lines[0]
+        if self.direction == CLIENT_TO_SERVER and headers.get('upgrade', '').lower() != 'websocket':
+            self.emit(text + ' without "Upgrade: websocket", libzmq ends the connection', output)
+            self.broken = True
+            return 0
+        if self.direction == SERVER_TO_CLIENT:
+            self.state.websocket_mechanism = ZWS_MECHANISMS.get(protocol)
+        text += ' subprotocol %s' % (protocol or 'none')
+        if not set(name.strip() for name in protocol.split(',')) & set(ZWS_MECHANISMS):
+            text += ', no ZWS 2.0 subprotocol, libzmq ends the connection'
+        self.emit(text, output)
+        if self.show_hex:
+            self.emit_hex(self.buffer[position:end + len(HTTP_HEAD_END)], output)
+        self.upgraded = True
+        self.state.versions[self.direction] = FIRST_COMMAND_VERSION
+        return end + len(HTTP_HEAD_END) - position
+
+    def parse_websocket_frame(self, position, output):
+        """Print the WebSocket frame at a position and the ZWS frame in it, return its size or 0 for more bytes."""
+        available = len(self.buffer) - position
+        if available < 2:
+            return 0
+        first = self.buffer[position]
+        second = self.buffer[position + 1]
+        header_size = 2 + {WEBSOCKET_SIZE_16: 2, WEBSOCKET_SIZE_64: 8}.get(second & WEBSOCKET_SIZE_MASK, 0)
+        mask_size = WEBSOCKET_MASK_SIZE if second & WEBSOCKET_MASKED else 0
+        if available < header_size + mask_size:
+            return 0
+        size = second & WEBSOCKET_SIZE_MASK
+        if header_size > 2:
+            size = get_number(self.buffer[position + 2:position + header_size])
+        if size > MAXIMUM_FRAME_SIZE:
+            self.report_broken('WebSocket frame of %d bytes, the stream is corrupted' % size, output)
+            return 0
+        if available < header_size + mask_size + size:
+            return 0
+        mask = self.buffer[position + header_size:position + header_size + mask_size]
+        start = position + header_size + mask_size
+        payload = bytes(self.buffer[start:start + size])
+        if mask:
+            payload = bytes(byte ^ mask[index % WEBSOCKET_MASK_SIZE] for index, byte in enumerate(payload))
+        opcode = first & WEBSOCKET_OPCODE_MASK
+        if self.mechanism is None:
+            self.mechanism = self.state.websocket_mechanism
+        if opcode not in (WEBSOCKET_BINARY, WEBSOCKET_CONTINUATION):
+            self.emit('WEBSOCKET %s size=%d%s' % (WEBSOCKET_OPCODES.get(opcode, '0x%x' % opcode), size,
+                                                  ' masked' if mask else ''), output)
+        elif not payload or payload[0] & ~ZWS_FLAGS or payload[0] == ZWS_FLAGS:
+            self.emit('WEBSOCKET BINARY size=%d MALFORMED a ZWS frame starts with the flag byte 0, 1 or 2' % size,
+                      output)
+            self.problems += 1
+        elif payload[0] & ZWS_FLAG_COMMAND:
+            self.print_command(payload[1:], output)
+        else:
+            self.print_message_frame(payload[0] & ZWS_FLAG_MORE, payload[1:], output)
+        if self.show_hex:
+            self.emit_hex(self.buffer[position:start + size], output)
+        if not first & WEBSOCKET_FINAL:
+            self.emit('WEBSOCKET the frame is not final, libzmq sends one ZeroMQ frame per message', output)
+        return header_size + mask_size + size
+
     def parse_frame(self, position, output):
         """Print the frame at a position, return its size or 0 when more bytes are needed."""
         # the header, a reserved flag, a command with MORE or a huge size means the framing is lost
@@ -451,6 +640,10 @@ class Stream:
         flags = self.buffer[position]
         if flags & RESERVED_FLAGS or (flags & FLAG_COMMAND and flags & FLAG_MORE):
             self.report_broken('frame flags 0x%02x (%s)' % (flags, get_flags_text(flags)), output)
+            return 0
+        if flags & FLAG_COMMAND and self.get_version() == OLD_VERSION:
+            self.report_broken('frame flags 0x%02x (%s), ZMTP 2.0 has no commands' % (flags, get_flags_text(flags)),
+                               output)
             return 0
         header_size = FLAGS_SIZE + (LONG_SIZE_SIZE if flags & FLAG_LONG else SHORT_SIZE_SIZE)
         if available < header_size:
@@ -466,6 +659,9 @@ class Stream:
         body = bytes(self.buffer[position + header_size:position + header_size + size])
         if flags & FLAG_COMMAND:
             self.print_command(body, output)
+        elif not self.identified:
+            self.identified = True
+            self.emit('IDENTITY size=%d %s' % (len(body), get_text(body, self.payload_limit)), output)
         else:
             self.print_message_frame(flags, body, output)
         if self.show_hex:
@@ -489,15 +685,19 @@ class Stream:
             self.emit(text, output)
             return
 
-        # a single frame message of a subscriber is a subscription when one peer talks ZMTP 3.0
+        # a single frame message of a subscriber is a subscription when one peer talks ZMTP 3.0 or 2.0
         more = flags & FLAG_MORE
         text = 'FRAME %d %s%s size=%d %s' % (self.frame_number, 'MORE' if more else 'last',
                                              ' LONG' if flags & FLAG_LONG else '', len(body),
                                              get_text(body, self.payload_limit))
-        if self.get_minor() < FIRST_COMMAND_MINOR and self.state.socket_types.get(self.direction) in SUBSCRIBER_TYPES \
-                and self.frame_number == 1 and not more and body[:1] in (b'\x00', b'\x01'):
-            text += ' (ZMTP 3.0 %s %s)' % ('SUBSCRIBE' if body[0] == 1 else 'CANCEL',
-                                           get_text(body[1:], self.payload_limit))
+        subscriber = self.state.socket_types.get(self.direction) in SUBSCRIBER_TYPES
+        if self.frame_number == 1 and not more and body[:1] in (b'\x00', b'\x01') \
+                and (subscriber or self.websocket and self.mechanism is None) \
+                and (self.websocket or self.get_version() < FIRST_COMMAND_VERSION):
+            text += ' (%s %s %s%s)' % ('ws' if self.websocket else 'ZMTP %d.%d' % self.get_version(),
+                                       'SUBSCRIBE' if body[0] == 1 else 'CANCEL',
+                                       get_text(body[1:], self.payload_limit),
+                                       '' if subscriber else ' if a SUB sent it')
         self.emit(text, output)
         self.frame_number = self.frame_number + 1 if more else 1
 
@@ -517,7 +717,7 @@ class Stream:
             self.problems += 1
         if description:
             text += ' ' + description
-        if name in ZMTP_3_1_COMMANDS and self.get_minor() < FIRST_COMMAND_MINOR:
+        if name in ZMTP_3_1_COMMANDS and self.get_version() < FIRST_COMMAND_VERSION:
             text += ' <ZMTP 3.0 has no %s>' % name
         self.emit(text, output)
         self.check_socket_types(output)
@@ -541,8 +741,10 @@ class Stream:
         self.state.pair_checked = True
         if client_type in SOCKET_TYPE_PEERS and server_type in SOCKET_TYPE_PEERS \
                 and server_type not in SOCKET_TYPE_PEERS[client_type]:
-            self.emit('MISMATCH a %s client and a %s server cannot talk, libzmq ends the handshake' % (client_type,
-                                                                                                       server_type),
+            action = 'libzmq ends the handshake'
+            if self.get_version() == OLD_VERSION:
+                action = 'libzmq does not check the type of a ZMTP 2.0 greeting'
+            self.emit('MISMATCH a %s client and a %s server cannot talk, %s' % (client_type, server_type, action),
                       output)
 
 
@@ -557,7 +759,8 @@ def parse_log_line(line):
     return float(fields[0]), int(fields[1]), fields[2], bytes.fromhex(fields[3])
 
 
-def dissect(lines, connection=None, direction=None, payload_limit=DEFAULT_PAYLOAD_LIMIT, show_hex=False):
+def dissect(lines, connection=None, direction=None, payload_limit=DEFAULT_PAYLOAD_LIMIT, show_hex=False,
+            websocket=False):
     """Return the output lines of a byte log and the number of problems, both of the selected streams only."""
     output = []
     hidden = []  # the output of the other direction, which is dissected for its greeting and socket type
@@ -582,7 +785,7 @@ def dissect(lines, connection=None, direction=None, payload_limit=DEFAULT_PAYLOA
         key = (entry_connection, entry_direction)
         if key not in streams:
             state = states.setdefault(entry_connection, ConnectionState())
-            streams[key] = Stream(entry_connection, entry_direction, state, payload_limit, show_hex)
+            streams[key] = Stream(entry_connection, entry_direction, state, payload_limit, show_hex, websocket)
         streams[key].feed(seconds, data, output if direction in (None, entry_direction) else hidden)
     for (entry_connection, entry_direction), stream in sorted(streams.items()):
         if direction in (None, entry_direction):
@@ -597,7 +800,7 @@ def build_log(chunks):
 
 
 def self_test():
-    """Dissect bytes written from the layouts of RFC 23, 24, 25, 26 and 37 and a real capture, return the exit code."""
+    """Dissect bytes from the layouts of RFC 15, 23, 24, 25, 26 and 37 and real captures, return the exit code."""
     failures = []
 
     def check(name, lines, expected_parts, expected_problems=0, **options):
@@ -703,6 +906,24 @@ def self_test():
                                  (0.1, 1, 's2c', ready_pub + ping)]),
           ['version=3.0', 'FRAME 1 last size=2 0x0141 (ZMTP 3.0 SUBSCRIBE "A")', '<ZMTP 3.0 has no PING>'])
 
+    # RFC 15, ZMTP 2.0: signature, revision 1, socket type, an identity frame, then messages; libzmq answers with its
+    # major version 3 and its socket type, in three parts as it learns the version of the peer
+    signature = 'ff 0000000000000001 7f'
+    old_pub = signature + '01 01'
+    check('ZMTP 2.0', build_log([(0.0, 1, 's2c', old_pub), (0.1, 1, 'c2s', signature), (0.2, 1, 'c2s', '03'),
+                                 (0.3, 1, 'c2s', '02 00 00 00 04 01 616263'), (0.4, 1, 's2c', '00 02 7031 ' + more)]),
+          ['GREETING version=2.0 socket-type=PUB padding=0x1',
+           'GREETING version=3 towards a ZMTP 2.0 peer socket-type=SUB padding=0x1', 'IDENTITY size=0 ""',
+           'FRAME 1 last size=4 0x01616263 (ZMTP 2.0 SUBSCRIBE "abc")', 'IDENTITY size=2 "p1"',
+           'FRAME 1 MORE size=3 "foo"', 'FRAME 2 last size=3 "bar"'])
+    check('ZMTP 2.0 mismatch', build_log([(0.0, 1, 'c2s', old_pub), (0.0, 1, 's2c', signature + '01 07')]),
+          ['MISMATCH a PUB client and a PULL server cannot talk, libzmq does not check the type of a ZMTP 2.0 '
+           'greeting'])
+    check('ZMTP 2.0 socket type', build_log([(0.0, 1, 'c2s', signature + '01 0b')]),
+          ['socket-type=11 padding=0x1 MALFORMED the socket type is not known'], 1)
+    check('ZMTP 2.0 command', build_log([(0.0, 1, 'c2s', old_pub + '00 00' + ping)]),
+          ['MALFORMED frame flags 0x04 (COMMAND), ZMTP 2.0 has no commands'], 1)
+
     # a damaged mechanism name and filler break RFC 23, libzmq refuses such a greeting
     damaged_greeting = greeting.replace('4e554c4c' + '00' * 16, '4eb54c4c' + '00' * 15 + '37')[:-2] + '01'
     check('damaged greeting', build_log([(0.0, 1, 'c2s', damaged_greeting)]),
@@ -710,11 +931,11 @@ def self_test():
            'characters RFC 23 does not allow, the mechanism name is not padded with zero bytes, the filler is not '
            'zero'], 1)
 
-    # damaged streams: a wrong signature, ZMTP 2.0, a reserved flag, a command with MORE, a truncated frame, a property
-    # cut short, a bad line
+    # damaged streams: a wrong signature, the version byte 0 of ZMTP 1.0, a reserved flag, a command with MORE, a
+    # truncated frame, a property cut short, a bad line
     check('not ZMTP', build_log([(0.0, 1, 'c2s', '474554202f20')]), ['MALFORMED not a ZMTP greeting'], 1)
-    check('ZMTP 2.0', build_log([(0.0, 1, 'c2s', 'ff 0000000000000001 7f 01 05')]),
-          ['MALFORMED the version byte 1 is older than ZMTP 3.0'], 1)
+    check('ZMTP 1.0', build_log([(0.0, 1, 'c2s', signature + '00 05')]),
+          ['MALFORMED the version byte 0 is neither ZMTP 2.0 nor 3.x'], 1)
     check('reserved flag', build_log([(0.0, 1, 'c2s', greeting + '80')]), ['MALFORMED frame flags 0x80'], 1)
     check('command with MORE', build_log([(0.0, 1, 'c2s', greeting + '05 06 04 50494e47 00')]),
           ['MALFORMED frame flags 0x05 (MORE|COMMAND)'], 1)
@@ -742,6 +963,56 @@ def self_test():
           ['GREETING version=3.1 mechanism=NULL', 'Socket-Type="REP"', 'Socket-Type="REQ" Identity=""',
            'FRAME 1 MORE size=0 ""', 'FRAME 2 last size=7 "hello 2"', 'FRAME 2 last size=12 "echo:hello 2"'])
 
+    # the capture of a real libzmq 4.3.5 SUB and the ZMTP 2.0 PUB of tools/zmtp_old_peer.py through the relay
+    check('ZMTP 2.0 capture', OLD_PEER_CAPTURE.splitlines(),
+          ['GREETING version=2.0 socket-type=PUB', 'GREETING version=3 towards a ZMTP 2.0 peer socket-type=SUB',
+           '(ZMTP 2.0 SUBSCRIBE "abc")'])
+
+    # ws: the upgrade with both subprotocols of a libzmq client, ZWS2.0/NULL chosen, READY commands as ZWS frames
+    # with the flag 02 (masked from the client), a REQ envelope with the MORE flag 01, a WebSocket PING
+    upgrade = ('GET /netcom HTTP/1.1\r\nHost: 127.0.0.1:5549\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n'
+               'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Protocol: ZWS2.0/NULL,ZWS2.0\r\n'
+               'Sec-WebSocket-Version: 13\r\n\r\n').encode().hex()
+    switching = ('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n'
+                 'Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\nSec-WebSocket-Protocol: ZWS2.0/NULL\r\n\r\n'
+                 ).encode().hex()
+    mask = bytes.fromhex('a1b2c3d4')
+    ready_body = bytes.fromhex('02 05 5245414459 0b 536f636b65742d54797065 00000003 524551')
+    masked_ready = '82 9a a1b2c3d4 ' + bytes(byte ^ mask[index % 4] for index, byte in enumerate(ready_body)).hex()
+    server_ready = '82 1a 02 05 5245414459 0b 536f636b65742d54797065 00000003 524550'
+    request = '82 81 00000000 01 82 85 00000000 00 70696e67'
+    reply = '82 01 01 82 0a 00 706f6e6720746f2070'
+    check('ws', build_log([(0.0, 5, 'c2s', upgrade), (0.1, 5, 's2c', switching), (0.2, 5, 'c2s', masked_ready),
+                           (0.2, 5, 's2c', server_ready), (0.3, 5, 'c2s', request), (0.4, 5, 's2c', reply),
+                           (0.5, 5, 's2c', '89 00')]),
+          ['HTTP GET /netcom HTTP/1.1 subprotocol ZWS2.0/NULL,ZWS2.0',
+           'HTTP HTTP/1.1 101 Switching Protocols subprotocol ZWS2.0/NULL', 'COMMAND READY size=25 Socket-Type="REQ"',
+           'COMMAND READY size=25 Socket-Type="REP"', 'FRAME 1 MORE size=0 ""', 'FRAME 2 last size=4 "ping"',
+           'FRAME 2 last size=9 "pong to p"', 'WEBSOCKET PING size=0'], websocket=True)
+
+    # ws with bare ZWS2.0: no mechanism, a routing-id frame each way, a subscription as a message that starts with 1
+    bare = switching.replace(b'ZWS2.0/NULL'.hex(), b'ZWS2.0'.hex())
+    check('bare ws', build_log([(0.0, 6, 'c2s', upgrade), (0.1, 6, 's2c', bare), (0.2, 6, 'c2s', '82 81 00000000 00'),
+                                (0.2, 6, 's2c', '82 01 00'), (0.3, 6, 'c2s', '82 85 00000000 0001616263')]),
+          ['subprotocol ZWS2.0', 'FRAME 1 last size=0 ""',
+           'FRAME 1 last size=4 0x01616263 (ws SUBSCRIBE "abc" if a SUB sent it)'], websocket=True)
+
+    # a plain GET without the upgrade ends the stream, a broken flag byte and an incomplete head are problems
+    check('plain GET', build_log([(0.0, 7, 'c2s', b'GET /netcom HTTP/1.1\r\nHost: x\r\n\r\n'.hex())]),
+          ['without "Upgrade: websocket", libzmq ends the connection'], websocket=True)
+    unknown = upgrade.replace(b'ZWS2.0/NULL,ZWS2.0'.hex(), b'ZWS3.0'.hex())
+    check('unknown subprotocol', build_log([(0.0, 7, 'c2s', unknown)]),
+          ['subprotocol ZWS3.0, no ZWS 2.0 subprotocol, libzmq ends the connection'], websocket=True)
+    check('broken ws', build_log([(0.0, 8, 's2c', bare + '82 01 04'), (0.1, 9, 'c2s', '474554202f')]),
+          ['MALFORMED a ZWS frame starts with the flag byte 0, 1 or 2', 'TRUNCATED 5 bytes of an incomplete HTTP head'],
+          2, websocket=True)
+
+    # the capture of a real libzmq 4.3.5 REQ and REP pair over ws:// through the relay
+    check('ws capture', WS_CAPTURE.splitlines(),
+          ['HTTP GET /netcom HTTP/1.1 subprotocol ZWS2.0/NULL,ZWS2.0', 'subprotocol ZWS2.0/NULL',
+           'COMMAND READY size=25 Socket-Type="REP"', 'COMMAND READY size=38 Socket-Type="REQ" Identity=""',
+           'FRAME 2 last size=7 "hello 1"', 'FRAME 2 last size=15 "pong to hello 1"'], websocket=True)
+
     # notify the user
     for failure in failures:
         print('self-test failed: %s' % failure)
@@ -763,6 +1034,8 @@ def main():
     parser.add_argument('--hex', action='store_true', help='print the bytes of every greeting and frame too')
     parser.add_argument('--payload-limit', type=int, default=DEFAULT_PAYLOAD_LIMIT, metavar='N',
                         help='bytes of a payload to print (default %d)' % DEFAULT_PAYLOAD_LIMIT)
+    parser.add_argument('--websocket', action='store_true',
+                        help='dissect ws:// connections: the HTTP upgrade, then ZWS 2.0 frames in WebSocket frames')
     parser.add_argument('--self-test', action='store_true', help='run the built-in checks and exit')
     arguments = parser.parse_args()
     if arguments.self_test:
@@ -781,7 +1054,7 @@ def main():
 
     # print the dissection
     output, problems = dissect(text.splitlines(), arguments.connection, arguments.direction, arguments.payload_limit,
-                               arguments.hex)
+                               arguments.hex, arguments.websocket)
     for line in output:
         print(line)
     if problems:
