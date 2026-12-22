@@ -481,6 +481,33 @@ jobs:
       - name: Test the LAN spectator feed of the arena end to end without loss
         run: tests/e2e/arena_lanfeed_test.sh build-draft-api
 
+  websocket:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CC: gcc
+      CXX: g++
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y ninja-build ccache
+      - name: Key the compiler cache by the dependency pins
+        id: dependencies
+        run: |
+          echo "CCACHE_DIR=$GITHUB_WORKSPACE/.ccache" >> "$GITHUB_ENV"
+          echo "pins=$(git ls-tree HEAD dep/ | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - name: Restore the compiler cache
+        uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: ccache-websocket-${{ steps.dependencies.outputs.pins }}
+      - name: Build and test the WebSocket test build
+        run: tools/run_websocket_test.sh --build-dir build-ws
+
   sanitizers:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
