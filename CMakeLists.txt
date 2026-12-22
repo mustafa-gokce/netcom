@@ -607,6 +607,7 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
     if (NETCOM_HAVE_PGM)
         target_sources(${PROJECT_NAME}_fleet_lib PRIVATE
             apps/fleet/include/FloorRelay.h apps/fleet/src/FloorRelay.cpp
+            apps/fleet/include/FloorPanel.h apps/fleet/src/FloorPanel.cpp
         )
     endif()
 
