@@ -1,6 +1,6 @@
 # 35 ZAP
 
-This example puts a `ZapHandler` in front of a CURVE server. The handler decides every handshake with an `AccessPolicy` that allows the key of alice and the PLAIN user bob. Alice gets in and her messages carry her name in the `User-Id` property. Mallory, whose key the policy does not know, is refused at the handshake.
+This example puts a `ZapHandler` in front of a CURVE server. The handler decides every handshake with an `AccessPolicy` that allows the key of alice and the PLAIN user bob. Alice gets in and her messages carry her name in the `User-Id` property. Mallory, whose key the policy does not know, is refused at the handshake. After the policy is reloaded without the key of alice, her next connection is refused too, while the handler goes on running.
 
 ## What you will learn
 
@@ -8,6 +8,7 @@ This example puts a `ZapHandler` in front of a CURVE server. The handler decides
 - Why the handler must start before any secured socket binds: without a handler libzmq 4.3.5 lets every CURVE client that knows the server key in.
 - How `AccessPolicy` decides: per ZAP domain, the allowed CURVE keys with their names, the PLAIN users with their password hashes and the address lists, and a domain that it does not know is denied.
 - How the name of an allowed key becomes the `User-Id` property of every message of that connection, which is how a server knows who sent a message.
+- How a policy is replaced while the handler runs, which is the revocation of a key.
 - Why a ZeroMQ subscription is no authorisation: ZAP decides who connects, not what a connected peer subscribes to.
 
 ## Before you start
@@ -46,6 +47,8 @@ libzmq attaches the user id to every message of the connection. The example read
 
 Find `// mallory knows the key of the server`. The handler answers 400 and libzmq closes the connection. The monitor of the server reports `HANDSHAKE_FAILED_AUTH` with the status code of the reply as its value, 400. The program waits for this event first and only then looks for the message of mallory, without waiting: it never arrives, because a refused handshake delivers nothing.
 
+Find `// the allow list changes while the handler runs`. `reloadAccessPolicy()` replaces the table under a lock; the next request is decided by the new one. Alice connects again with the same key and is refused. The connections that were open before the reload stay open, because ZAP decides at the handshake. A program that must also end the old connections closes them itself.
+
 ## Step 5: Read PLAIN
 
 Find `// PLAIN is served by the same handler`. PLAIN sends the user name and the password in clear text, so it is only for a link that is secured in another way. The handler gets a request with the mechanism PLAIN and two credentials. The policy checks the password against the hash with a comparison whose time does not depend on the password, and the user name becomes the user id.
@@ -62,10 +65,13 @@ server received: hello from alice (User-Id alice)
 == a key that the policy does not know
 event HANDSHAKE_FAILED_AUTH status 400
 message of mallory arrived: no
+== a revoked key
+event HANDSHAKE_FAILED_AUTH status 400
+message of the revoked alice arrived: no
 == PLAIN with the same handler
 server received: hello from bob (User-Id bob)
 == counters of the handler
-allowed 2, denied 1
+allowed 2, denied 2
 ```
 
 Then run `echo $?`. It prints `0`. Run the program without `2>/dev/null` once: the lines `ZAP handler denied a CURVE peer of the domain "example" ... client key ...` come from the handler thread and name the key of the refused client.
@@ -74,7 +80,7 @@ Then run `echo $?`. It prints `0`. Run the program without `2>/dev/null` once: t
 
 - The refused clients cost no waiting time. The program waits for the monitor event of the refusal, which comes within milliseconds, and then checks without waiting that no message arrived.
 - `status 400` is the code of the reply: 200 allows, 400 denies, 500 says that the handler could not decide, for example for a request that is not ZAP 1.0.
-- `allowed 2, denied 1` counts decisions: alice and bob were allowed, mallory was denied. The counters are atomic, so any thread may read them while the handler runs.
+- `allowed 2, denied 2` counts decisions: alice and bob were allowed, mallory and the revoked alice were denied. The counters are atomic, so any thread may read them while the handler runs.
 - The `User-Id` is empty for a peer that was not decided by a handler, such as a client of a socket without security. A server that needs to know the sender must check that the property is not empty.
 - A subscription is no authorisation. If this server were a PUB socket, alice could subscribe to any topic: ZAP knew her key at the handshake, and it is not asked again for the topics. Lecture L092 shows how a proxy checks the prefixes against the user id.
 
@@ -91,14 +97,14 @@ An unknown option or argument, such as `build/netcom_example_35_zap --unknown-op
 
 ## Try it yourself
 
-1. Delete the `if` block with the call `zapHandler.start()` and keep the construction. No handler binds the ZAP endpoint, libzmq decides nothing and lets every CURVE client that knows the server key in. Alice arrives without a `User-Id`, mallory gets in as well, the program waits ten seconds for the refusal that never comes and ends with the exit code `1`.
+1. Delete the `if` block with the call `zapHandler.start()` and keep the construction. No handler binds the ZAP endpoint, libzmq decides nothing and lets every CURVE client that knows the server key in. Alice arrives without a `User-Id`, mallory and the revoked alice get in as well, the program waits ten seconds for each refusal that never comes and ends with the exit code `1`.
 2. Change the domain of the CURVE server to `elsewhere`, in its call of `getServerOptions()`. Alice is refused too: the policy denies a domain that it does not know.
 3. Add `accessPolicy.denyAddress(domain, "127.0.0.1");` before the handler is constructed. Every client of this computer is refused, because the deny list wins over every allow rule.
 
 ## Where this is used
 
-- `tests/test_ZapHandler.cpp`: allow, deny, an unknown domain, PLAIN, the user id and the malformed requests.
+- `tests/test_ZapHandler.cpp`: allow, deny, an unknown domain, PLAIN, the user id, the reload and the malformed requests.
 - `tests/test_AccessPolicy.cpp`: the decision table on its own, with no socket.
 - `tests/test_ApiZap.cpp`: the ZAP protocol of libzmq with a handler written by hand.
 - `docs/SECURITY.md`: the threat model, the key handling and the ZAP policy chapter.
-- Lectures: L054 (this example).
+- Lectures: L054 (this example) and L092 (the fleet, where a key reload revokes a device).
