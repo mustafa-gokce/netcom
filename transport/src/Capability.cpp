@@ -42,6 +42,9 @@ CapabilityReport getCapabilityReport()
     capabilityReport.pgmAvailable = getBuiltIn("pgm");
     capabilityReport.normAvailable = getBuiltIn("norm");
     capabilityReport.gssapiAvailable = getBuiltIn("gssapi");
+    capabilityReport.wsAvailable = getBuiltIn("WS");
+    capabilityReport.wssAvailable = getBuiltIn("WSS");
+    capabilityReport.vmciAvailable = getBuiltIn("vmci");
 
     // expose the report
     return capabilityReport;
@@ -60,6 +63,39 @@ std::string getCapabilityText(const CapabilityReport &capabilityReport)
            + " pgm=" + getFlagText(capabilityReport.pgmAvailable)
            + " norm=" + getFlagText(capabilityReport.normAvailable)
            + " gssapi=" + getFlagText(capabilityReport.gssapiAvailable);
+}
+
+std::string getTransportText(const CapabilityReport &capabilityReport)
+{
+    // the transports of every build first, then the optional ones in a fixed order
+    std::string transportText = "transports tcp inproc";
+    if (capabilityReport.ipcAvailable) {
+        transportText += " ipc";
+    }
+    if (capabilityReport.draftAvailable) {
+        transportText += " udp";
+    }
+    if (capabilityReport.pgmAvailable) {
+        transportText += " pgm epgm";
+    }
+    if (capabilityReport.normAvailable) {
+        transportText += " norm";
+    }
+    if (capabilityReport.wsAvailable) {
+        transportText += " ws";
+    }
+    if (capabilityReport.wssAvailable) {
+        transportText += " wss";
+    }
+    if (capabilityReport.tipcAvailable) {
+        transportText += " tipc";
+    }
+    if (capabilityReport.vmciAvailable) {
+        transportText += " vmci";
+    }
+
+    // expose the text
+    return transportText;
 }
 
 } // namespace netcom::Capability
