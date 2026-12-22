@@ -525,6 +525,12 @@ calls of L107 included (`tools/check_api_coverage.py --complete-draft`).
 | `ZMQ_MSG_PROPERTY_SOCKET_TYPE` | draft | `[DraftPresence]` | L125 | 53 |
 | `ZMQ_MSG_PROPERTY_PEER_ADDRESS` | draft | `[DraftPresence]` | L125 | 53 |
 | `ZMQ_MSG_PROPERTY_USER_ID` | draft | `[DraftPresence]` | L125 | - |
+| `ZMQ_XPUB_MANUAL_LAST_VALUE` | draft | `[DraftSubscriptions]` | L126 | - |
+| `sockopt::xpub_manual_last_value` | draft | `[DraftSubscriptions]` | L126 | - |
+| `ZMQ_ONLY_FIRST_SUBSCRIBE` | draft | `[DraftSubscriptions]` | L126 | - |
+| `sockopt::only_first_subscribe` | draft | `[DraftSubscriptions]` | L126 | - |
+| `ZMQ_XSUB_VERBOSE_UNSUBSCRIBE` | draft | `[DraftSubscriptions]` | L126 | - |
+| `ZMQ_TOPICS_COUNT` | draft | `[DraftSubscriptions]` | L126 | - |
 
 ## Deprecated names
 
