@@ -519,6 +519,16 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
         ${PROJECT_NAME}_modules
         ${PROJECT_NAME}_common_lib
     )
+
+    # create arena library of the multiplayer game server case study, its programs and its tests
+    add_library(${PROJECT_NAME}_arena_lib
+        apps/arena/include/ArenaDefinitions.h apps/arena/src/ArenaDefinitions.cpp
+    )
+    target_link_libraries(${PROJECT_NAME}_arena_lib PRIVATE
+        ${PROJECT_NAME}_settings
+        ${PROJECT_NAME}_common_lib
+        ${PROJECT_NAME}_modules
+    )
 endif()
 
 # function to create an example executable from examples/NAME.cpp and extra libraries
@@ -852,6 +862,7 @@ if (NETCOM_BUILD_TESTS)
         ${PROJECT_NAME}_ledger_lib
         ${PROJECT_NAME}_jobq_lib
         ${PROJECT_NAME}_fleet_lib
+        ${PROJECT_NAME}_arena_lib
         ${PROJECT_NAME}_common_lib
         ${PROJECT_NAME}_modules
         ${PROJECT_NAME}_sqlite_lib
