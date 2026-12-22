@@ -753,6 +753,8 @@ if (NETCOM_BUILD_TESTS)
         tests/test_JobClient.cpp
         tests/test_JobqLargeResult.cpp
         tests/test_JobqApplication.cpp
+
+        tests/test_FleetDefinitions.cpp
     )
     target_compile_definitions(${PROJECT_NAME}_test PRIVATE
         NETCOM_TEST_EXPECTED_DRAFT=$<BOOL:${LET_USE_DRAFT_API}>
