@@ -317,13 +317,13 @@ calls of L107 included (`tools/check_api_coverage.py --complete-draft`).
 | `ZMQ_DEALER` | stable | `[ApiDealerRouter]`, `[ApiOptions]` | L016 | 08 |
 | `ZMQ_PROBE_ROUTER` | stable | `[ApiDealerRouter]`, `[ApiOptions]` | L016 | - |
 | `ZMQ_ROUTER` | stable | `[ApiDealerRouter]`, `[ApiOptions]` | L016 | 08 |
-| `ZMQ_ROUTER_HANDOVER` | stable | `[ApiDealerRouter]`, `[ApiOptions]` | L016 | - |
+| `ZMQ_ROUTER_HANDOVER` | stable | `[ApiDealerRouter]`, `[ApiOptions]`, `[RoomServer]` | L016 | - |
 | `ZMQ_ROUTER_MANDATORY` | stable | `[ApiDealerRouter]`, `[ApiOptions]` | L016 | 08 |
 | `ZMQ_ROUTER_RAW` | stable | `[ApiDealerRouter]`, `[ApiOptions]` | L016 | - |
 | `ZMQ_ROUTING_ID` | stable | `[ApiDealerRouter]`, `[ApiOptions]` | L016 | 08 |
 | `sockopt::connect_routing_id` | stable | `[ApiDealerRouter]`, `[ApiOptions]` | L016 | - |
 | `sockopt::probe_router` | stable | `[ApiDealerRouter]`, `[ApiOptions]` | L016 | - |
-| `sockopt::router_handover` | stable | `[ApiDealerRouter]`, `[ApiOptions]` | L016 | - |
+| `sockopt::router_handover` | stable | `[ApiDealerRouter]`, `[ApiOptions]`, `[RoomServer]` | L016 | - |
 | `sockopt::router_mandatory` | stable | `[ApiDealerRouter]`, `[ApiOptions]` | L016 | 08 |
 | `sockopt::router_raw` | stable | `[ApiDealerRouter]`, `[ApiOptions]` | L016 | - |
 | `sockopt::routing_id` | stable | `[ApiDealerRouter]`, `[ApiOptions]` | L016 | 08 |
