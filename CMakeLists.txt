@@ -410,6 +410,7 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
         apps/common/include/CommonSettings.h apps/common/src/CommonSettings.cpp
         apps/common/include/CommandLine.h apps/common/src/CommandLine.cpp
         apps/common/include/TextTable.h apps/common/src/TextTable.cpp
+        apps/common/include/TerminalSequence.h apps/common/src/TerminalSequence.cpp
         apps/common/include/ProgramRunner.h apps/common/src/ProgramRunner.cpp
         apps/common/include/CliApplication.h apps/common/src/CliApplication.cpp
     )
