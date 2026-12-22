@@ -41,6 +41,15 @@ std::string_view fromSocketType(const SocketType socketType)
     case SocketType::STREAM: {
         return {"STREAM"};
     }
+    case SocketType::RADIO: {
+        return {"RADIO"};
+    }
+    case SocketType::DISH: {
+        return {"DISH"};
+    }
+    case SocketType::DGRAM: {
+        return {"DGRAM"};
+    }
     case SocketType::UNKNOWN:
     default: {
         return {"UNKNOWN"};
@@ -86,6 +95,15 @@ SocketType toSocketType(const std::string_view socketType)
     if (socketType == std::string_view("STREAM")) {
         return SocketType::STREAM;
     }
+    if (socketType == std::string_view("RADIO")) {
+        return SocketType::RADIO;
+    }
+    if (socketType == std::string_view("DISH")) {
+        return SocketType::DISH;
+    }
+    if (socketType == std::string_view("DGRAM")) {
+        return SocketType::DGRAM;
+    }
     return SocketType::UNKNOWN;
 }
 
@@ -100,6 +118,30 @@ std::string_view fromTransportType(const TransportType transportType)
     }
     case TransportType::IPC: {
         return {"IPC"};
+    }
+    case TransportType::UDP: {
+        return {"UDP"};
+    }
+    case TransportType::PGM: {
+        return {"PGM"};
+    }
+    case TransportType::EPGM: {
+        return {"EPGM"};
+    }
+    case TransportType::NORM: {
+        return {"NORM"};
+    }
+    case TransportType::WS: {
+        return {"WS"};
+    }
+    case TransportType::WSS: {
+        return {"WSS"};
+    }
+    case TransportType::TIPC: {
+        return {"TIPC"};
+    }
+    case TransportType::VMCI: {
+        return {"VMCI"};
     }
     case TransportType::UNKNOWN:
     default: {
@@ -118,6 +160,30 @@ TransportType toTransportType(const std::string_view transportType)
     }
     if (transportType == std::string_view("IPC")) {
         return TransportType::IPC;
+    }
+    if (transportType == std::string_view("UDP")) {
+        return TransportType::UDP;
+    }
+    if (transportType == std::string_view("PGM")) {
+        return TransportType::PGM;
+    }
+    if (transportType == std::string_view("EPGM")) {
+        return TransportType::EPGM;
+    }
+    if (transportType == std::string_view("NORM")) {
+        return TransportType::NORM;
+    }
+    if (transportType == std::string_view("WS")) {
+        return TransportType::WS;
+    }
+    if (transportType == std::string_view("WSS")) {
+        return TransportType::WSS;
+    }
+    if (transportType == std::string_view("TIPC")) {
+        return TransportType::TIPC;
+    }
+    if (transportType == std::string_view("VMCI")) {
+        return TransportType::VMCI;
     }
     return TransportType::UNKNOWN;
 }

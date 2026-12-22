@@ -16,17 +16,43 @@ constexpr size_t ERROR_RESPONSE_FIELD_COUNT = 2;    // fields of an error respon
 constexpr size_t CONTROL_REQUEST_FIELD_COUNT = 1;   // fields of a control request array
 constexpr size_t CONTROL_RESPONSE_FIELD_COUNT = 3;  // fields of a control response array
 constexpr size_t CONTROL_STATISTIC_FIELD_COUNT = 2; // fields of one statistic of a control response
+constexpr size_t RPC_REQUEST_FIELD_COUNT = 4;       // fields of a msgpack-rpc request array
+constexpr size_t RPC_RESPONSE_FIELD_COUNT = 4;      // fields of a msgpack-rpc response array
+constexpr size_t RPC_NOTIFICATION_FIELD_COUNT = 3;  // fields of a msgpack-rpc notification array
+constexpr size_t RPC_ERROR_FIELD_COUNT = 2; // fields of the status error of a msgpack-rpc response
 
 constexpr uint8_t PUBLICATION_TOPIC_SEPARATOR = 0x00; // byte between topic and envelope
 
 constexpr int8_t TIMESTAMP_EXTENSION_TYPE = -1; // MessagePack extension type of a timestamp
+constexpr int8_t MONEY_EXTENSION_TYPE = 1;      // MessagePack extension type of an amount of money
 
 constexpr uint16_t MAXIMUM_GENERIC_MESSAGE_TYPE = 0x00FF; // highest message type of the library range
 
 constexpr std::string_view TCP_ENDPOINT_PREFIX = "tcp://";       // scheme of a TCP endpoint
 constexpr std::string_view INPROC_ENDPOINT_PREFIX = "inproc://"; // scheme of an in-process endpoint
-constexpr std::string_view IPC_ENDPOINT_PREFIX = "ipc://"; // scheme of an inter-process endpoint
-constexpr std::string_view WILDCARD_PORT = "*";            // port that the system picks on bind
+constexpr std::string_view IPC_ENDPOINT_PREFIX = "ipc://";   // scheme of an inter-process endpoint
+constexpr std::string_view WILDCARD_PORT = "*";              // port that the system picks on bind
+constexpr std::string_view UDP_ENDPOINT_PREFIX = "udp://";   // scheme of a UDP endpoint
+constexpr std::string_view PGM_ENDPOINT_PREFIX = "pgm://";   // scheme of a PGM endpoint over raw IP
+constexpr std::string_view EPGM_ENDPOINT_PREFIX = "epgm://"; // scheme of a PGM endpoint inside UDP
+constexpr std::string_view NORM_ENDPOINT_PREFIX = "norm://"; // scheme of a NORM endpoint
+constexpr std::string_view WS_ENDPOINT_PREFIX = "ws://";     // scheme of a WebSocket endpoint
+constexpr std::string_view WSS_ENDPOINT_PREFIX = "wss://"; // scheme of a WebSocket endpoint with TLS
+constexpr std::string_view TIPC_ENDPOINT_PREFIX = "tipc://"; // scheme of a TIPC endpoint
+constexpr std::string_view VMCI_ENDPOINT_PREFIX = "vmci://"; // scheme of a VMCI endpoint
+constexpr std::string_view INTERFACE_SEPARATOR = ";"; // ends the interface of a multicast endpoint
+constexpr std::string_view NODE_ID_SEPARATOR = ",";   // ends the node id of a NORM endpoint
+constexpr char PATH_SEPARATOR = '/';                  // starts the path of a WebSocket endpoint
+constexpr uint32_t VMCI_ANY_CONTEXT_ID = 0xFFFFFFFF;  // VMCI context of a bind on any context
+constexpr uint32_t VMCI_LOCAL_CONTEXT_ID = 1; // VMCI context of the local host, AF_VSOCK on Linux
+constexpr uint32_t TIPC_RESERVED_TYPE_COUNT = 64; // TIPC service types below this one are the system's
+constexpr std::string_view TIPC_ANY_DOMAIN = "@0.0.0"; // TIPC lookup domain of a connect, any node
+constexpr size_t DEVICE_NAME_SIZE = 16; // network device name with its zero byte, IFNAMSIZ of Linux
+constexpr int NO_FILE_DESCRIPTOR = -1;  // ZMQ_USE_FD of a socket that opens its own listener
+constexpr int INHERITED_FILE_DESCRIPTOR
+    = 3; // first descriptor that a supervisor passes, SD_LISTEN_FDS_START
+constexpr std::string_view ABSTRACT_IPC_PREFIX
+    = "ipc://@"; // ipc name in the abstract namespace of Linux
 
 constexpr size_t CURVE_KEY_TEXT_SIZE = 40; // Z85 text of a CURVE key in characters
 constexpr size_t CURVE_KEY_SIZE = 32;      // CURVE key in bytes
@@ -36,6 +62,11 @@ constexpr std::string_view ZAP_VERSION = "1.0";                 // version of th
 constexpr std::string_view USER_ID_PROPERTY = "User-Id"; // message property of the ZAP user id
 constexpr std::string_view PEER_ADDRESS_PROPERTY
     = "Peer-Address"; // message property of the peer address
+
+constexpr size_t HASH_SIZE = 32;               // BLAKE2b hash in bytes
+constexpr size_t AUTHENTICATOR_SIZE = 32;      // HMAC-SHA-512-256 authenticator in bytes
+constexpr size_t AUTHENTICATION_KEY_SIZE = 32; // secret key of an authenticator in bytes
+constexpr size_t TOKEN_NONCE_SIZE = 16;        // random bytes that make a token unique
 
 constexpr uint32_t CRC32_POLYNOMIAL = 0xEDB88320;      // reflected polynomial of CRC-32/ISO-HDLC
 constexpr uint32_t CRC32_INITIAL_VALUE = 0xFFFFFFFF;   // CRC32 register before the first byte
@@ -59,6 +90,9 @@ enum class SocketType : uint8_t {
     XPUB = 10,   // publisher that receives the subscriptions
     XSUB = 11,   // subscriber that sends its subscriptions as messages
     STREAM = 12, // raw TCP peer without ZMTP
+    RADIO = 13,  // sender of datagrams to groups over udp, draft API
+    DISH = 14,   // receiver of the datagrams of the groups that it joined, draft API
+    DGRAM = 15,  // plain UDP datagrams with an address frame, draft API
 };
 
 /*
@@ -79,6 +113,14 @@ enum class TransportType : uint8_t {
     INPROC = 1,  // messages between threads of one process
     TCP = 2,     // messages over TCP, on one host or between hosts
     IPC = 3,     // messages between processes of one host
+    UDP = 4,     // datagrams of RADIO, DISH and DGRAM, unicast or multicast, nothing repaired
+    PGM = 5,     // reliable multicast of PGM over raw IP, needs the right of raw sockets
+    EPGM = 6,    // reliable multicast of PGM inside UDP
+    NORM = 7,    // reliable multicast of NORM with NACKs and forward error correction
+    WS = 8,      // messages over WebSocket for browsers
+    WSS = 9,     // messages over WebSocket with TLS
+    TIPC = 10,   // messages over TIPC between the nodes of a cluster
+    VMCI = 11,   // messages between a virtual machine and its host over VMCI or vsock
 };
 
 /*
