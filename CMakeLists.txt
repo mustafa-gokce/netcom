@@ -981,6 +981,13 @@ if (NETCOM_BUILD_TESTS)
         NETCOM_TEST_EXPECTED_NORM=$<BOOL:${NETCOM_HAVE_NORM}>
         NETCOM_TEST_EXPECTED_VMCI=$<BOOL:${NETCOM_HAVE_VMCI}>
     )
+
+    # the PGM tests are built only in the PGM test build
+    if (NETCOM_HAVE_PGM)
+        target_sources(${PROJECT_NAME}_test PRIVATE
+            tests/test_TransportPgm.cpp
+        )
+    endif()
 endif()
 
 # copy the golden files of the tests next to the test executable
