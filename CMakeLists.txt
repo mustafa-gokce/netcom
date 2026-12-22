@@ -1236,6 +1236,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_LedgerClient.cpp
         tests/test_AuditPublisher.cpp
         tests/test_AuditFollower.cpp
+        tests/test_AuditForwarder.cpp
         tests/test_ClearingSaga.cpp
         tests/test_ClearingService.cpp
         tests/test_LedgerAdmin.cpp
