@@ -90,6 +90,12 @@ public:
     void writeExtension(int8_t extensionType, const uint8_t *data, size_t size);
 
     /*
+     * Write a decoded object whole in its smallest formats, such as the params that a router passes on.
+     * Its bytes are inspected with the limits of the writer before they join the written bytes.
+     */
+    void writeObject(const msgpack::object &object);
+
+    /*
      * Forget every written field and make the writer valid again.
      */
     void clear();

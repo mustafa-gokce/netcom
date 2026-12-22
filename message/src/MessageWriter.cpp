@@ -288,6 +288,33 @@ void MessageWriter::writeExtension(const int8_t extensionType,
     this->valid = this->buffer.size() <= this->messageLimits.maximumMessageSize;
 }
 
+void MessageWriter::writeObject(const msgpack::object &object)
+{
+    // writer must be valid
+    if (!this->valid) {
+        return;
+    }
+
+    // object must be within the limits when it is packed alone
+    msgpack::sbuffer objectBuffer;
+    msgpack::pack(objectBuffer, object);
+    MessageInspector::MessageInspector messageInspector(this->messageLimits);
+    if (messageInspector.inspect(reinterpret_cast<const uint8_t *>(objectBuffer.data()),
+                                 objectBuffer.size())
+        != Definitions::MessageStatusType::DECODED) {
+        this->valid = false;
+        return;
+    }
+
+    // object must fit into the maximum message size
+    if (!this->getSizeAllowed(objectBuffer.size())) {
+        return;
+    }
+
+    // append the bytes of the object
+    this->buffer.write(objectBuffer.data(), objectBuffer.size());
+}
+
 void MessageWriter::clear()
 {
     // forget the written bytes
