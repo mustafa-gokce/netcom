@@ -523,6 +523,35 @@ TEST_CASE_METHOD(TestMessageWriter,
 }
 
 TEST_CASE_METHOD(TestMessageWriter,
+                 "Decoded object is written whole in its smallest formats within the limits",
+                 "[MessageWriter][writeObject]")
+{
+    // an array 16 header and a uint 8 come back as a fixarray and a positive fixint
+    MessageReader::MessageReader messageReader;
+    const std::vector<uint8_t> wideBytes = {0xDC, 0x00, 0x02, 0xCC, 0x01, 0xA1, 0x61};
+    REQUIRE(messageReader.open(wideBytes.data(), wideBytes.size())
+            == Definitions::MessageStatusType::DECODED);
+    messageWriter.writeArray(2);
+    messageWriter.writeUint(7);
+    messageWriter.writeObject(messageReader.getObject());
+    REQUIRE(messageWriter.getValid());
+    REQUIRE(getHexText(messageWriter) == "92 07 92 01 A1 61");
+
+    // an array that a reader of larger limits took is above the array limit of the writer
+    MessageWriter::MessageWriter generousWriter(generousLimits);
+    generousWriter.writeArray(static_cast<uint32_t>(Settings::MaximumArraySize + 1));
+    for (size_t index = 0; index <= Settings::MaximumArraySize; ++index) {
+        generousWriter.writeNil();
+    }
+    MessageReader::MessageReader generousReader(generousLimits);
+    REQUIRE(generousReader.open(generousWriter.getData(), generousWriter.getSize())
+            == Definitions::MessageStatusType::DECODED);
+    MessageWriter::MessageWriter aboveLimit;
+    aboveLimit.writeObject(generousReader.getObject());
+    REQUIRE_FALSE(aboveLimit.getValid());
+}
+
+TEST_CASE_METHOD(TestMessageWriter,
                  "Timestamp is written in its smallest layout",
                  "[MessageWriter][writeTimestamp]")
 {
