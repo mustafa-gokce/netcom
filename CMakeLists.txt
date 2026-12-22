@@ -475,6 +475,7 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
 
     # create fleet library of the telemetry case study, its programs and its tests
     add_library(${PROJECT_NAME}_fleet_lib
+        apps/fleet/include/FleetSettings.h apps/fleet/src/FleetSettings.cpp
         apps/fleet/include/FleetDefinitions.h apps/fleet/src/FleetDefinitions.cpp
     )
     target_link_libraries(${PROJECT_NAME}_fleet_lib PRIVATE
