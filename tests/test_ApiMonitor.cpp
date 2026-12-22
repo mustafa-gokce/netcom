@@ -534,6 +534,21 @@ public:
     }
 
     /*
+     * Get the greeting of ZMTP 2.0 of a PUSH: the signature, the revision 1 and the socket type.
+     */
+    [[nodiscard]] static std::string getOldGreeting()
+    {
+        // the signature is the one of ZMTP 3.1
+        static constexpr size_t signatureSize = 10;
+        std::string greeting = getGreeting("NULL").substr(0, signatureSize);
+        greeting.push_back(static_cast<char>(1));
+        greeting.push_back(static_cast<char>(ZMQ_PUSH));
+
+        // expose the greeting
+        return greeting;
+    }
+
+    /*
      * Get the body of a command: the name with a one byte length in front and the data behind it.
      */
     [[nodiscard]] static std::string getCommandBody(const std::string &name, const std::string &data)
@@ -1071,6 +1086,45 @@ TEST_CASE_METHOD(TestApiMonitor,
 
     // stop the monitor before its reader closes
     REQUIRE(stopMonitor(dealer));
+}
+
+TEST_CASE_METHOD(
+    TestApiMonitor,
+    "A ZMTP 2.0 peer talks to a socket without ZAP and is disconnected by one with ZAP",
+    "[ApiMonitor][testOldPeer]")
+{
+    // an empty identity frame and a message of one frame, in the framing of ZMTP 2.0
+    const std::string oldFrames("\x00\x00\x00\x05hello", 9);
+
+    // a PULL without a ZAP domain takes the message of the old peer
+    zmq::socket_t openPull = openSocket(zmq::socket_type::pull);
+    zmq::socket_t openPeer = openSocket(zmq::socket_type::stream);
+    REQUIRE(sendRawBytes(openPeer, bindWildcard(openPull), getOldGreeting() + oldFrames));
+    zmq::message_t message;
+    REQUIRE(TestSupport::waitFor([&openPull, &message]() {
+        return openPull.recv(message, zmq::recv_flags::dontwait).has_value();
+    }));
+    REQUIRE(message.to_string() == "hello");
+
+    // a PULL with a domain has ZAP, a peer without a mechanism can not be authenticated
+    zmq::socket_t zapPull = openSocket(zmq::socket_type::pull);
+    zapPull.set(zmq::sockopt::zap_domain, "global");
+    zmq::socket_t monitorSocket;
+    REQUIRE(startMonitor(zapPull, monitorSocket, ZMQ_EVENT_ALL));
+    zmq::socket_t zapPeer = openSocket(zmq::socket_type::stream);
+    REQUIRE(sendRawBytes(zapPeer, bindWildcard(zapPull), getOldGreeting() + oldFrames));
+
+    // the connection ends without an event that names the reason, and the message never arrives
+    std::vector<SocketEvent> events;
+    REQUIRE(waitForEvents(monitorSocket, events, ZMQ_EVENT_DISCONNECTED, 1));
+    REQUIRE(getEventCount(events, ZMQ_EVENT_HANDSHAKE_SUCCEEDED) == static_cast<size_t>(0));
+    REQUIRE(getEventCount(events, ZMQ_EVENT_HANDSHAKE_FAILED_NO_DETAIL) == static_cast<size_t>(0));
+    REQUIRE(getEventCount(events, ZMQ_EVENT_HANDSHAKE_FAILED_PROTOCOL) == static_cast<size_t>(0));
+    REQUIRE(getEventCount(events, ZMQ_EVENT_HANDSHAKE_FAILED_AUTH) == static_cast<size_t>(0));
+    REQUIRE_FALSE(zapPull.recv(message, zmq::recv_flags::dontwait).has_value());
+
+    // stop the monitor before its reader closes
+    REQUIRE(stopMonitor(zapPull));
 }
 
 TEST_CASE_METHOD(TestApiMonitor,
