@@ -5,8 +5,8 @@
 #
 # Build the project with AddressSanitizer and UndefinedBehaviorSanitizer and run every test and every example on it.
 #
-# The sanitizer flags reach CMake from outside through CMAKE_C_FLAGS and CMAKE_CXX_FLAGS, so libzmq and libsodium
-# are instrumented with netcom. CC and CXX select the compilers.
+# The sanitizer flags reach CMake from outside through CMAKE_C_FLAGS and CMAKE_CXX_FLAGS, so libzmq, libsodium and
+# SQLite are instrumented with netcom. CC and CXX select the compilers.
 # The first sanitizer report stops the program with a failure, LeakSanitizer reports every leak at exit.
 #
 # usage: tools/run_sanitizer_test.sh [--build-dir DIR]
