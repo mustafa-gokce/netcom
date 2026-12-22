@@ -9,7 +9,7 @@ This example shows the `RouterServer`, the server half of a request and reply co
 - How every peer gets its own token bucket (`RateLimiter`) and its own pending cap, and why a refused request gets an `ErrorResponse` with the status `BUSY` instead of silence.
 - How a handler answers later with `sendResponse()` when its result is not ready, and why the server counts a response to a peer that has left (router mandatory).
 - Why a malformed request gets an `ErrorResponse` with the status of the reader, and how the socket counts the traffic.
-- How a `WorkerPool` shares requests over worker threads with credits, and how the strategies (`ROUND_ROBIN`, `LEAST_RECENTLY_USED`) differ.
+- How a `WorkerPool` shares requests over worker threads with credits, and how the strategies (`ROUND_ROBIN`, `LEAST_RECENTLY_USED`, `LEAST_LOADED`, `POWER_OF_TWO_CHOICES`, `STICKY_KEY`) differ.
 
 ## Before you start
 
@@ -69,6 +69,9 @@ part 1: a router server with limits for every peer
 part 2: a pool of four workers under every selection strategy
   ROUND_ROBIN: answered [6, 6, 6, 6] by 4 threads
   LEAST_RECENTLY_USED: answered [6, 6, 6, 6] by 4 threads
+  LEAST_LOADED: answered [21, 1, 1, 1] by 4 threads
+  POWER_OF_TWO_CHOICES: answered [7, 6, 7, 4] by 4 threads
+  STICKY_KEY: answered [6, 6, 6, 6] by 4 threads
 ```
 
 Run `echo $?`. It prints `0`.
@@ -78,6 +81,9 @@ Run `echo $?`. It prints `0`.
 - `101 handled and 1 refused`: a refused request is counted, so the server shows how much it turns away.
 - `received 168 messages and sent 168`: 102 requests of the rate limit, 65 of the pending cap and the garbage came in, and each of them got one response: 101 answers and a `BUSY` for the rate limit, 64 later answers and a `BUSY` for the pending cap, and the error response. The unroutable response is not among them, because it never left.
 - `ROUND_ROBIN` and `LEAST_RECENTLY_USED` give every worker the same share when the requests arrive one by one.
+- `LEAST_LOADED` gives the work to the worker with the fewest requests in flight. With requests one after another all workers are idle, so the first one always wins: `[21, 1, 1, 1]`. The strategy shows its value under load, not in a queue of one.
+- `POWER_OF_TWO_CHOICES` draws two workers from the seed 3 and takes the less loaded one. The spread is not even but close, and the same seed gives the same numbers on every run.
+- `STICKY_KEY` takes the request id as the key, so ids that follow each other go to different workers, and the same key always reaches the same worker.
 
 ## Step 8: Serve a client
 
@@ -93,7 +99,7 @@ usage: netcom_example_31_router_server [options]
   --serve ENDPOINT  bind the endpoint with a pool that echoes every request
   --workers COUNT   workers of the pool, 4 by default
   --requests COUNT  end the server after that many answers, else Ctrl-C ends it
-  --strategy NAME   ROUND_ROBIN or LEAST_RECENTLY_USED (default)
+  --strategy NAME   ROUND_ROBIN, LEAST_RECENTLY_USED (default), LEAST_LOADED, POWER_OF_TWO_CHOICES or STICKY_KEY
   Without arguments it runs the peer limits and every selection strategy in this process.
 ```
 
@@ -103,6 +109,7 @@ An unknown option or argument, such as `build/netcom_example_31_router_server --
 
 1. Send 150 requests instead of 101 in the burst of part 1 and predict the counts before you run it. The program then ends with the code `1`, because it checks the counts of 101 requests.
 2. Give the pool two workers instead of four. The barrier of `MockBarrierHandler` waits for four parties and ends after its timeout of five seconds. What changes in the counts, and why must the barrier match the worker count?
+3. Start the server of step 8 with `--strategy STICKY_KEY` and look at the share of every worker.
 
 ## Where this is used
 
