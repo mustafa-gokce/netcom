@@ -813,6 +813,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_FleetDefinitions.cpp
         tests/test_FleetMessages.cpp
         tests/test_DeviceFleet.cpp
+        tests/test_TopicAccessTable.cpp
         tests/test_IngestProxy.cpp
         tests/test_DurableIngest.cpp
         tests/test_FleetBackpressure.cpp
