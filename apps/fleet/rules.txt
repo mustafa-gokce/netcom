@@ -1,0 +1,23 @@
+# rules of netcom_fleet_alerter, one rule per line
+#
+#   threshold PREFIX SENSOR above|below WARNING ALARM
+#   rate PREFIX SENSOR CHANGE SECONDS
+#   silence PREFIX SECONDS
+#
+# A threshold leaves WARNING or ALARM only when the value is back inside the limit of that state by one percent.
+# A silence rule turns a device OFFLINE when none of its samples arrived for that many seconds.
+
+# temperatures in degrees Celsius
+threshold site temp above 35 45
+threshold site temp below 5 0
+rate site temp 5 60
+
+# humidity in percent
+threshold site hum above 80 90
+
+# supply voltage in volts and battery in percent
+threshold site volt below 3.1 2.9
+threshold site batt below 20 10
+
+# every device of the fleet
+silence site 10
