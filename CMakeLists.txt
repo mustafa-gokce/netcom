@@ -996,6 +996,9 @@ if (NETCOM_BUILD_BINARIES)
     # create audit follower executable of the ledger
     add_program(ledger_audit ledger ${PROJECT_NAME}_ledger_lib ${PROJECT_NAME}_sqlite_lib)
 
+    # create audit forwarder executable of the ledger
+    add_program(ledger_forwarder ledger ${PROJECT_NAME}_ledger_lib ${PROJECT_NAME}_sqlite_lib)
+
     # create admin executable of the ledger
     add_program(ledger_admin ledger ${PROJECT_NAME}_ledger_lib ${PROJECT_NAME}_sqlite_lib)
 
