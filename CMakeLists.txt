@@ -646,6 +646,11 @@ if (NETCOM_BUILD_BINARIES AND LET_USE_DRAFT_API)
     add_example(44_dgram_gateway ${PROJECT_NAME}_patterns_lib)
 endif()
 
+# create the PGM feed example executable in the PGM test build only
+if (NETCOM_BUILD_BINARIES AND NETCOM_HAVE_PGM)
+    add_example(45_pgm_feed ${PROJECT_NAME}_transport_lib)
+endif()
+
 # function to create a program executable from apps/FOLDER/programs/netcom_NAME.cpp and extra libraries
 function(add_program NAME FOLDER)
     # create the executable of the program
