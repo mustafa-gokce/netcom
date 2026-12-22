@@ -362,6 +362,26 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           ctest --test-dir build-sodium --output-on-failure
           if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Draft API build with its tests and example
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          $bin = "$env:IQTA_TOOLS/mingw730_64/bin"
+          $env:NETCOM_TEST_DRAFT_API = 'ON'
+          cmake -S . -B build-draft-api -G Ninja -DCMAKE_BUILD_TYPE=Debug "-DCMAKE_C_COMPILER=$bin/gcc.exe" "-DCMAKE_CXX_COMPILER=$bin/g++.exe" 2>&1 | Tee-Object -Variable output
+          if ($LASTEXITCODE -eq 0) {
+            cmake --build build-draft-api 2>&1 | Tee-Object -Variable output
+          }
+          if ($LASTEXITCODE -ne 0) {
+            $output | Select-String -Pattern 'error|Error|FAILED' | Select-Object -First 30 | ForEach-Object { Write-Output "::error::$_" }
+            exit 1
+          }
+          build-draft-api/netcom_test.exe --order decl --reporter console
+          if ($LASTEXITCODE -ne 0) {
+            Write-Output "::error::netcom_test.exe of the draft API build exited with $LASTEXITCODE"
+            exit 1
+          }
+          pwsh -NoProfile -File tools/run_examples.ps1 build-draft-api
+          if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: Build Release
         run: |
           $bin = "$env:IQTA_TOOLS/mingw730_64/bin"
@@ -431,6 +451,33 @@ jobs:
           key: ccache-consumers-${{ matrix.compiler }}-${{ steps.dependencies.outputs.pins }}
       - name: Build and run the consumer projects against this checkout
         run: tools/run_consumers.sh --build-dir build-consumers
+
+  draft-api:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CC: gcc
+      CXX: g++
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y ninja-build ccache
+      - name: Key the compiler cache by the dependency pins
+        id: dependencies
+        run: |
+          echo "CCACHE_DIR=$GITHUB_WORKSPACE/.ccache" >> "$GITHUB_ENV"
+          echo "pins=$(git ls-tree HEAD dep/ | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - name: Restore the compiler cache
+        uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: ccache-draft-api-${{ steps.dependencies.outputs.pins }}
+      - name: Build and test with the draft API of libzmq
+        run: tools/run_draft_api_test.sh --build-dir build-draft-api
 
   sanitizers:
     runs-on: ubuntu-24.04
