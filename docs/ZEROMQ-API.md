@@ -192,20 +192,20 @@ calls of L107 included (`tools/check_api_coverage.py --complete-draft`).
 | `ZMQ_MAXMSGSIZE` | stable | `[ApiOptions]` | L023 | 15 |
 | `ZMQ_MECHANISM` | stable | `[ApiOptions]` | L013 | - |
 | `ZMQ_MULTICAST_HOPS` | stable | `[ApiOptions]`, `[DraftMulticast]` | L023 | 43 |
-| `ZMQ_MULTICAST_MAXTPDU` | stable | `[ApiOptions]` | L023 | - |
+| `ZMQ_MULTICAST_MAXTPDU` | stable | `[ApiOptions]`, `[TransportPgm]` | L023 | - |
 | `ZMQ_NULL` | stable | `[ApiOptions]` | L013 | - |
 | `ZMQ_PLAIN` | stable | `[ApiOptions]`, `[ApiZap]` | L054 | - |
 | `ZMQ_PLAIN_PASSWORD` | stable | `[ApiOptions]` | L054 | - |
 | `ZMQ_PLAIN_SERVER` | stable | `[ApiOptions]` | L054 | - |
 | `ZMQ_PLAIN_USERNAME` | stable | `[ApiOptions]` | L054 | - |
-| `ZMQ_RATE` | stable | `[ApiOptions]` | L023 | - |
+| `ZMQ_RATE` | stable | `[ApiOptions]`, `[TransportPgm]` | L023 | 45 |
 | `ZMQ_RCVBUF` | stable | `[ApiOptions]` | L023 | - |
 | `ZMQ_RCVHWM` | stable | `[ApiOptions]` | L023 | 15 |
 | `ZMQ_RCVMORE` | stable | `[ApiOptions]`, `[ApiMultipart]` | L014 | 06 |
 | `ZMQ_RCVTIMEO` | stable | `[ApiOptions]`, `[ApiRequestReply]` | L015 | 07 |
 | `ZMQ_RECONNECT_IVL` | stable | `[ApiOptions]` | L024 | 16 |
 | `ZMQ_RECONNECT_IVL_MAX` | stable | `[ApiOptions]` | L024 | 16 |
-| `ZMQ_RECOVERY_IVL` | stable | `[ApiOptions]` | L023 | - |
+| `ZMQ_RECOVERY_IVL` | stable | `[ApiOptions]`, `[TransportPgm]` | L023 | 45 |
 | `ZMQ_SNDBUF` | stable | `[ApiOptions]` | L023 | - |
 | `ZMQ_SNDHWM` | stable | `[ApiOptions]` | L023 | 15 |
 | `ZMQ_SNDTIMEO` | stable | `[ApiOptions]` | L023 | - |
