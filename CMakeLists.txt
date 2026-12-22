@@ -719,6 +719,11 @@ if (NETCOM_BUILD_BINARIES AND NETCOM_HAVE_PGM)
     add_example(45_pgm_feed ${PROJECT_NAME}_transport_lib)
 endif()
 
+# create the NORM feed example executable in the NORM test build only
+if (NETCOM_BUILD_BINARIES AND NETCOM_HAVE_NORM)
+    add_example(46_norm_feed ${PROJECT_NAME}_transport_lib)
+endif()
+
 # function to create a program executable from apps/FOLDER/programs/netcom_NAME.cpp and extra libraries
 function(add_program NAME FOLDER)
     # create the executable of the program
