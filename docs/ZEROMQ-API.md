@@ -161,8 +161,8 @@ calls of L107 included (`tools/check_api_coverage.py --complete-draft`).
 | Item | Status | Test tag | Lecture | Example |
 |------|--------|----------|---------|---------|
 | `ZMQ_AFFINITY` | stable | `[ApiOptions]` | L023 | - |
-| `ZMQ_BACKLOG` | stable | `[ApiOptions]` | L023 | - |
-| `ZMQ_BINDTODEVICE` | stable | `[ApiOptions]` | L013 | - |
+| `ZMQ_BACKLOG` | stable | `[ApiOptions]`, `[ApiTcpExtras]` | L023 | - |
+| `ZMQ_BINDTODEVICE` | stable | `[ApiOptions]`, `[ApiTcpExtras]` | L013 | 50 |
 | `ZMQ_CONFLATE` | stable | `[ApiOptions]` | L023 | 15 |
 | `ZMQ_CONNECT_TIMEOUT` | stable | `[ApiOptions]` | L024 | 16 |
 | `ZMQ_CURVE` | stable | `[ApiOptions]`, `[ApiCurve]` | L053 | - |
@@ -209,16 +209,16 @@ calls of L107 included (`tools/check_api_coverage.py --complete-draft`).
 | `ZMQ_SNDBUF` | stable | `[ApiOptions]` | L023 | - |
 | `ZMQ_SNDHWM` | stable | `[ApiOptions]` | L023 | 15 |
 | `ZMQ_SNDTIMEO` | stable | `[ApiOptions]` | L023 | - |
-| `ZMQ_SOCKS_PROXY` | stable | `[ApiOptions]` | L013 | - |
+| `ZMQ_SOCKS_PROXY` | stable | `[ApiOptions]`, `[ApiTcpExtras]` | L013 | - |
 | `ZMQ_TCP_KEEPALIVE` | stable | `[ApiOptions]` | L024 | 16 |
 | `ZMQ_TCP_KEEPALIVE_CNT` | stable | `[ApiOptions]` | L024 | 16 |
 | `ZMQ_TCP_KEEPALIVE_IDLE` | stable | `[ApiOptions]` | L024 | 16 |
 | `ZMQ_TCP_KEEPALIVE_INTVL` | stable | `[ApiOptions]` | L024 | 16 |
 | `ZMQ_TCP_MAXRT` | stable | `[ApiOptions]` | L024 | 16 |
 | `ZMQ_THREAD_SAFE` | stable | `[ApiOptions]` | L013 | - |
-| `ZMQ_TOS` | stable | `[ApiOptions]` | L023 | - |
+| `ZMQ_TOS` | stable | `[ApiOptions]`, `[ApiTcpExtras]` | L023 | 50 |
 | `ZMQ_TYPE` | stable | `[ApiOptions]` | L013 | - |
-| `ZMQ_USE_FD` | stable | `[ApiOptions]` | L013 | - |
+| `ZMQ_USE_FD` | stable | `[ApiOptions]`, `[ApiTcpExtras]` | L013 | - |
 | `ZMQ_VMCI_BUFFER_MAX_SIZE` | stable | `[ApiOptions]`, `[TransportVm]` | L013 | - |
 | `ZMQ_VMCI_BUFFER_MIN_SIZE` | stable | `[ApiOptions]`, `[TransportVm]` | L013 | - |
 | `ZMQ_VMCI_BUFFER_SIZE` | stable | `[ApiOptions]`, `[TransportVm]` | L013 | - |
@@ -227,8 +227,8 @@ calls of L107 included (`tools/check_api_coverage.py --complete-draft`).
 | `zmq_getsockopt` | stable | `[ApiOptions]` | L013 | - |
 | `zmq_setsockopt` | stable | `[ApiOptions]` | L013 | - |
 | `sockopt::affinity` | stable | `[ApiOptions]` | L023 | - |
-| `sockopt::backlog` | stable | `[ApiOptions]` | L023 | - |
-| `sockopt::bindtodevice` | stable | `[ApiOptions]` | L013 | - |
+| `sockopt::backlog` | stable | `[ApiOptions]`, `[ApiTcpExtras]` | L023 | - |
+| `sockopt::bindtodevice` | stable | `[ApiOptions]`, `[ApiTcpExtras]` | L013 | 50 |
 | `sockopt::conflate` | stable | `[ApiOptions]` | L023 | 15 |
 | `sockopt::connect_timeout` | stable | `[ApiOptions]` | L024 | 16 |
 | `sockopt::cppzmq_fd_t` | stable | `[ApiOptions]` | L025 | - |
@@ -271,16 +271,16 @@ calls of L107 included (`tools/check_api_coverage.py --complete-draft`).
 | `sockopt::sndhwm` | stable | `[ApiOptions]` | L023 | 15 |
 | `sockopt::sndtimeo` | stable | `[ApiOptions]` | L023 | - |
 | `sockopt::socket_type` | stable | `[ApiOptions]` | L013 | - |
-| `sockopt::socks_proxy` | stable | `[ApiOptions]` | L013 | - |
+| `sockopt::socks_proxy` | stable | `[ApiOptions]`, `[ApiTcpExtras]` | L013 | - |
 | `sockopt::tcp_keepalive` | stable | `[ApiOptions]` | L024 | 16 |
 | `sockopt::tcp_keepalive_cnt` | stable | `[ApiOptions]` | L024 | 16 |
 | `sockopt::tcp_keepalive_idle` | stable | `[ApiOptions]` | L024 | 16 |
 | `sockopt::tcp_keepalive_intvl` | stable | `[ApiOptions]` | L024 | 16 |
 | `sockopt::tcp_maxrt` | stable | `[ApiOptions]` | L024 | 16 |
 | `sockopt::thread_safe` | stable | `[ApiOptions]` | L013 | - |
-| `sockopt::tos` | stable | `[ApiOptions]` | L023 | - |
+| `sockopt::tos` | stable | `[ApiOptions]`, `[ApiTcpExtras]` | L023 | 50 |
 | `sockopt::type` | stable | `[ApiOptions]` | L013 | - |
-| `sockopt::use_fd` | stable | `[ApiOptions]` | L013 | - |
+| `sockopt::use_fd` | stable | `[ApiOptions]`, `[ApiTcpExtras]` | L013 | - |
 | `sockopt::vmci_buffer_max_size` | stable | `[ApiOptions]` | L013 | - |
 | `sockopt::vmci_buffer_min_size` | stable | `[ApiOptions]` | L013 | - |
 | `sockopt::vmci_buffer_size` | stable | `[ApiOptions]` | L013 | - |
@@ -494,6 +494,8 @@ calls of L107 included (`tools/check_api_coverage.py --complete-draft`).
 | `ZMQ_WSS_TRUST_PEM` | draft | `[DraftSecureWebSocket]` | L120 | 48 |
 | `ZMQ_WSS_TRUST_SYSTEM` | draft | `[DraftSecureWebSocket]` | L120 | 48 |
 | `ZMQ_WSS_HOSTNAME` | draft | `[DraftSecureWebSocket]` | L120 | 48 |
+| `ZMQ_PRIORITY` | draft | `[DraftOptions]` | L122 | 50 |
+| `sockopt::priority` | draft | `[DraftOptions]` | L122 | - |
 
 ## Deprecated names
 
@@ -505,15 +507,15 @@ calls of L107 included (`tools/check_api_coverage.py --complete-draft`).
 | `ZMQ_FORWARDER` | deprecated | - | L131 | - |
 | `ZMQ_IDENTITY` | deprecated | `[ApiOptions]` | L016 | - |
 | `ZMQ_IPC_FILTER_GID` | deprecated | `[ApiOptions]` | L013 | - |
-| `ZMQ_IPC_FILTER_PID` | deprecated | `[ApiOptions]` | L013 | - |
-| `ZMQ_IPC_FILTER_UID` | deprecated | `[ApiOptions]` | L013 | - |
-| `ZMQ_IPV4ONLY` | deprecated | `[ApiOptions]` | L013 | - |
+| `ZMQ_IPC_FILTER_PID` | deprecated | `[ApiOptions]`, `[ApiTcpExtras]` | L013 | - |
+| `ZMQ_IPC_FILTER_UID` | deprecated | `[ApiOptions]`, `[ApiTcpExtras]` | L013 | - |
+| `ZMQ_IPV4ONLY` | deprecated | `[ApiOptions]`, `[ApiTcpExtras]` | L013 | - |
 | `ZMQ_NOBLOCK` | deprecated | `[ApiOptions]` | L013 | - |
 | `ZMQ_QUEUE` | deprecated | - | L131 | - |
 | `ZMQ_ROUTER_BEHAVIOR` | deprecated | `[ApiOptions]` | L016 | - |
 | `ZMQ_SRCFD` | deprecated | - | L131 | - |
 | `ZMQ_STREAMER` | deprecated | - | L131 | - |
-| `ZMQ_TCP_ACCEPT_FILTER` | deprecated | `[ApiOptions]` | L054 | - |
+| `ZMQ_TCP_ACCEPT_FILTER` | deprecated | `[ApiOptions]`, `[ApiTcpExtras]` | L054 | - |
 | `ZMQ_XREP` | deprecated | `[ApiOptions]` | L016 | - |
 | `ZMQ_XREQ` | deprecated | `[ApiOptions]` | L016 | - |
 | `zmq_ctx_destroy` | deprecated | - | L131 | - |
