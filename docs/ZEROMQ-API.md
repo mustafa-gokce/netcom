@@ -452,6 +452,27 @@ calls of L107 included (`tools/check_api_coverage.py --complete-draft`).
 | `ZMQ_PROTOCOL_ERROR_ZAP_MALFORMED_REPLY` | stable | `[ApiZap]` | L054 | - |
 | `ZMQ_PROTOCOL_ERROR_ZAP_UNSPECIFIED` | stable | `[ApiZap]` | L054 | - |
 
+## Draft API
+
+| Item | Status | Test tag | Lecture | Example |
+|------|--------|----------|---------|---------|
+| `ZMQ_SERVER` | draft | `[DraftApi]` | L107 | - |
+| `ZMQ_CLIENT` | draft | `[DraftApi]` | L107 | - |
+| `ZMQ_RADIO` | draft | `[DraftApi]` | L107 | 42 |
+| `ZMQ_DISH` | draft | `[DraftApi]` | L107 | 42 |
+| `ZMQ_GATHER` | draft | `[DraftApi]` | L107 | - |
+| `ZMQ_SCATTER` | draft | `[DraftApi]` | L107 | - |
+| `ZMQ_PEER` | draft | `[DraftApi]` | L107 | - |
+| `ZMQ_CHANNEL` | draft | `[DraftApi]` | L107 | - |
+| `zmq_join` | draft | `[DraftApi]` | L107 | 42 |
+| `zmq_leave` | draft | `[DraftApi]` | L107 | 42 |
+| `zmq_msg_set_group` | draft | `[DraftApi]` | L107 | 42 |
+| `zmq_msg_group` | draft | `[DraftApi]` | L107 | - |
+| `zmq_msg_set_routing_id` | draft | `[DraftApi]` | L107 | - |
+| `zmq_msg_routing_id` | draft | `[DraftApi]` | L107 | - |
+| `zmq_connect_peer` | draft | `[DraftApi]` | L107 | - |
+| `ZMQ_HAVE_POLLER` | draft | `[DraftApi]` | L107 | - |
+
 ## Deprecated names
 
 | Item | Status | Test tag | Lecture | Example |
