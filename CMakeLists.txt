@@ -222,6 +222,16 @@ if (NETCOM_HAVE_NORM)
     set(WITH_NORM ON)
 endif()
 
+# build libzmq with the VMCI header that tools/fetch_vmci_headers.sh wrote into the build directory of the VMCI build
+if (NETCOM_HAVE_VMCI)
+    set(VMCI_INCLUDE_DIRS ${PROJECT_BINARY_DIR}/vmci)
+    if (NOT EXISTS ${VMCI_INCLUDE_DIRS}/vmci_sockets.h)
+        message(FATAL_ERROR "The VMCI header is missing, run tools/fetch_vmci_headers.sh --build-dir ${PROJECT_BINARY_DIR}")
+    endif()
+    set(WITH_VMCI ON)
+    set(LIBZMQ_PEDANTIC OFF)
+endif()
+
 # include libzmq
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/dep/libzmq)
 
