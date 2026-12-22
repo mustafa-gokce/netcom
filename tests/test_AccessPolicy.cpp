@@ -225,6 +225,13 @@ TEST_CASE_METHOD(TestAccessPolicy,
     REQUIRE(accessPolicy.getCurveKeyCount("ledger") == oneKey);
     REQUIRE(accessPolicy.decide(getCurveRequest("ledger", "key-a"), userId)
             == AccessPolicy::ZapStatusType::SUCCESS);
+
+    // a rule creates its domain and a removal does not
+    accessPolicy.allowNull("created");
+    REQUIRE(accessPolicy.getDomainKnown("created"));
+    accessPolicy.removeCurveKey("never-created", "key-a");
+    REQUIRE_FALSE(accessPolicy.getDomainKnown("never-created"));
+    REQUIRE(accessPolicy.getCurveKeyCount("never-created") == noKeys);
 }
 
 TEST_CASE_METHOD(TestAccessPolicy,
@@ -266,6 +273,39 @@ TEST_CASE_METHOD(TestAccessPolicy,
     REQUIRE(accessPolicy.decide(getCurveRequest("ledger", aliceKey), userId)
             == AccessPolicy::ZapStatusType::SUCCESS);
     REQUIRE(userId == "alice-laptop");
+}
+
+TEST_CASE_METHOD(TestAccessPolicy,
+                 "Removed CURVE key is denied at its next connection",
+                 "[AccessPolicy][testRemoveCurveKey]")
+{
+    // allow two keys and check that both work
+    accessPolicy.allowCurveKey("ledger", "alice", "key-a");
+    accessPolicy.allowCurveKey("ledger", "bob", "key-b");
+    REQUIRE(accessPolicy.decide(getCurveRequest("ledger", "key-a"), userId)
+            == AccessPolicy::ZapStatusType::SUCCESS);
+
+    // remove one key and keep the other
+    accessPolicy.removeCurveKey("ledger", "key-a");
+    REQUIRE(accessPolicy.getCurveKeyCount("ledger") == oneKey);
+    REQUIRE(accessPolicy.decide(getCurveRequest("ledger", "key-a"), userId)
+            == AccessPolicy::ZapStatusType::FAILURE);
+    REQUIRE(userId.empty());
+    REQUIRE(accessPolicy.decide(getCurveRequest("ledger", "key-b"), userId)
+            == AccessPolicy::ZapStatusType::SUCCESS);
+
+    // removals of a removed key, an unknown key and a key of an unknown domain change nothing
+    accessPolicy.removeCurveKey("ledger", "key-a");
+    accessPolicy.removeCurveKey("ledger", "key-z");
+    accessPolicy.removeCurveKey("other", "key-b");
+    REQUIRE(accessPolicy.getCurveKeyCount("ledger") == oneKey);
+
+    // the domain stays known without keys
+    accessPolicy.removeCurveKey("ledger", "key-b");
+    REQUIRE(accessPolicy.getDomainKnown("ledger"));
+    REQUIRE(accessPolicy.getCurveKeyCount("ledger") == noKeys);
+    REQUIRE(accessPolicy.decide(getCurveRequest("ledger", "key-b"), userId)
+            == AccessPolicy::ZapStatusType::FAILURE);
 }
 
 TEST_CASE_METHOD(TestAccessPolicy,
@@ -485,6 +525,35 @@ TEST_CASE_METHOD(TestAccessPolicy,
     REQUIRE(accessPolicy.decide(getPlainRequest("ledger", "bob", "secret", "192.168.1.5"), userId)
             == AccessPolicy::ZapStatusType::SUCCESS);
     REQUIRE(accessPolicy.decide(getCurveRequest("ledger", "key-z", "192.168.1.5"), userId)
+            == AccessPolicy::ZapStatusType::FAILURE);
+}
+
+TEST_CASE_METHOD(TestAccessPolicy,
+                 "A copy of a policy is independent of its source",
+                 "[AccessPolicy][testCopy]")
+{
+    // copy a policy that allows one key (the way a reload builds the next policy)
+    accessPolicy.allowCurveKey("ledger", "alice", "key-a");
+    AccessPolicy::AccessPolicy reloaded = accessPolicy;
+
+    // revoke the key in the copy only
+    reloaded.removeCurveKey("ledger", "key-a");
+    reloaded.allowCurveKey("ledger", "carol", "key-c");
+
+    // the source still allows the old key and the copy allows the new one
+    REQUIRE(accessPolicy.decide(getCurveRequest("ledger", "key-a"), userId)
+            == AccessPolicy::ZapStatusType::SUCCESS);
+    REQUIRE(accessPolicy.decide(getCurveRequest("ledger", "key-c"), userId)
+            == AccessPolicy::ZapStatusType::FAILURE);
+    REQUIRE(reloaded.decide(getCurveRequest("ledger", "key-a"), userId)
+            == AccessPolicy::ZapStatusType::FAILURE);
+    REQUIRE(reloaded.decide(getCurveRequest("ledger", "key-c"), userId)
+            == AccessPolicy::ZapStatusType::SUCCESS);
+    REQUIRE(userId == "carol");
+
+    // assignment replaces every rule
+    accessPolicy = reloaded;
+    REQUIRE(accessPolicy.decide(getCurveRequest("ledger", "key-a"), userId)
             == AccessPolicy::ZapStatusType::FAILURE);
 }
 
