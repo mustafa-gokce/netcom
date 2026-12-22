@@ -35,7 +35,7 @@ my_project/
 
 1. Add the submodule: `git submodule add https://github.com/mustafa-gokce/netcom.git dep/netcom`
 2. Pin it to the release tag: `git -C dep/netcom checkout v1.0.0`, then commit `dep/netcom` together with `.gitmodules`.
-3. Fetch the submodules of netcom: `git submodule update --init --recursive`. libzmq, cppzmq, msgpack-c and libsodium are needed; Catch2 is for the tests of netcom only, which a subproject does not build.
+3. Fetch the submodules of netcom: `git submodule update --init --recursive`. libzmq, cppzmq, msgpack-c and libsodium are needed; Catch2 and SQLite are for the tests and the case studies of netcom only, which a subproject does not build.
 
 Copy `CMakeLists.txt` and `main.cpp` of this directory into `my_project/` and change two things: the netcom directory of Step 2 and the include paths of Step 3.
 
