@@ -411,9 +411,21 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
         apps/common/include/CommandLine.h apps/common/src/CommandLine.cpp
         apps/common/include/TextTable.h apps/common/src/TextTable.cpp
         apps/common/include/TerminalSequence.h apps/common/src/TerminalSequence.cpp
+        apps/common/include/Terminal.h
         apps/common/include/ProgramRunner.h apps/common/src/ProgramRunner.cpp
         apps/common/include/CliApplication.h apps/common/src/CliApplication.cpp
     )
+
+    # add the sources that differ by platform, the terminal and the sockets use the system calls of their platform
+    if (WIN32)
+        target_sources(${PROJECT_NAME}_common_lib PRIVATE
+            apps/common/src/windows/Terminal.cpp
+        )
+    else()
+        target_sources(${PROJECT_NAME}_common_lib PRIVATE
+            apps/common/src/posix/Terminal.cpp
+        )
+    endif()
     target_link_libraries(${PROJECT_NAME}_common_lib PRIVATE
         ${PROJECT_NAME}_settings
         ${PROJECT_NAME}_modules
