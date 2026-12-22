@@ -686,6 +686,9 @@ if (NETCOM_BUILD_BINARIES)
 
     # create arena room node program executable
     add_program(arena_room arena ${PROJECT_NAME}_arena_lib)
+
+    # create arena terminal player program executable
+    add_program(arena_player arena ${PROJECT_NAME}_arena_lib)
 endif()
 
 # function to create a fuzz executable from fuzz/fuzz_SOURCE.cpp and extra sources
