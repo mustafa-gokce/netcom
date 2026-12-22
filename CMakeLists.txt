@@ -176,6 +176,12 @@ set(WITH_PERF_TOOL OFF)
 set(ENABLE_CPACK OFF)
 set(ENABLE_PRECOMPILED OFF)
 
+# build libzmq with the WebSocket transport of the WebSocket test build and its builtin SHA1
+if (NETCOM_HAVE_WS)
+    set(ENABLE_WS ON)
+    set(WITH_NSS OFF)
+endif()
+
 # build libzmq with the OpenPGM that tools/build_openpgm.sh installed into the build directory of the PGM test build
 if (NETCOM_HAVE_PGM)
     set(OPENPGM_PREFIX ${PROJECT_BINARY_DIR}/openpgm)
