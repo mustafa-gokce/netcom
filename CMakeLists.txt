@@ -669,6 +669,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_LedgerWorker.cpp
         tests/test_LedgerAuthorisation.cpp
         tests/test_LedgerServer.cpp
+        tests/test_LedgerHostile.cpp
         tests/test_ResponseCollector.cpp
         tests/test_LedgerClient.cpp
         tests/test_AuditPublisher.cpp
