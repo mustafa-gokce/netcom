@@ -850,6 +850,7 @@ endif()
 # create the msgpack-c in depth example executables in every build
 if (NETCOM_BUILD_BINARIES)
     add_example(56_msgpack_versions)
+    add_example(57_msgpack_adaptor_catalogue)
 endif()
 
 # create the WebSocket example executable in the WebSocket and TLS test builds only
