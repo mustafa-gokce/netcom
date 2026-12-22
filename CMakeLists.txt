@@ -573,6 +573,15 @@ if (NETCOM_IS_MAIN_PROJECT AND CMAKE_CXX_FLAGS MATCHES "fuzzer-no-link")
     add_fuzzer(envelope Envelope)
     add_fuzzer(message_inspector MessageInspector)
     add_fuzzer(message_stream_reader MessageStreamReader)
+
+    # create ledger messages fuzz executable from the protocol sources of the ledger, without SQLite
+    add_fuzzer(ledger_messages LedgerMessages
+        apps/ledger/src/LedgerSettings.cpp
+        apps/ledger/src/LedgerDefinitions.cpp
+        apps/ledger/src/Money.cpp
+        apps/ledger/src/AccountBook.cpp
+        apps/ledger/src/LedgerMessages.cpp
+    )
 endif()
 
 # create test executable for auto tests
