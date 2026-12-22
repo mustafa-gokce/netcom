@@ -869,6 +869,22 @@ if (NETCOM_BUILD_BINARIES)
     endif()
 endif()
 
+# create the streaming parser example executable in every build, on Linux it follows the bytes of malloc, realloc and
+# free through the --wrap option of the GNU linker
+if (NETCOM_BUILD_BINARIES)
+    add_example(60_msgpack_stream_parser)
+    target_compile_definitions(${PROJECT_NAME}_example_60_msgpack_stream_parser PRIVATE
+        NETCOM_EXAMPLE_COUNTS_MALLOC=$<PLATFORM_ID:Linux>
+    )
+    if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        target_link_options(${PROJECT_NAME}_example_60_msgpack_stream_parser PRIVATE
+            -Wl,--wrap=malloc
+            -Wl,--wrap=realloc
+            -Wl,--wrap=free
+        )
+    endif()
+endif()
+
 # create the WebSocket example executable in the WebSocket and TLS test builds only
 if (NETCOM_BUILD_BINARIES AND NETCOM_HAVE_WS)
     add_example(47_websocket ${PROJECT_NAME}_transport_lib)
