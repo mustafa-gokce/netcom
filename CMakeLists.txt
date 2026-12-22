@@ -1049,6 +1049,9 @@ if (NETCOM_IS_MAIN_PROJECT AND CMAKE_CXX_FLAGS MATCHES "fuzzer-no-link")
     add_fuzzer(message_inspector MessageInspector)
     add_fuzzer(message_stream_reader MessageStreamReader)
 
+    # create the fuzz executable of msgpack-c's own harness, which its source includes unchanged
+    add_fuzzer(msgpack_upstream MsgpackUpstream)
+
     # create ledger messages fuzz executable from the protocol sources of the ledger, without SQLite
     add_fuzzer(ledger_messages LedgerMessages
         apps/ledger/src/LedgerSettings.cpp
