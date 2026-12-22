@@ -690,6 +690,9 @@ if (NETCOM_BUILD_BINARIES)
     # create arena room node program executable
     add_program(arena_room arena ${PROJECT_NAME}_arena_lib)
 
+    # create arena lobby program executable
+    add_program(arena_lobby arena ${PROJECT_NAME}_arena_lib)
+
     # create arena terminal player program executable
     add_program(arena_player arena ${PROJECT_NAME}_arena_lib)
 
