@@ -2,7 +2,7 @@
 
 This document describes the coding and commenting style of netcom. Every C++ file in `core/`, `message/`, `transport/`,
 `security/`, `patterns/`, `apps/`, `tests/`, `examples/` and `fuzz/` follows it, and so does every change. The code is
-plain C++17 with the standard library, ZeroMQ 4.3.5 with cppzmq, MessagePack and libsodium, and nothing else.
+plain C++17 with the standard library, ZeroMQ 4.3.5 with cppzmq, MessagePack, libsodium and SQLite, and nothing else.
 There is no Qt. The house style is the one of sercom, the serial library of the first course, with the changes that a
 network library needs. Section 14 lists the rules that netcom adds; the rules of sercom that concern only its serial
 port, its firmware or Qt do not apply.
@@ -33,7 +33,8 @@ Format first, then build: the formatter lays out broken code too.
 
 - Each library keeps `include/` and `src/` side by side: `transport/include/Socket.h` pairs with
   `transport/src/Socket.cpp`. Every header has its source file, except `CurveKeyPair.h`, which holds one struct, and the
-  test double `MockClock.h`; directories are lowercase, files are named after their class in PascalCase (R-005, R-006).
+  test doubles `MockClock.h` and `MockPlayer.h`; directories are lowercase, files are named after their class in
+  PascalCase (R-005, R-006).
 - The guard is `NETCOM_<STEM>_H`, the stem in upper snake case, closed with its name. Nothing comes before it, no file
   comment and no `#pragma once` (R-007, R-008).
 - A source file opens with its own header alone, followed by a blank line (R-009).
@@ -81,7 +82,7 @@ int main(int argc, char *argv[]);
 ## 4. Declarations
 
 - A header declares; every body lives in the `.cpp`, and `= default` and `= delete` are the only bodies a header holds.
-  The test double in `tests/MockClock.h` is the exception, its bodies stay in the header
+  The test doubles in `tests/MockClock.h` and `tests/MockPlayer.h` are the exception, their bodies stay in the header
   (R-020). Library code has no templates, no typedefs and no constexpr functions (R-021).
 - Every function, enum and struct, and the first constructor of a class, has a block comment directly above it.
   Overloads and further constructors share the first one (R-023).
@@ -296,8 +297,8 @@ document is checked by reading.
 | L-1.2 | an include that breaks the layering of the library |
 
 The layering is `core` (standard library only), `message` (adds MessagePack), `transport` (adds ZeroMQ), `security`
-(adds `transport`, ZeroMQ and libsodium to `core`), `patterns` (uses every library module) and `apps/common` (the
-library). `tests`, `examples` and `fuzz` use everything.
+(adds `transport`, ZeroMQ and libsodium to `core`), `patterns` (uses every library module), `apps/common` (the library)
+and `apps/<study>` (the library and `apps/common`). `tests`, `examples` and `fuzz` use everything.
 
 ## 14. Rules of netcom
 
@@ -324,7 +325,7 @@ R-255, R-256 and R-257 are checked by reading, R-258, R-259 and R-260 by `check_
   under `examples/` and only for the idioms that an example teaches: the MessagePack macros, adaptor specialisations,
   the `try` and `catch` that `as<T>()` and `convert()` need, and `FetchContent` in the consumer project that fetches
   netcom (R-207). Each such example says on screen why the library does it differently.
-- R-261, third-party headers. The headers of libzmq, cppzmq, MessagePack and libsodium come through their CMake
+- R-261, third-party headers. The headers of libzmq, cppzmq, MessagePack, libsodium and SQLite come through their CMake
   targets as system includes, never with `-I`; Catch2 has no such target, its headers come with `-I` and build clean.
   With `-I` the strict warnings of the build report 94 warnings in the cppzmq and msgpack-c headers with GCC 9.4, 97
   with Clang 18.1 and 377 with the MinGW 9.3 cross compiler; with `-isystem` none.
