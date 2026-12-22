@@ -461,6 +461,7 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
         apps/jobq/include/Worker.h apps/jobq/src/Worker.cpp
         apps/jobq/include/JobClientHandler.h apps/jobq/src/JobClientHandler.cpp
         apps/jobq/include/JobClient.h apps/jobq/src/JobClient.cpp
+        apps/jobq/include/JobqApplication.h apps/jobq/src/JobqApplication.cpp
         apps/jobq/include/QueueProbeHandler.h apps/jobq/src/QueueProbeHandler.cpp
     )
     target_link_libraries(${PROJECT_NAME}_jobq_lib PRIVATE
