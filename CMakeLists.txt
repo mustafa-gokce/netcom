@@ -756,6 +756,14 @@ if (NETCOM_BUILD_BINARIES AND NETCOM_HAVE_WS)
     add_example(47_websocket ${PROJECT_NAME}_transport_lib)
 endif()
 
+# create the secure WebSocket example executable in the TLS test build only, it reads the certificates of the build
+if (NETCOM_BUILD_BINARIES AND NETCOM_HAVE_WSS)
+    add_example(48_secure_websocket ${PROJECT_NAME}_transport_lib)
+    target_compile_definitions(${PROJECT_NAME}_example_48_secure_websocket PRIVATE
+        NETCOM_EXAMPLE_CERT_DIRECTORY="${NETCOM_TEST_CERT_DIRECTORY}"
+    )
+endif()
+
 # function to create a program executable from apps/FOLDER/programs/netcom_NAME.cpp and extra libraries
 function(add_program NAME FOLDER)
     # create the executable of the program
