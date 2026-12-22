@@ -892,6 +892,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_PlayerClient.cpp
         tests/test_BotClient.cpp
         tests/test_Lobby.cpp
+        tests/test_Spectators.cpp
     )
     target_compile_definitions(${PROJECT_NAME}_test PRIVATE
         NETCOM_TEST_EXPECTED_DRAFT=$<BOOL:${LET_USE_DRAFT_API}>
