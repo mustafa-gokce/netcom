@@ -603,6 +603,13 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
         ${PROJECT_NAME}_common_lib
     )
 
+    # the relay and the panels of the plant floor exist in the PGM test build only, it has epgm
+    if (NETCOM_HAVE_PGM)
+        target_sources(${PROJECT_NAME}_fleet_lib PRIVATE
+            apps/fleet/include/FloorRelay.h apps/fleet/src/FloorRelay.cpp
+        )
+    endif()
+
     # create arena library of the multiplayer game server case study, its programs and its tests
     add_library(${PROJECT_NAME}_arena_lib
         apps/arena/include/ArenaSettings.h apps/arena/src/ArenaSettings.cpp
