@@ -13,6 +13,8 @@
 
 #include <catch2/catch_all.hpp>
 
+#include <zmq.hpp>
+
 #include "../apps/common/include/CliApplication.h"
 #include "../apps/common/include/CommandLine.h"
 #include "../apps/common/include/CommonSettings.h"
@@ -26,6 +28,7 @@
 #include "../security/include/Crypto.h"
 #include "../tests/TestSupport.h"
 #include "../transport/include/Context.h"
+#include "../transport/include/Poller.h"
 #include "../transport/include/Socket.h"
 
 using namespace std::chrono_literals;
@@ -390,6 +393,14 @@ TEST_CASE_METHOD(TestCliApplication,
     REQUIRE(lines.at(2) == "    str 5 \"alpha\"");
     REQUIRE(lines.at(3) == "    uint 7");
 
+    // a message type of a case study is printed as its number
+    const Envelope::Envelope studyEnvelope(0x0301, 5, 1234ms, heartbeatMessage.getBytes());
+    const std::string studyPath = getUniquePath(".envelope");
+    writeBytes(studyPath, studyEnvelope.getBytes());
+    REQUIRE(runCommand({"dump", studyPath, "--envelope"}) == CommonSettings::SUCCEEDED_EXIT_CODE);
+    REQUIRE(getLineStartsWith(cliApplication->getOutputLines(),
+                              "version=1 type=0x0301 request=5 sent=1234 bytes="));
+
     // bytes that are no envelope are refused
     const std::string wrongPath = getUniquePath(".wrong");
     writeBytes(wrongPath, {0x93, 0x01, 0x02, 0x03});
@@ -594,6 +605,114 @@ TEST_CASE_METHOD(TestCliApplication,
     REQUIRE(getLineStartsWith(lines, "version=1 type=HEARTBEAT request=3 sent="));
 }
 
+TEST_CASE_METHOD(
+    TestCliApplication,
+    "Listener counts the gap of a missing publication and writes its counts per second",
+    "[CliApplication][testGapCsv]")
+{
+    // the listener waits for two publications and writes its counts
+    const std::string endpoint = getFreeEndpoint();
+    const std::string csvPath = getUniquePath(".csv");
+    CliApplication::CliApplication listener(*context, hostClock);
+    CliApplication::ListenOptions listenOptions;
+    listenOptions.socketType = Definitions::SocketType::SUB;
+    listenOptions.endpoint = endpoint;
+    listenOptions.limitCount = 2;
+    listenOptions.seconds = 20;
+    listenOptions.csvPath = csvPath;
+    std::future<int> listenResult = std::async(std::launch::async,
+                                               listenInThread,
+                                               std::ref(listener),
+                                               std::cref(listenOptions));
+
+    // a raw publisher skips the sequence 2
+    Socket::Socket publisher(*context, Definitions::SocketType::XPUB, "raw publisher");
+    REQUIRE(publisher.open() == Definitions::SocketStatusType::OPENED);
+    REQUIRE(publisher.bind(endpoint) == Definitions::SocketStatusType::BOUND);
+    Poller::Poller poller;
+    const size_t publisherIndex = poller.add(publisher, Poller::PollEventType::READABLE);
+    std::vector<zmq::message_t> subscription;
+    const std::chrono::milliseconds endTime = hostClock.getTime()
+                                              + Settings::TEST_WAIT_TIMEOUT_MSEC;
+    while (hostClock.getTime() < endTime && subscription.empty()) {
+        [[maybe_unused]] const Poller::PollStatusType pollStatusType = poller.poll(
+            Settings::POLL_PERIOD_MSEC);
+        if (poller.getReadable(publisherIndex)) {
+            REQUIRE(publisher.receive(subscription, true)
+                    == Definitions::SocketStatusType::RECEIVED);
+        }
+    }
+    REQUIRE_FALSE(subscription.empty());
+    const ControlMessages::HeartbeatMessage heartbeatMessage("gap", 1);
+    const std::vector<uint64_t> sequences = {1, 3};
+    std::for_each(sequences.cbegin(),
+                  sequences.cend(),
+                  [&publisher, &heartbeatMessage](const uint64_t sequence) {
+                      // publish the topic frame and the envelope frame
+                      const Envelope::Envelope envelope(Definitions::fromMessageType(
+                                                            Definitions::MessageType::HEARTBEAT),
+                                                        sequence,
+                                                        1ms,
+                                                        heartbeatMessage.getBytes());
+                      const std::string topic = "cli";
+                      std::vector<zmq::message_t> frames;
+                      frames.emplace_back(topic.data(), topic.size());
+                      frames.emplace_back(envelope.getBytes().data(), envelope.getBytes().size());
+                      REQUIRE(publisher.send(frames, true) == Definitions::SocketStatusType::SENT);
+                  });
+    REQUIRE(listenResult.wait_for(Settings::TEST_WAIT_TIMEOUT_MSEC) == std::future_status::ready);
+    REQUIRE(listenResult.get() == CommonSettings::SUCCEEDED_EXIT_CODE);
+
+    // the listener counted two publications and one missing
+    REQUIRE(listener.getReceivedCount() == static_cast<uint64_t>(2));
+    REQUIRE(listener.getMissedCount() == static_cast<uint64_t>(1));
+    REQUIRE(getLineStartsWith(listener.getOutputLines(), "gap topic=cli first=2 last=2"));
+    REQUIRE(listener.getOutputLines().back() == "received 2, missed 1");
+
+    // the file has its header and the counts of the seconds add up
+    const std::string csvText = readText(csvPath);
+    REQUIRE(csvText.compare(0,
+                            std::string("second,received,missed\n").size(),
+                            "second,received,missed\n")
+            == 0);
+    uint64_t receivedSum = 0;
+    uint64_t missedSum = 0;
+    std::string::size_type lineStart = csvText.find('\n') + 1;
+    while (lineStart < csvText.size()) {
+        const std::string::size_type lineEnd = csvText.find('\n', lineStart);
+        const std::string line = csvText.substr(lineStart, lineEnd - lineStart);
+        const std::string::size_type firstComma = line.find(',');
+        const std::string::size_type secondComma = line.find(',', firstComma + 1);
+        uint64_t received = 0;
+        uint64_t missed = 0;
+        REQUIRE(Utils::parseUint64(line.substr(firstComma + 1, secondComma - firstComma - 1),
+                                   received));
+        REQUIRE(Utils::parseUint64(line.substr(secondComma + 1), missed));
+        receivedSum += received;
+        missedSum += missed;
+        lineStart = lineEnd + 1;
+    }
+    REQUIRE(receivedSum == static_cast<uint64_t>(2));
+    REQUIRE(missedSum == static_cast<uint64_t>(1));
+}
+
+TEST_CASE_METHOD(TestCliApplication,
+                 "Slow listener pauses after every publication and ends at its time limit",
+                 "[CliApplication][testDelaySeconds]")
+{
+    // listen for a second to a publisher that never publishes, the file has only its header
+    const std::string endpoint = getFreeEndpoint();
+    const std::string csvPath = getUniquePath(".csv");
+    const std::chrono::milliseconds startTime = hostClock.getTime();
+    REQUIRE(
+        runCommand({"listen", "sub", endpoint, "--seconds", "1", "--delay", "50", "--csv", csvPath})
+        == CommonSettings::SUCCEEDED_EXIT_CODE);
+    REQUIRE(hostClock.getTime() - startTime >= 1000ms);
+    REQUIRE(cliApplication->getReceivedCount() == static_cast<uint64_t>(0));
+    REQUIRE(cliApplication->getOutputLines().back() == "received 0, missed 0");
+    REQUIRE(readText(csvPath) == "second,received,missed\n");
+}
+
 TEST_CASE_METHOD(TestCliApplication,
                  "Listen and send refuse endpoints that cannot be used",
                  "[CliApplication][testBadEndpoints]")
@@ -605,6 +724,11 @@ TEST_CASE_METHOD(TestCliApplication,
     REQUIRE(runCommand({"send", "push", "bogus", "text"}) == CommonSettings::FAILED_EXIT_CODE);
     REQUIRE(runCommand({"ping", "bogus"}) == CommonSettings::FAILED_EXIT_CODE);
     REQUIRE(runCommand({"control", "bogus", "status"}) == CommonSettings::FAILED_EXIT_CODE);
+
+    // the file of the counts must be writable
+    REQUIRE(runCommand(
+                {"listen", "sub", "tcp://127.0.0.1:1", "--csv", "netcom-no-such-directory/x.csv"})
+            == CommonSettings::FAILED_EXIT_CODE);
 }
 
 TEST_CASE_METHOD(TestCliApplication,
@@ -697,6 +821,8 @@ TEST_CASE_METHOD(TestCliApplication,
     REQUIRE(CliApplication::fromOptionType(CliApplication::OptionType::TIMEOUT) == "--timeout");
     REQUIRE(CliApplication::fromOptionType(CliApplication::OptionType::LIMIT) == "--limit");
     REQUIRE(CliApplication::fromOptionType(CliApplication::OptionType::SECONDS) == "--seconds");
+    REQUIRE(CliApplication::fromOptionType(CliApplication::OptionType::DELAY) == "--delay");
+    REQUIRE(CliApplication::fromOptionType(CliApplication::OptionType::CSV) == "--csv");
     REQUIRE(CliApplication::fromOptionType(CliApplication::OptionType::ENVELOPE) == "--envelope");
 }
 
@@ -714,6 +840,8 @@ TEST_CASE_METHOD(TestCliApplication,
     REQUIRE(CliApplication::toOptionType("--timeout") == CliApplication::OptionType::TIMEOUT);
     REQUIRE(CliApplication::toOptionType("--limit") == CliApplication::OptionType::LIMIT);
     REQUIRE(CliApplication::toOptionType("--seconds") == CliApplication::OptionType::SECONDS);
+    REQUIRE(CliApplication::toOptionType("--delay") == CliApplication::OptionType::DELAY);
+    REQUIRE(CliApplication::toOptionType("--csv") == CliApplication::OptionType::CSV);
     REQUIRE(CliApplication::toOptionType("--envelope") == CliApplication::OptionType::ENVELOPE);
 
     // junk and names without the dashes give the unknown option
@@ -737,6 +865,8 @@ TEST_CASE_METHOD(TestCliApplication,
            CliApplication::OptionType::TIMEOUT,
            CliApplication::OptionType::LIMIT,
            CliApplication::OptionType::SECONDS,
+           CliApplication::OptionType::DELAY,
+           CliApplication::OptionType::CSV,
            CliApplication::OptionType::ENVELOPE};
     const std::string usageText = commandLine.getUsageText();
     std::for_each(optionTypes.cbegin(),
