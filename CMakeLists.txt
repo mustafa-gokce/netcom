@@ -1214,6 +1214,7 @@ if (NETCOM_BUILD_TESTS)
             tests/test_DraftIntrospection.cpp
             tests/test_LanFeed.cpp
             tests/test_PipeStatsMonitor.cpp
+            tests/test_WorkerQueueProbe.cpp
         )
     endif()
 
