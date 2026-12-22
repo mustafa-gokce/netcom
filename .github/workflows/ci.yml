@@ -189,6 +189,20 @@ jobs:
             "$script" build-debug
           done
           echo "end to end scripts passed: ${#scripts[@]}"
+      - name: Chaos smoke of the four studies through the hostile relay
+        run: |
+          count=0
+          for name in ledger_faults ledger_day jobq_once fleet_fanout arena_load; do
+            script="tests/e2e/${name}_test.sh"
+            if [ ! -e "$script" ]; then
+              echo "skipped  $name ($script does not exist yet)"
+              continue
+            fi
+            echo "== $script through the relay"
+            "$script" build-debug --relay wan
+            count=$((count + 1))
+          done
+          echo "chaos scripts passed: $count"
       - name: Build Release
         run: |
           cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -304,6 +318,24 @@ jobs:
             }
           }
           Write-Output "end to end scripts passed: $($scripts.Count)"
+      - name: Chaos smoke of the four studies through the hostile relay
+        run: |
+          $count = 0
+          foreach ($name in 'ledger_faults', 'ledger_day', 'jobq_once', 'fleet_fanout', 'arena_load') {
+            $script = "tests/e2e/${name}_test.ps1"
+            if (-not (Test-Path $script)) {
+              Write-Output "skipped  $name ($script does not exist yet)"
+              continue
+            }
+            Write-Output "== $script through the relay"
+            pwsh -NoProfile -File $script build-debug --relay wan 2>&1 | Tee-Object -Variable output
+            if ($LASTEXITCODE -ne 0) {
+              $output | Select-Object -Last 30 | ForEach-Object { Write-Output "::error::$_" }
+              exit 1
+            }
+            $count += 1
+          }
+          Write-Output "chaos scripts passed: $count"
       - name: Consumer projects with MinGW 7.3.0
         run: |
           $bin = "$env:IQTA_TOOLS/mingw730_64/bin"
