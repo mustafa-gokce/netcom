@@ -106,4 +106,5 @@ An unknown option or argument, such as `build/netcom_example_14_stream_http --un
 ## Where this is used
 
 - `tests/test_ApiStream.cpp`: the same calls through the libzmq API, with a STREAM socket as the raw client.
+- The `LegacyGateway` of the fleet study bridges a device that speaks a plain protocol into the ZeroMQ system with a STREAM socket.
 - Lectures: L019 (this example) and L046 (the port table of the programs, where port 8080 of `serve` is listed).
