@@ -575,6 +575,9 @@ if (NETCOM_BUILD_BINARIES)
 
     # create load driver executable of the ledger
     add_program(ledger_load ledger ${PROJECT_NAME}_ledger_lib ${PROJECT_NAME}_sqlite_lib)
+
+    # create job broker executable
+    add_program(jobq_broker jobq ${PROJECT_NAME}_jobq_lib)
 endif()
 
 # function to create a fuzz executable from fuzz/fuzz_SOURCE.cpp and extra sources
