@@ -11,11 +11,11 @@ facts about the compilers and the capabilities of libzmq are in [PLATFORMS.md](P
 | Directory | What it holds |
 |---|---|
 | `core/` | Standard library only: settings, wire facts, clocks, logging, endpoints, retry rules, rate limits, CRC32 |
-| `message/` | MessagePack only: writer, reader, envelope, generic messages, journal |
+| `message/` | MessagePack only: writer, reader, envelope, generic messages, journal, msgpack-rpc |
 | `transport/` | ZeroMQ: context, socket, poller, reactor, thread pipe, worker base, monitor, proxy, capability report |
-| `security/` | CURVE keys and key files, ZAP handler, access policy, libsodium boundary |
-| `patterns/` | Request client, router server, worker pool, heartbeats, publisher and subscriber, control server |
-| `apps/` | `common` (command line, program runner, `netcom_cli`) |
+| `security/` | CURVE keys and key files, ZAP handler, access policy, libsodium boundary, tokens |
+| `patterns/` | Request client, router server, worker pool, heartbeats, publisher and subscriber, last value cache, control server |
+| `apps/` | `common` (command line, terminal, program runner, `netcom_cli`) and one directory for each case study |
 | `tests/` | One `test_<Feature>.cpp` for each class, `test_Api<Area>.cpp` for the stable API, `TestSupport` and `MockClock` |
 | `examples/` | One short program with a guide for each lecture that has a demo, listed in `examples/README.md` |
 | `tools/` | Scripts of the gates and the runners, `analysis/` for the style and format checks |
@@ -32,7 +32,7 @@ An arrow means "may include". Nothing includes a module above it, and `tools/ana
 `#include` lines of the five modules and of `apps/` against this graph.
 
 ```
-                   apps/common  ->  patterns  ->  security  ->  transport  ->  message  ->  core
+ apps/<study>  ->  apps/common  ->  patterns  ->  security  ->  transport  ->  message  ->  core
                                        |             |              |             |
                                        +-------------+--------------+-------------+------------>  core
 ```
@@ -45,6 +45,7 @@ An arrow means "may include". Nothing includes a module above it, and `tools/ana
 | security | `netcom_security_lib` | `netcom::security` | core, transport | libzmq, cppzmq, libsodium |
 | patterns | `netcom_patterns_lib` | `netcom::patterns` | core, message, transport, security | libzmq, cppzmq, msgpack-c |
 | apps/common | `netcom_common_lib` | | every library module | libzmq, cppzmq, msgpack-c, libsodium |
+| apps/`<study>` | `netcom_<study>_lib` | | every library module and apps/common | the same, the ledger adds SQLite |
 
 The tests, the examples and the fuzz targets may include every module. A header never includes a header of a module
 above its own, and a `.cpp` includes its own header first.
@@ -77,8 +78,8 @@ A throwing facility has exactly one boundary, a file that catches its exception 
 
 Every other ZeroMQ call goes through the C API on the handle of the socket, with an explicit check of `-1`:
 `zmq_poll` in `Poller`, `zmq_socket_monitor` in `Monitor`, `zmq_proxy_steerable` in `Proxy`, `zmq_ctx_set` in
-`Context`, the key functions in `CurveKeys`, `zmq_has` and `zmq_version` in `Capability`. libsodium (`Crypto`) is
-called the same way. `try` and `catch` stand in the boundary files only, and
+`Context`, the key functions in `CurveKeys`, `zmq_has` and `zmq_version` in `Capability`. libsodium (`Crypto`) and
+SQLite (`LedgerDatabase`) are called the same way. `try` and `catch` stand in the boundary files only, and
 `check_style.py` holds the list. The examples that teach a throwing API are the listed exceptions of
 `tools/analysis/style_exceptions.txt`.
 
@@ -108,8 +109,9 @@ These rules hold for every class of the library (rule R-257):
    `-1` that libzmq reads as "wait for ever" is refused with `OPTION_FAILED`, and a test sets it to zero.
 9. **Tests wait for conditions.** A test never sleeps for a guessed time. It waits with `TestSupport::waitFor` up to
    `Settings::TEST_WAIT_TIMEOUT_MSEC`, or it moves a `MockClock`. An inproc or ipc address that a test binds is a
-   unique name and a TCP address has a wildcard port. A test that needs a TCP port twice or before its bind takes the
-   number from a wildcard bind and binds it again, and another process can take the port in between.
+   unique name, a TCP or WebSocket address has a wildcard port, and only tests of other transports bind fixed numbers.
+   A test that needs a TCP port twice or before its bind takes the number from a wildcard bind and binds it again, and
+   another process can take the port in between.
 
 ## Build values
 
@@ -127,7 +129,7 @@ the draft API. Both ends of a link must build with the same values, because they
 | `MAXIMUM_EXTENSION_SIZE` | 16 | Bytes of one extension |
 | `MAXIMUM_NESTING_DEPTH` | 8 | Levels of nested objects |
 | `MAXIMUM_PENDING_REQUESTS` | 64 | Requests in flight of one client |
-| `LET_USE_DRAFT_API` | OFF | Builds libzmq with its draft API |
+| `LET_USE_DRAFT_API` | OFF | Builds libzmq with its draft API, the environment value `NETCOM_TEST_DRAFT_API=ON` does it for one run |
 
 `Settings` turns them into constants and `static_assert`s tie them together, for example the binary limit is below the
 message size.
@@ -176,12 +178,17 @@ toolchains are in [PLATFORMS.md](PLATFORMS.md), which marks facts as measured or
 | Unit and integration tests | `build/netcom_test` | The classes, on inproc and on `tcp://127.0.0.1:*` |
 | Examples | `tools/run_examples.sh build` | Every example ends with exit code 0, answers `--help` with its usage and exit code 0 and an unknown option with its usage on the standard error and exit code 64 |
 | netcom_cli | `tests/e2e/netcom_cli_test.sh build` | Real processes: help, misuse, capabilities, dump, keygen, ping, control, send and listen |
+| Case studies | `tests/e2e/<study>_<name>_test.sh build` | Real processes of the four studies: every case and every invariant line of a script passes, and every `.sh` has a `.ps1` twin that prints the same lines |
+| Hostile peers | `tests/e2e/hostile_peer_test.sh build` | Garbage, broken handshakes and malformed bodies on every server port of the studies: every server serves the next valid peer and counts what it refused |
+| Chaos | `tests/e2e/<script>_test.sh build --relay wan` | The scripts `ledger_faults`, `ledger_day`, `jobq_once`, `fleet_fanout` and `arena_load` keep their invariants behind `tools/hostile_relay.py` |
+| Load | `tools/run_load_test.sh <study> --size smoke` | The invariant lines of the load driver of a study hold; its numbers are printed, they never gate |
 | Consumers | `tools/run_consumers.sh` | The three consumer projects build without warnings and run |
 | Style | `python3 tools/analysis/check_style.py` | Comments, countable idioms, the include graph and the boundaries |
 | Format | `tools/analysis/check_format.sh` | Every file equals the output of clang-format 18 |
 | Sanitizers | `tools/run_sanitizer_test.sh` | AddressSanitizer and UndefinedBehaviorSanitizer find nothing |
 | Thread sanitizer | `tools/run_thread_sanitizer_test.sh --repeat 10` | Ten runs in a row without a data race |
 | Small limits | `tools/run_small_limit_test.sh` | The same suite with the small message limits |
+| Draft API | `tools/run_draft_api_test.sh` | The same suite with the draft API of libzmq |
 | Static analysis | `tools/run_static_analysis.sh` | clang-tidy and cppcheck |
 | Coverage | `tools/run_coverage.sh` | Every module reaches its floor below |
 
@@ -204,8 +211,8 @@ Each later module gets its first row in the lecture of its first class, by the c
 
 The floors are a little below the numbers that the script printed on the day of the row, so a small refactoring does not
 fail the gate. A new class comes with its test by a rule of the project, a floor catches only a larger loss. The `apps/`
-directories are printed too, but they have no floor: the
-gate holds the library only. The lines of a platform that a job cannot run (a Windows-only branch
+directories are printed too, but they have no floor: their programs are measured by the end to end scripts of their
+studies, and the gate holds the library only. The lines of a platform that a job cannot run (a Windows-only branch
 measured on Linux) are not a reason to lower a floor: such a branch does not exist in the library.
 
 ## Port table
@@ -221,8 +228,11 @@ Every number below is a default. The rules for the tests and the programs:
    `tcp://127.0.0.1:*` for its endpoints and prints the endpoint that it bound in the line
    `Started <Class> on <endpoint>`, which the scripts parse.
 3. **A default port is unique** in the tables below, so the demos of the lectures run side by side on one computer.
-4. **Every server and service has a control endpoint** (`STATUS`, `STATISTICS`, `STOP`). Scripts stop programs
-   through it, because on Windows no other process can send `SIGTERM`. Clients and tools have none.
+4. **An offset moves a whole program.** `--node N`, `--shard N` and `--backup` add the offset of the last column to
+   every port of that program, and each study keeps the defaults in its `<Study>Settings` file.
+5. **Every server and service has a control endpoint** (`STATUS`, `STATISTICS`, `STOP`). Scripts stop programs
+   through it, because on Windows no other process can send `SIGTERM`. Clients, tools and the fleet dashboard have none,
+   `netcom_arena_bots` takes one with `--control`.
 
 ### Examples
 
@@ -267,8 +277,12 @@ number to remember.
 | 34_curve | `tcp://127.0.0.1:*` |
 | 35_zap | `tcp://127.0.0.1:*`, the ZAP handler on `inproc://zeromq.zap.01` |
 | 36_benchmarks | `inproc`, `ipc` where the platform has it, `tcp://127.0.0.1:*` |
+| 42_draft_radio_dish | `udp://127.0.0.1:5596`, only in the draft API build, `--port` changes it |
 
 ### Programs
+
+The rows of the study programs are the allocation of the plan. Each program confirms its row in the lecture that
+adds it, and a changed number changes this table in the same commit.
 
 All endpoints are on `127.0.0.1`. A client connects to the endpoint of its server and listens on nothing, so it has no
 control endpoint. The column "Data" lists what the program binds, a program that only connects names the endpoint it
@@ -277,11 +291,46 @@ connects to in the column "Connects to".
 | Program | Data | Control | Connects to | Offset |
 |---|---|---|---|---|
 | netcom_cli | none | none | the endpoint of its argument, the demos of the lectures use 5556 | none |
+| netcom_ledger_server | 5570 `ROUTER`, 5572 audit `PUB` | 5600 | none | `--shard N` (0 or 1) adds N to every port, so shard 1 is 5571, 5573 and 5601 |
+| netcom_ledger_clearing | 5575 `ROUTER` | 5605 | 5570 and 5571 | none |
+| netcom_ledger_audit | none | 5606 | 5572 and 5573 | none |
+| netcom_ledger_forwarder | none | 5654 | 5572 and 5573, Fluentd at 24224 | none |
+| netcom_ledger_client | none | none | 5570, with `--shards` also 5571, cross-shard transfers 5575 | none |
+| netcom_ledger_admin | none | none | the database file, no network | none |
+| netcom_ledger_load | none | none | the servers that it starts on `tcp://127.0.0.1:*` | none |
+| netcom_arena_lobby | 5580 `ROUTER` of players and room nodes, 5585 spectator `XPUB` | 5610 | the spectator `XPUB` of every room node | none |
+| netcom_arena_room | 5581 `ROUTER`, 5586 spectator `XPUB`, 5592 snapshot `PUB` | 5611 | 5580 | `--node N` (1 to 4) adds N - 1 to every port, so node 2 is 5582, 5587, 5593 and 5612 |
+| netcom_arena_player | none | none | 5580, or a room node with `--room` and its snapshot `PUB` | none |
+| netcom_arena_bots | none | none, `--control` adds one | 5580, or a room node with `--room` and its snapshot `PUB` | none |
+| netcom_arena_replay | none | none | a replay file, or 5585 or 5586 with `--watch` | none |
+| netcom_jobq_broker | 5520 clients `ROUTER`, 5521 workers `ROUTER`, 5522 statistics `PUB`, 5523 peer state `PUB` of a pair, the capture `PUB` at the endpoint that `--tap` names (5524 in the examples) | 5620 | 5533 or 5523, the peer state of the other broker of a pair | `--backup` adds 10 to every default port (5530, 5531, 5532, 5533, 5630), a port that is given stays as it is |
+| netcom_jobq_worker | none | 5621 | 5521 and 5531 | none, a second worker on the same computer takes `--control tcp://127.0.0.1:*` |
+| netcom_jobq_client | none | none | 5520 and 5530 | none |
+| netcom_jobq_monitor | none | none | 5522, or with `--tap` the capture endpoint that `--tap` of the broker names | none |
+| netcom_fleet_devices | 5560 live `PUB`, 5641 command `ROUTER` | 5640 | 5561, 5563, 5559, 5566 and 5562 | none, a second process takes `--first-site`, `--bind ""`, `--command ""` and `--control ""` |
+| netcom_fleet_proxy | 5561 ingest `XSUB`, 5562 public `XPUB`, 5567 alerter `XPUB`, 5563 durable `PULL`, 5568 durable `PUSH`, 5557 capture, 5900 legacy gateway with `--legacy` | 5591 | the ingest `XSUB` of a central proxy with `--upstream` | `--node N` (1 to 3) adds 100 x N to every port, so node 1 is 5661, 5662, 5667, 5663, 5668, 5657, 6000 and 5691 |
+| netcom_fleet_cache | 5564 last values `XPUB` (lvc), 5565 snapshot `ROUTER`, 5569 updates `XPUB` and 5559 presence `PULL` (registry) | 5642 | 5562 (lvc), 5565 and 5569 (mirror) | none, the mirror takes `--control ""` beside the registry |
+| netcom_fleet_recorder | none | 5643 | 5568 | none |
+| netcom_fleet_dashboard | none | none | 5564, 5565 and 5569 | none |
+| netcom_fleet_alerter | none | 5644 | 5567 | none |
+| netcom_fleet_admin | 5566 rollout `ROUTER` | 5645 | 5561 for the manifests | none |
+| netcom_fleet_load | none | none | its own devices, proxy and consumers in one process on `tcp://127.0.0.1:*` | none |
+| netcom_fleet_cdevice | none | none | 5561 | none, a second C device takes another `--name` |
 
 Every default port above lies in one of these ranges, so a new program picks a free number inside its range:
 
 | Range | Use |
 |---|---|
-| 5556 | demos of `netcom_cli` |
-| 5590 | control endpoint of example 33 |
+| 5520 to 5539 | jobq data |
+| 5556 and 5557 | demos of `netcom_cli` and of the proxy capture |
+| 5559 to 5569 | fleetscope data |
+| 5570 to 5579 | ledger data |
+| 5580 to 5589 | arena data |
+| 5590 and 5591 | control endpoints of example 33 and of the fleetscope proxy |
+| 5592 to 5596 | arena snapshot `PUB` of room nodes 1 to 4 and the UDP `DISH` of example 42 |
+| 5600 to 5649 | control endpoints of the other programs and the command channel of the fleetscope devices |
+| 5654 | control endpoint of the ledger audit forwarder |
+| 5657 to 5891, 6000, 6100 and 6200 | fleetscope proxy nodes 1 to 3 (offsets of 100) |
+| 5900 | legacy gateway of the fleetscope proxy |
 | 8080 | web client demo of example 14 |
+| 24224 | Fluentd and Fluent Bit, the default port of their Forward input |
