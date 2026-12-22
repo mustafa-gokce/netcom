@@ -801,6 +801,9 @@ if (NETCOM_BUILD_BINARIES AND LET_USE_DRAFT_API)
 
     # create presence example executable with the transport library
     add_example(53_draft_presence ${PROJECT_NAME}_transport_lib)
+
+    # create draft poller example executable with the transport library
+    add_example(54_draft_poller ${PROJECT_NAME}_transport_lib)
 endif()
 
 # create the PGM feed example executable in the PGM test build only
