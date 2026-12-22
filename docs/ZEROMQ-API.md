@@ -191,7 +191,7 @@ calls of L107 included (`tools/check_api_coverage.py --complete-draft`).
 | `ZMQ_LINGER` | stable | `[ApiContext]`, `[ApiOptions]` | L011 | 03 |
 | `ZMQ_MAXMSGSIZE` | stable | `[ApiOptions]` | L023 | 15 |
 | `ZMQ_MECHANISM` | stable | `[ApiOptions]` | L013 | - |
-| `ZMQ_MULTICAST_HOPS` | stable | `[ApiOptions]` | L023 | - |
+| `ZMQ_MULTICAST_HOPS` | stable | `[ApiOptions]`, `[DraftMulticast]` | L023 | 43 |
 | `ZMQ_MULTICAST_MAXTPDU` | stable | `[ApiOptions]` | L023 | - |
 | `ZMQ_NULL` | stable | `[ApiOptions]` | L013 | - |
 | `ZMQ_PLAIN` | stable | `[ApiOptions]`, `[ApiZap]` | L054 | - |
@@ -472,6 +472,8 @@ calls of L107 included (`tools/check_api_coverage.py --complete-draft`).
 | `zmq_msg_routing_id` | draft | `[DraftApi]` | L107 | - |
 | `zmq_connect_peer` | draft | `[DraftApi]` | L107 | - |
 | `ZMQ_HAVE_POLLER` | draft | `[DraftApi]` | L107 | - |
+| `ZMQ_MULTICAST_LOOP` | draft | `[DraftMulticast]` | L111 | 43 |
+| `sockopt::multicast_loop` | draft | `[DraftMulticast]` | L111 | 43 |
 
 ## Deprecated names
 
