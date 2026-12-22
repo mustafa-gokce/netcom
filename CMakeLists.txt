@@ -232,8 +232,19 @@ if (NETCOM_HAVE_VMCI)
     set(LIBZMQ_PEDANTIC OFF)
 endif()
 
+# let the feature checks of libzmq, which run as strict C11, see the Linux socket options of the system headers
+if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    set(NETCOM_REQUIRED_DEFINITIONS ${CMAKE_REQUIRED_DEFINITIONS})
+    list(APPEND CMAKE_REQUIRED_DEFINITIONS -D_GNU_SOURCE)
+endif()
+
 # include libzmq
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/dep/libzmq)
+
+# restore the definitions of the feature checks that follow
+if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    set(CMAKE_REQUIRED_DEFINITIONS ${NETCOM_REQUIRED_DEFINITIONS})
+endif()
 
 # check the CURVE security of libzmq
 get_directory_property(LIBZMQ_HAVE_CURVE DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/dep/libzmq DEFINITION ZMQ_HAVE_CURVE)
@@ -976,6 +987,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_ApiMessage.cpp
         tests/test_ApiTransport.cpp
         tests/test_ApiOptions.cpp
+        tests/test_ApiTcpExtras.cpp
         tests/test_ApiMultipart.cpp
         tests/test_ApiRequestReply.cpp
         tests/test_ApiDealerRouter.cpp
@@ -1150,6 +1162,7 @@ if (NETCOM_BUILD_TESTS)
         NETCOM_TEST_EXPECTED_PGM=$<BOOL:${NETCOM_HAVE_PGM}>
         NETCOM_TEST_EXPECTED_NORM=$<BOOL:${NETCOM_HAVE_NORM}>
         NETCOM_TEST_EXPECTED_VMCI=$<BOOL:${NETCOM_HAVE_VMCI}>
+        NETCOM_TEST_EXPECTED_LINUX_OPTIONS=$<PLATFORM_ID:Linux>
     )
 
     # the WebSocket tests are built only in the WebSocket and TLS test builds
