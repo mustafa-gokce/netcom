@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<!--
+  dashboard.html
+
+  The fleet dashboard in a browser: the newest sample of every public topic, live over WebSocket from netcom_fleet_web.
+  Open the file in the browser, no web server is needed. The address may carry ?endpoint=ws://HOST:PORT/PATH and
+  &prefix=PREFIX; without them the page subscribes to every topic of ws://127.0.0.1:5550/fleet, which relays only the
+  public prefixes of the proxy.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fleet dashboard</title>
+<style>
+    body { font-family: monospace; margin: 1em; }
+    table { border-collapse: collapse; }
+    th, td { border-bottom: 1px solid #ccc; padding: 0.2em 0.8em; text-align: left; }
+    td:nth-child(2) { text-align: right; }
+    #status, #counters { margin: 0.4em 0; }
+</style>
+<script src="dashboard.js"></script>
+</head>
+<body>
+<h1>Fleet dashboard</h1>
+<div id="status">loading</div>
+<div id="counters">no message yet</div>
+<table>
+<thead>
+<tr><th>topic</th><th>value</th><th>sample time (UTC)</th><th>sequence</th><th>flags</th></tr>
+</thead>
+<tbody id="rows"></tbody>
+</table>
+</body>
+</html>
