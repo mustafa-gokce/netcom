@@ -542,6 +542,9 @@ if (NETCOM_BUILD_BINARIES)
     # create admin executable of the ledger
     add_program(ledger_admin ledger ${PROJECT_NAME}_ledger_lib ${PROJECT_NAME}_sqlite_lib)
 
+    # create clearing service executable of the ledger
+    add_program(ledger_clearing ledger ${PROJECT_NAME}_ledger_lib ${PROJECT_NAME}_sqlite_lib)
+
     # create load driver executable of the ledger
     add_program(ledger_load ledger ${PROJECT_NAME}_ledger_lib ${PROJECT_NAME}_sqlite_lib)
 endif()
