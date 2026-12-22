@@ -857,6 +857,17 @@ if (NETCOM_BUILD_BINARIES AND LET_USE_DRAFT_API)
     add_program(arena_lanview arena ${PROJECT_NAME}_arena_lib)
 endif()
 
+# create the program of the browser dashboard and copy its page beside it, only in the WebSocket and TLS test builds
+if (NETCOM_BUILD_BINARIES AND NETCOM_HAVE_WS)
+    # create fleet web relay program executable of the browser dashboard
+    add_program(fleet_web fleet ${PROJECT_NAME}_fleet_lib)
+
+    # copy the static files of the dashboard into the build directory, a changed file is copied again
+    foreach (WEB_FILE dashboard.html dashboard.js)
+        configure_file(apps/fleet/web/${WEB_FILE} ${PROJECT_BINARY_DIR}/fleet-web/${WEB_FILE} COPYONLY)
+    endforeach()
+endif()
+
 # create the program of the plant floor, only in the PGM test build
 if (NETCOM_BUILD_BINARIES AND NETCOM_HAVE_PGM)
     # create fleet floor relay and panel program executable
