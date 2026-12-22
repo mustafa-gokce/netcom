@@ -579,6 +579,9 @@ if (NETCOM_BUILD_BINARIES)
     # create job broker executable
     add_program(jobq_broker jobq ${PROJECT_NAME}_jobq_lib)
 
+    # create job worker executable
+    add_program(jobq_worker jobq ${PROJECT_NAME}_jobq_lib)
+
     # create job client executable
     add_program(jobq_client jobq ${PROJECT_NAME}_jobq_lib)
 endif()
