@@ -14,6 +14,8 @@ as upstream published it at the commit below. A change of a dependency is a new 
 | `dep/sqlite-amalgamation` | [rhuijben/sqlite-amalgamation](https://github.com/rhuijben/sqlite-amalgamation) | 3.54.1 | 9332f79cff941b50a01167c74779da90d2226607 | public domain (SQLite), BSD-3-Clause (repository files) | `netcom_sqlite_lib` | never |
 | `dep/Catch2` | [catchorg/Catch2](https://github.com/catchorg/Catch2) | v3.7.1 | fa43b77429ba76c462b1898d6cd2f2d7a9416b14 | BSL-1.0 | `Catch2` (tests only) | never |
 | `dep/openpgm` | [steve-o/openpgm](https://github.com/steve-o/openpgm) | release-5-3-128 | cd3456a5c437bb542d9af2a37778ec7941dc05a5 | LGPL-2.1 | `libpgm` by `tools/build_openpgm.sh` (PGM test build only) | never |
+| `dep/norm` | [USNavalResearchLaboratory/norm](https://github.com/USNavalResearchLaboratory/norm) | v1.5.9 | a9388f4258802d4e0d9ce8e01ef72a2d4130917d | NRL licence (BSD-style) | `norm` (NORM test build only) | never |
+| `dep/norm/protolib` | [USNavalResearchLaboratory/protolib](https://github.com/USNavalResearchLaboratory/protolib) | commit | 702e909945446275f0313846e988612883fca94a | NRL licence (BSD-style) | `protokit` by NORM | never |
 
 ## Notes
 1. Clone with the submodules of the submodules: `git clone --recurse-submodules https://github.com/mustafa-gokce/netcom.git`, or `git submodule update --init --recursive` in a clone; libsodium is a submodule of its CMake wrapper.
