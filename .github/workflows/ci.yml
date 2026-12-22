@@ -877,6 +877,42 @@ jobs:
         if: matrix.transport == 'pgm'
         run: tests/e2e/fleet_floor_test.sh build-pgm --panels 50 --seconds 30
 
+  perf:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CC: gcc
+      CXX: g++
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - name: Performance tools of libzmq on the runner
+        run: |
+          if [ ! -e tools/run_libzmq_perf.sh ]; then
+            echo "skipped: tools/run_libzmq_perf.sh does not exist yet"
+            exit 0
+          fi
+          mkdir -p build-perf
+          tools/run_libzmq_perf.sh --build-dir build-perf | tee build-perf/perf.txt
+      - name: Own tests of libzmq with its draft API
+        run: |
+          if [ ! -e tools/run_libzmq_tests.sh ]; then
+            echo "skipped: tools/run_libzmq_tests.sh does not exist yet"
+            exit 0
+          fi
+          tools/run_libzmq_tests.sh --build-dir build-perf
+      - name: Archive the performance numbers
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: netcom-perf-${{ github.run_number }}
+          path: build-perf/perf.txt
+          if-no-files-found: ignore
+
   coverage:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
