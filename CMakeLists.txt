@@ -762,6 +762,7 @@ if (NETCOM_BUILD_TESTS)
 
         tests/test_CommandLine.cpp
         tests/test_TextTable.cpp
+        tests/test_Terminal.cpp
         tests/test_ProgramRunner.cpp
         tests/test_CliApplication.cpp
 
