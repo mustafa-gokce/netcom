@@ -802,6 +802,81 @@ jobs:
         if: steps.interop.outputs.present == 'true'
         run: '"$RUNNER_TEMP/interop/bin/python" tools/interop/interop_test.py build-debug'
 
+  transports:
+    name: transports (${{ matrix.transport }})
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        transport: [ws, wss, pgm, norm, vmci, lab]
+    env:
+      CC: gcc
+      CXX: g++
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build ccache libgnutls28-dev autoconf automake libtool pkg-config
+      - name: Load the TIPC, vsock and netem modules and allow the user namespaces of the multicast lab
+        run: |
+          sudo modprobe tipc || echo "the kernel of the runner has no tipc module"
+          sudo modprobe vsock_loopback || echo "the kernel of the runner has no vsock_loopback module"
+          python3 -c 'import socket; socket.socket(40, socket.SOCK_DGRAM).close()' 2>/dev/null \
+            && echo "a datagram vsock socket opens, the VMware header finds the vsock family" \
+            || echo "no datagram vsock transport, the vmci cases skip with errno 97"
+          sudo modprobe sch_netem || echo "the kernel of the runner has no sch_netem module"
+          sudo modprobe dummy || echo "the kernel of the runner has no dummy module"
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || echo "the kernel has no AppArmor switch"
+      - name: Key the compiler cache by the dependency pins
+        id: dependencies
+        run: |
+          echo "CCACHE_DIR=$GITHUB_WORKSPACE/.ccache" >> "$GITHUB_ENV"
+          echo "pins=$(git ls-tree HEAD dep/ | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - name: Restore the compiler cache
+        uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: ccache-transports-${{ matrix.transport }}-${{ steps.dependencies.outputs.pins }}
+      - name: Build and test the transport test build
+        if: matrix.transport != 'lab'
+        run: |
+          if [ ! -e tools/run_transport_test.sh ]; then
+            echo "skipped: tools/run_transport_test.sh does not exist yet"
+            exit 0
+          fi
+          tools/run_transport_test.sh ${{ matrix.transport }} --build-dir build-${{ matrix.transport }}
+      - name: TIPC cases of the VMCI build
+        if: matrix.transport == 'vmci'
+        run: |
+          build-vmci/netcom_example_49_vm_transports --tipc
+          cd build-vmci
+          ./netcom_test "[TransportVm][testTipc],[TransportVm][testTipcDefaultDomain]"
+      - name: Multicast lab with the draft API build
+        if: matrix.transport == 'lab'
+        run: |
+          if [ ! -e tools/run_multicast_lab_test.sh ]; then
+            echo "skipped: tools/run_multicast_lab_test.sh does not exist yet"
+            exit 0
+          fi
+          tools/run_draft_api_test.sh --build-dir build-draft-api
+          tools/run_multicast_lab_test.sh --build-dir build-draft-api
+      - name: LAN spectator feed of the arena under loss in the multicast lab
+        if: matrix.transport == 'lab'
+        run: tests/e2e/arena_lanfeed_test.sh build-draft-api --loss 10 --seconds 30
+      - name: Multicast lab with the PGM or the NORM build
+        if: matrix.transport == 'pgm' || matrix.transport == 'norm'
+        run: tools/run_multicast_lab_test.sh --build-dir build-${{ matrix.transport }}
+      - name: Plant floor of the fleet over epgm against TCP end to end
+        if: matrix.transport == 'pgm'
+        run: tests/e2e/fleet_floor_test.sh build-pgm --panels 50 --seconds 30
+
   coverage:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
