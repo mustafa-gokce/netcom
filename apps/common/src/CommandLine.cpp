@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <iterator>
+#include <sstream>
 #include <string>
 
 #include "../../../core/include/Utils.h"
@@ -464,6 +465,28 @@ std::string CommandLine::getText(const std::string_view name) const
 
     // expose the text
     return this->commandOptions[optionIndex].text;
+}
+
+std::string CommandLine::getTextOr(const std::string_view name, const std::string &text) const
+{
+    // a text of the command line wins
+    return this->getGiven(name) ? this->getText(name) : text;
+}
+
+std::vector<std::string> CommandLine::getTextList(const std::string_view name) const
+{
+    // split the text at the commas, an empty item is no item
+    std::vector<std::string> items;
+    std::istringstream stream(this->getText(name));
+    std::string item;
+    while (std::getline(stream, item, ',')) {
+        if (!item.empty()) {
+            items.push_back(item);
+        }
+    }
+
+    // expose the items
+    return items;
 }
 
 uint64_t CommandLine::getNumber(const std::string_view name) const

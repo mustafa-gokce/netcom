@@ -165,6 +165,16 @@ public:
     [[nodiscard]] std::string getText(std::string_view name) const;
 
     /*
+     * Get the text of a text option that is on the command line, otherwise a text that depends on other options.
+     */
+    [[nodiscard]] std::string getTextOr(std::string_view name, const std::string &text) const;
+
+    /*
+     * Get the comma separated items of a text option without the empty ones, none for an empty text.
+     */
+    [[nodiscard]] std::vector<std::string> getTextList(std::string_view name) const;
+
+    /*
      * Get the number of a number option, its default when the option is not on the command line.
      */
     [[nodiscard]] uint64_t getNumber(std::string_view name) const;
