@@ -536,6 +536,7 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
         apps/arena/include/RoomSimulation.h apps/arena/src/RoomSimulation.cpp
         apps/arena/include/RoomServer.h apps/arena/src/RoomServer.cpp
         apps/arena/include/ArenaView.h apps/arena/src/ArenaView.cpp
+        apps/arena/include/PlayerClient.h apps/arena/src/PlayerClient.cpp
     )
     target_link_libraries(${PROJECT_NAME}_arena_lib PRIVATE
         ${PROJECT_NAME}_settings
