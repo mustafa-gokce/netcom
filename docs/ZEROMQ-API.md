@@ -218,7 +218,7 @@ calls of L107 included (`tools/check_api_coverage.py --complete-draft`).
 | `ZMQ_THREAD_SAFE` | stable | `[ApiOptions]` | L013 | - |
 | `ZMQ_TOS` | stable | `[ApiOptions]`, `[ApiTcpExtras]` | L023 | 50 |
 | `ZMQ_TYPE` | stable | `[ApiOptions]` | L013 | - |
-| `ZMQ_USE_FD` | stable | `[ApiOptions]`, `[ApiTcpExtras]` | L013 | - |
+| `ZMQ_USE_FD` | stable | `[ApiOptions]`, `[ApiTcpExtras]` | L013 | 51 |
 | `ZMQ_VMCI_BUFFER_MAX_SIZE` | stable | `[ApiOptions]`, `[TransportVm]` | L013 | - |
 | `ZMQ_VMCI_BUFFER_MIN_SIZE` | stable | `[ApiOptions]`, `[TransportVm]` | L013 | - |
 | `ZMQ_VMCI_BUFFER_SIZE` | stable | `[ApiOptions]`, `[TransportVm]` | L013 | - |
@@ -280,7 +280,7 @@ calls of L107 included (`tools/check_api_coverage.py --complete-draft`).
 | `sockopt::thread_safe` | stable | `[ApiOptions]` | L013 | - |
 | `sockopt::tos` | stable | `[ApiOptions]`, `[ApiTcpExtras]` | L023 | 50 |
 | `sockopt::type` | stable | `[ApiOptions]` | L013 | - |
-| `sockopt::use_fd` | stable | `[ApiOptions]`, `[ApiTcpExtras]` | L013 | - |
+| `sockopt::use_fd` | stable | `[ApiOptions]`, `[ApiTcpExtras]` | L013 | 51 |
 | `sockopt::vmci_buffer_max_size` | stable | `[ApiOptions]` | L013 | - |
 | `sockopt::vmci_buffer_min_size` | stable | `[ApiOptions]` | L013 | - |
 | `sockopt::vmci_buffer_size` | stable | `[ApiOptions]` | L013 | - |
@@ -496,6 +496,10 @@ calls of L107 included (`tools/check_api_coverage.py --complete-draft`).
 | `ZMQ_WSS_HOSTNAME` | draft | `[DraftSecureWebSocket]` | L120 | 48 |
 | `ZMQ_PRIORITY` | draft | `[DraftOptions]` | L122 | 50 |
 | `sockopt::priority` | draft | `[DraftOptions]` | L122 | - |
+| `ZMQ_SOCKS_USERNAME` | draft | `[DraftOptions]` | L123 | 51 |
+| `ZMQ_SOCKS_PASSWORD` | draft | `[DraftOptions]` | L123 | 51 |
+| `sockopt::socks_username` | draft | `[DraftOptions]` | L123 | - |
+| `sockopt::socks_password` | draft | `[DraftOptions]` | L123 | - |
 
 ## Deprecated names
 
