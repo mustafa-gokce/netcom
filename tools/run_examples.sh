@@ -8,6 +8,8 @@
 # The script builds nothing, the build directory must hold every example program.
 # Every example ends by itself in its default mode, a long-running one gets the arguments that examples/README.md lists
 # for the runner, so its output stays deterministic. The draft example is skipped with a line when it is not built.
+# So is every other example that only a build with the draft API, PGM or NORM has.
+# So is an example of the WebSocket, TLS or VMCI test build in every build without that transport.
 # Exit code 0 of an example is the expected result, 1 is not, 64 is a wrong command line.
 # Every example must also answer --help with its usage on the standard output and exit code 0, and an unknown option with
 # its usage on the standard error and exit code 64.
@@ -73,6 +75,19 @@ get_example_arguments() {
         }' "${index_file}"
 }
 
+# get the part of libzmq that a build needs for an example, empty for an example of every build
+get_example_build_part() {
+    case "$1" in
+        *draft* | 43_multicast_radio_dish | 44_dgram_gateway) echo "the draft API" ;;
+        45_pgm_feed) echo "PGM" ;;
+        46_norm_feed) echo "NORM" ;;
+        47_websocket) echo "WebSocket" ;;
+        48_secure_websocket) echo "TLS" ;;
+        49_vm_transports) echo "VMCI" ;;
+        *) echo "" ;;
+    esac
+}
+
 # run an example with its runner arguments
 run_example() {
     local program="$1"
@@ -122,6 +137,14 @@ for source_file in "${SOURCE_DIRECTORY}"/examples/[0-9][0-9]_*.cpp; do
     # program must be built, the draft example only in the draft build
     if [[ ! -x "${program}" && "${example_name}" == *draft* ]]; then
         echo "skipped  ${program_name} (not built without the draft API)"
+        skipped_examples+=("${program_name}")
+        continue
+    fi
+
+    # an example of another part of libzmq only in a build with that part
+    build_part="$(get_example_build_part "${example_name}")"
+    if [[ ! -x "${program}" && -n "${build_part}" ]]; then
+        echo "skipped  ${program_name} (not built without ${build_part})"
         skipped_examples+=("${program_name}")
         continue
     fi
