@@ -63,9 +63,11 @@ $CLI = Join-Path $BUILD_DIRECTORY "netcom_cli$EXECUTABLE_SUFFIX"
 $BROKER = Join-Path $BUILD_DIRECTORY "netcom_jobq_broker$EXECUTABLE_SUFFIX"
 $WORKER = Join-Path $BUILD_DIRECTORY "netcom_jobq_worker$EXECUTABLE_SUFFIX"
 $JOB_CLIENT = Join-Path $BUILD_DIRECTORY "netcom_jobq_client$EXECUTABLE_SUFFIX"
+$PROXY = Join-Path $BUILD_DIRECTORY "netcom_fleet_proxy$EXECUTABLE_SUFFIX"
+$DEVICES = Join-Path $BUILD_DIRECTORY "netcom_fleet_devices$EXECUTABLE_SUFFIX"
 $WILDCARD = 'tcp://127.0.0.1:*'
 $ACCOUNT = 'hostile-main'
-foreach ($program in @($SERVER, $CLIENT, $CLEARING, $CLI, $BROKER, $WORKER, $JOB_CLIENT)) {
+foreach ($program in @($SERVER, $CLIENT, $CLEARING, $CLI, $BROKER, $WORKER, $JOB_CLIENT, $PROXY, $DEVICES)) {
     if (-not (Test-Path $program)) {
         [Console]::Error.WriteLine("$program is not built")
         exit 1
@@ -389,10 +391,54 @@ try {
     Start-Sleep -Seconds 1
     report 'the job broker counts the frames of a ZMTP 1.0 peer as malformed' ((get_statistic $brokerControl 'malformed') -ge 1)
 
+    # the fleetscope proxy with its live, alerter and durable sockets and the legacy gateway (L091), a valid device
+    # publishes through it to a valid subscriber
+    $null = start_program $PROXY @('--mode', 'metrics', '--ingest', $WILDCARD, '--public', $WILDCARD, '--alerter', $WILDCARD,
+                                   '--durable-input', $WILDCARD, '--durable-output', $WILDCARD, '--legacy', $WILDCARD,
+                                   '--interval', '3600', '--control', $WILDCARD) 'proxy'
+    $proxyPorts = [ordered]@{
+        'ingest port of the fleetscope proxy' = (get_started 'proxy' 'IngestProxy' 1)
+        'public port of the fleetscope proxy' = (get_started 'proxy' 'IngestProxy' 2)
+        'alerter port of the fleetscope proxy' = (get_started 'proxy' 'IngestProxy' 3)
+        'durable input of the fleetscope proxy' = (get_started 'proxy' 'DurableIngest' 1)
+        'durable output of the fleetscope proxy' = (get_started 'proxy' 'DurableIngest' 2)
+        'legacy gateway of the fleetscope proxy' = (get_started 'proxy' 'LegacyGateway' 1)
+        'control port of the fleetscope proxy' = (get_started 'proxy' 'ControlServer' 1)
+    }
+    if (@($proxyPorts.Values | Where-Object { -not $_ }).Count -gt 0) {
+        [Console]::Error.WriteLine('the fleetscope proxy did not start')
+        exit 1
+    }
+    $proxyIngest = $proxyPorts['ingest port of the fleetscope proxy']
+    $proxyPublic = $proxyPorts['public port of the fleetscope proxy']
+    $proxyControl = $proxyPorts['control port of the fleetscope proxy']
+
+    # check that a subscriber of the public side receives the samples of two devices and that the control endpoint answers
+    $checkFleet = {
+        $script:programNumber += 1
+        $listenName = "listen-$($script:programNumber)"
+        $listener = start_program $CLI @('listen', 'sub', $proxyPublic, '--limit', '1', '--seconds', '20') $listenName
+        $null = wait_for_endpoint $listenName '^Started Subscriber on '
+        $null = run_program $DEVICES @('--devices', '2', '--sensors', '1', '--sites', '1', '--rate', '10', '--live', $proxyIngest,
+                                       '--bind', '""', '--durable', '""', '--presence', '""', '--command', '""', '--rollout', '""',
+                                       '--announce', '""', '--duration', '2', '--control', '""')
+        $null = wait_for_program $listener
+        $listened = (Get-Content (Join-Path $WORK_DIRECTORY "$listenName.out") -Raw -ErrorAction SilentlyContinue)
+        if ($null -eq $listened) { $listened = '' }
+        return (($listened -match '(?m)^received [1-9][0-9]*, ') -and (check_control $proxyControl))
+    }
+    report 'valid device and subscriber of the fleetscope proxy' (& $checkFleet)
+    attack_ports $checkFleet $proxyPorts
+    Start-Sleep -Seconds 1
+    report 'the fleetscope proxy counts the frames of a ZMTP 1.0 peer as malformed' (((get_statistic $proxyControl 'malformed') -ge 1) -and
+                                                                                     ((get_statistic $proxyControl 'durable_malformed') -ge 1))
+    report 'the legacy gateway counts the bytes that it skipped' (((get_statistic $proxyControl 'legacy_skipped_bytes') -gt 0) -and
+                                                                  ((get_statistic $proxyControl 'legacy_accepted') -ge 8))
+
     # the servers of every study still run after all attacks: two shards, the clearing service, the broker, its worker,
     # the proxy, the lobby and the room node
     $running = @($startedProcesses | Where-Object { -not $_.HasExited -and $_.Id -ne 0 })
-    report 'the programs run after all attacks' ($running.Count -ge 5)
+    report 'the programs run after all attacks' ($running.Count -ge 6)
 } finally {
     $startedProcesses | ForEach-Object { if (-not $_.HasExited) { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue } }
     Remove-Item -Recurse -Force $WORK_DIRECTORY -ErrorAction SilentlyContinue
