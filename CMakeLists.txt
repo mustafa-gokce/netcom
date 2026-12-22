@@ -97,6 +97,31 @@ if (DEFINED ENV{NETCOM_TEST_DRAFT_API})
     set(LET_USE_DRAFT_API "$ENV{NETCOM_TEST_DRAFT_API}")
 endif()
 
+# function to get the switch of a transport test build from its environment variable, OFF when it is not set
+function(get_test_build_switch NAME OUTPUT)
+    set(${OUTPUT} OFF PARENT_SCOPE)
+    if (DEFINED ENV{${NAME}} AND "$ENV{${NAME}}")
+        set(${OUTPUT} ON PARENT_SCOPE)
+    endif()
+endfunction()
+
+# get the switches of the transport test builds
+get_test_build_switch(NETCOM_TEST_WEBSOCKET NETCOM_HAVE_WS)
+get_test_build_switch(NETCOM_TEST_TLS NETCOM_HAVE_WSS)
+get_test_build_switch(NETCOM_TEST_PGM NETCOM_HAVE_PGM)
+get_test_build_switch(NETCOM_TEST_NORM NETCOM_HAVE_NORM)
+get_test_build_switch(NETCOM_TEST_VMCI NETCOM_HAVE_VMCI)
+
+# let the TLS test build include the WebSocket transport
+if (NETCOM_HAVE_WSS)
+    set(NETCOM_HAVE_WS ON)
+endif()
+
+# let the TLS and NORM test builds use the draft API, their socket options are draft names
+if (NETCOM_HAVE_WSS OR NETCOM_HAVE_NORM)
+    set(LET_USE_DRAFT_API ON)
+endif()
+
 # find the install directories and the thread library
 include(GNUInstallDirs)
 find_package(Threads REQUIRED)
@@ -175,6 +200,14 @@ endif()
 get_directory_property(LIBZMQ_VERSION_MAJOR DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/dep/libzmq DEFINITION ZMQ_VERSION_MAJOR)
 get_directory_property(LIBZMQ_VERSION_MINOR DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/dep/libzmq DEFINITION ZMQ_VERSION_MINOR)
 get_directory_property(LIBZMQ_VERSION_PATCH DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/dep/libzmq DEFINITION ZMQ_VERSION_PATCH)
+
+# check the secure WebSocket transport of libzmq, it exists only when the TLS test build found GnuTLS
+get_directory_property(LIBZMQ_HAVE_WSS DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/dep/libzmq DEFINITION ZMQ_HAVE_WSS)
+if (LIBZMQ_HAVE_WSS)
+    set(LIBZMQ_HAVE_WSS ON)
+else()
+    set(LIBZMQ_HAVE_WSS OFF)
+endif()
 
 # let the consumers of libzmq find the OpenPGM library, pkg-config names it without its directory
 if (NETCOM_HAVE_PGM)
@@ -1193,4 +1226,6 @@ message(STATUS ">>> CXX_COMPILER        : ${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_C
 message(STATUS ">>> LIBZMQ_VERSION      : ${LIBZMQ_VERSION_MAJOR}.${LIBZMQ_VERSION_MINOR}.${LIBZMQ_VERSION_PATCH}")
 message(STATUS ">>> LIBZMQ_CURVE        : ${LIBZMQ_HAVE_CURVE}    ")
 message(STATUS ">>> LET_USE_DRAFT_API   : ${LET_USE_DRAFT_API}    ")
+message(STATUS ">>> TEST_TRANSPORTS     : ws=${NETCOM_HAVE_WS} wss=${LIBZMQ_HAVE_WSS} pgm=${NETCOM_HAVE_PGM}")
+message(STATUS ">>> TEST_TRANSPORTS     : norm=${NETCOM_HAVE_NORM} vmci=${NETCOM_HAVE_VMCI}")
 message(STATUS "###################################################")
