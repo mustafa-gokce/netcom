@@ -451,6 +451,7 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
         apps/jobq/include/JobqSettings.h apps/jobq/src/JobqSettings.cpp
         apps/jobq/include/JobqDefinitions.h apps/jobq/src/JobqDefinitions.cpp
         apps/jobq/include/JobqMessages.h apps/jobq/src/JobqMessages.cpp
+        apps/jobq/include/JobTable.h apps/jobq/src/JobTable.cpp
     )
     target_link_libraries(${PROJECT_NAME}_jobq_lib PRIVATE
         ${PROJECT_NAME}_settings
