@@ -681,6 +681,9 @@ if (NETCOM_BUILD_BINARIES)
 
     # create fleet load driver executable of the telemetry case study
     add_program(fleet_load fleet ${PROJECT_NAME}_fleet_lib)
+
+    # create arena room node program executable
+    add_program(arena_room arena ${PROJECT_NAME}_arena_lib)
 endif()
 
 # function to create a fuzz executable from fuzz/fuzz_SOURCE.cpp and extra sources
