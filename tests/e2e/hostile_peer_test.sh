@@ -57,8 +57,11 @@ readonly WORKER="${BUILD_DIRECTORY}/netcom_jobq_worker"
 readonly JOB_CLIENT="${BUILD_DIRECTORY}/netcom_jobq_client"
 readonly PROXY="${BUILD_DIRECTORY}/netcom_fleet_proxy"
 readonly DEVICES="${BUILD_DIRECTORY}/netcom_fleet_devices"
+readonly LOBBY="${BUILD_DIRECTORY}/netcom_arena_lobby"
+readonly ROOM="${BUILD_DIRECTORY}/netcom_arena_room"
+readonly BOTS="${BUILD_DIRECTORY}/netcom_arena_bots"
 for program in "${CLIENT}" "${SERVER}" "${CLEARING}" "${CLI}" "${BROKER}" "${WORKER}" "${JOB_CLIENT}" "${PROXY}" \
-               "${DEVICES}"; do
+               "${DEVICES}" "${LOBBY}" "${ROOM}" "${BOTS}"; do
     if [[ ! -x "${program}" ]]; then
         echo "${program} is not built" >&2
         exit 1
@@ -482,6 +485,55 @@ else
     report "the legacy gateway counts the bytes that it skipped" "fail"
 fi
 
+# the arena lobby with its spectator proxy and one room node (L105), two valid bots get placed and play
+start_server lobby "${LOBBY}" --endpoint "${WILDCARD}" --spectator-endpoint "${WILDCARD}" --control "${WILDCARD}"
+LOBBY_ENDPOINT="$(get_started lobby Lobby 1)"
+LOBBY_SPECTATORS="$(get_started lobby SpectatorProxy 1)"
+LOBBY_CONTROL="$(get_started lobby ControlServer 1)"
+if [[ -z "${LOBBY_ENDPOINT}" || -z "${LOBBY_SPECTATORS}" || -z "${LOBBY_CONTROL}" ]]; then
+    echo "the arena lobby did not start" >&2
+    cat "${WORK_DIRECTORY}/lobby.log" >&2 || true
+    exit 1
+fi
+start_server room "${ROOM}" --lobby "${LOBBY_ENDPOINT}" --endpoint "${WILDCARD}" --snapshot-endpoint "${WILDCARD}" \
+    --spectator-endpoint "${WILDCARD}" --control "${WILDCARD}"
+ROOM_ENDPOINT="$(get_started room RoomServer 1)"
+ROOM_SNAPSHOTS="$(get_started room RoomSimulation 1)"
+ROOM_SPECTATORS="$(get_started room RoomSpectators 1)"
+ROOM_CONTROL="$(get_started room ControlServer 1)"
+if [[ -z "${ROOM_ENDPOINT}" || -z "${ROOM_SNAPSHOTS}" || -z "${ROOM_SPECTATORS}" || -z "${ROOM_CONTROL}" ]]; then
+    echo "the arena room node did not start" >&2
+    cat "${WORK_DIRECTORY}/room.log" >&2 || true
+    exit 1
+fi
+readonly LOBBY_ENDPOINT LOBBY_SPECTATORS LOBBY_CONTROL ROOM_ENDPOINT ROOM_SNAPSHOTS ROOM_SPECTATORS ROOM_CONTROL
+
+# check that two bots get a room through the lobby and play, and that both control endpoints answer
+check_arena_served() {
+    timeout "${TIMEOUT_SECONDS}" "${BOTS}" --lobby "${LOBBY_ENDPOINT}" --count 2 --seconds 2 --control "" \
+        > "${WORK_DIRECTORY}/bots.out" 2> "${WORK_DIRECTORY}/bots.err" \
+        && grep -q "^bots: 2 playing 2 gave-up 0 kicked 0 refused 0 " "${WORK_DIRECTORY}/bots.out" \
+        && check_control "${LOBBY_CONTROL}" && check_control "${ROOM_CONTROL}"
+}
+wait_for_statistic "${LOBBY_CONTROL}" nodes 1 || true
+if check_arena_served; then
+    report "valid bots of the arena" "pass"
+else
+    report "valid bots of the arena" "fail"
+fi
+attack_ports check_arena_served "player port of the arena lobby:${LOBBY_ENDPOINT}" \
+    "spectator port of the arena lobby:${LOBBY_SPECTATORS}" "control port of the arena lobby:${LOBBY_CONTROL}" \
+    "player port of the arena room node:${ROOM_ENDPOINT}" "snapshot feed of the arena room node:${ROOM_SNAPSHOTS}" \
+    "spectator port of the arena room node:${ROOM_SPECTATORS}" "control port of the arena room node:${ROOM_CONTROL}"
+sleep 1
+lobby_malformed="$(get_statistic "${LOBBY_CONTROL}" malformed)"
+room_malformed="$(get_statistic "${ROOM_CONTROL}" malformed)"
+if [[ "${lobby_malformed:-0}" -ge 1 && "${room_malformed:-0}" -ge 1 ]]; then
+    report "the arena lobby and room node count the frames of a ZMTP 1.0 peer as malformed" "pass"
+else
+    report "the arena lobby and room node count the frames of a ZMTP 1.0 peer as malformed" "fail"
+fi
+
 # the servers of every study still run after all attacks: two shards, the clearing service, the broker, its worker,
 # the proxy, the lobby and the room node
 running_count=0
@@ -490,7 +542,7 @@ for job in $(jobs -p); do
         running_count=$((running_count + 1))
     fi
 done
-if [[ "${running_count}" -ge 6 ]]; then
+if [[ "${running_count}" -ge 8 ]]; then
     report "the programs run after all attacks" "pass"
 else
     report "the programs run after all attacks" "fail"
