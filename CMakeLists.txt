@@ -809,6 +809,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_FleetBackpressure.cpp
         tests/test_DeviceRegistry.cpp
         tests/test_RegistryMirror.cpp
+        tests/test_Dashboard.cpp
         tests/test_RecordingIndex.cpp
         tests/test_Recorder.cpp
         tests/test_Replayer.cpp
