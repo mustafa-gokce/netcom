@@ -65,9 +65,12 @@ $WORKER = Join-Path $BUILD_DIRECTORY "netcom_jobq_worker$EXECUTABLE_SUFFIX"
 $JOB_CLIENT = Join-Path $BUILD_DIRECTORY "netcom_jobq_client$EXECUTABLE_SUFFIX"
 $PROXY = Join-Path $BUILD_DIRECTORY "netcom_fleet_proxy$EXECUTABLE_SUFFIX"
 $DEVICES = Join-Path $BUILD_DIRECTORY "netcom_fleet_devices$EXECUTABLE_SUFFIX"
+$LOBBY = Join-Path $BUILD_DIRECTORY "netcom_arena_lobby$EXECUTABLE_SUFFIX"
+$ROOM = Join-Path $BUILD_DIRECTORY "netcom_arena_room$EXECUTABLE_SUFFIX"
+$BOTS = Join-Path $BUILD_DIRECTORY "netcom_arena_bots$EXECUTABLE_SUFFIX"
 $WILDCARD = 'tcp://127.0.0.1:*'
 $ACCOUNT = 'hostile-main'
-foreach ($program in @($SERVER, $CLIENT, $CLEARING, $CLI, $BROKER, $WORKER, $JOB_CLIENT, $PROXY, $DEVICES)) {
+foreach ($program in @($SERVER, $CLIENT, $CLEARING, $CLI, $BROKER, $WORKER, $JOB_CLIENT, $PROXY, $DEVICES, $LOBBY, $ROOM, $BOTS)) {
     if (-not (Test-Path $program)) {
         [Console]::Error.WriteLine("$program is not built")
         exit 1
@@ -435,10 +438,49 @@ try {
     report 'the legacy gateway counts the bytes that it skipped' (((get_statistic $proxyControl 'legacy_skipped_bytes') -gt 0) -and
                                                                   ((get_statistic $proxyControl 'legacy_accepted') -ge 8))
 
+    # the arena lobby with its spectator proxy and one room node (L105), two valid bots get placed and play
+    $null = start_program $LOBBY @('--endpoint', $WILDCARD, '--spectator-endpoint', $WILDCARD, '--control', $WILDCARD) 'lobby'
+    $lobbyEndpoint = get_started 'lobby' 'Lobby' 1
+    $lobbySpectators = get_started 'lobby' 'SpectatorProxy' 1
+    $lobbyControl = get_started 'lobby' 'ControlServer' 1
+    if ((-not $lobbyEndpoint) -or (-not $lobbySpectators) -or (-not $lobbyControl)) {
+        [Console]::Error.WriteLine('the arena lobby did not start')
+        exit 1
+    }
+    $null = start_program $ROOM @('--lobby', $lobbyEndpoint, '--endpoint', $WILDCARD, '--snapshot-endpoint', $WILDCARD,
+                                  '--spectator-endpoint', $WILDCARD, '--control', $WILDCARD) 'room'
+    $roomPorts = [ordered]@{
+        'player port of the arena lobby' = $lobbyEndpoint
+        'spectator port of the arena lobby' = $lobbySpectators
+        'control port of the arena lobby' = $lobbyControl
+        'player port of the arena room node' = (get_started 'room' 'RoomServer' 1)
+        'snapshot feed of the arena room node' = (get_started 'room' 'RoomSimulation' 1)
+        'spectator port of the arena room node' = (get_started 'room' 'RoomSpectators' 1)
+        'control port of the arena room node' = (get_started 'room' 'ControlServer' 1)
+    }
+    if (@($roomPorts.Values | Where-Object { -not $_ }).Count -gt 0) {
+        [Console]::Error.WriteLine('the arena room node did not start')
+        exit 1
+    }
+    $roomControl = $roomPorts['control port of the arena room node']
+
+    # check that two bots get a room through the lobby and play, and that both control endpoints answer
+    $checkArena = {
+        $exitCode = run_program $BOTS @('--lobby', $lobbyEndpoint, '--count', '2', '--seconds', '2', '--control', '""')
+        return ($exitCode -eq 0 -and $script:out -match '(?m)^bots: 2 playing 2 gave-up 0 kicked 0 refused 0 ' -and
+                (check_control $lobbyControl) -and (check_control $roomControl))
+    }
+    $null = wait_for_statistic $lobbyControl 'nodes' 1
+    report 'valid bots of the arena' (& $checkArena)
+    attack_ports $checkArena $roomPorts
+    Start-Sleep -Seconds 1
+    report 'the arena lobby and room node count the frames of a ZMTP 1.0 peer as malformed' (((get_statistic $lobbyControl 'malformed') -ge 1) -and
+                                                                                             ((get_statistic $roomControl 'malformed') -ge 1))
+
     # the servers of every study still run after all attacks: two shards, the clearing service, the broker, its worker,
     # the proxy, the lobby and the room node
     $running = @($startedProcesses | Where-Object { -not $_.HasExited -and $_.Id -ne 0 })
-    report 'the programs run after all attacks' ($running.Count -ge 6)
+    report 'the programs run after all attacks' ($running.Count -ge 8)
 } finally {
     $startedProcesses | ForEach-Object { if (-not $_.HasExited) { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue } }
     Remove-Item -Recurse -Force $WORK_DIRECTORY -ErrorAction SilentlyContinue
