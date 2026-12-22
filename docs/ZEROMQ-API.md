@@ -30,7 +30,7 @@ calls of L107 included (`tools/check_api_coverage.py --complete-draft`).
 | `ENOCOMPATPROTO` | stable | `[ApiUtilities]` | L010 | - |
 | `ENOTCONN` | stable | `[ApiUtilities]` | L010 | - |
 | `ENOTSOCK` | stable | `[ApiUtilities]` | L010 | - |
-| `ENOTSUP` | stable | `[ApiUtilities]` | L010 | - |
+| `ENOTSUP` | stable | `[ApiUtilities]` | L010 | 54 |
 | `EPROTONOSUPPORT` | stable | `[ApiUtilities]` | L010 | 02 |
 | `ETERM` | stable | `[ApiUtilities]` | L010 | 03 |
 | `ETIMEDOUT` | stable | `[ApiUtilities]` | L010 | - |
@@ -456,8 +456,8 @@ calls of L107 included (`tools/check_api_coverage.py --complete-draft`).
 
 | Item | Status | Test tag | Lecture | Example |
 |------|--------|----------|---------|---------|
-| `ZMQ_SERVER` | draft | `[DraftApi]` | L107 | - |
-| `ZMQ_CLIENT` | draft | `[DraftApi]` | L107 | - |
+| `ZMQ_SERVER` | draft | `[DraftApi]` | L107 | 54 |
+| `ZMQ_CLIENT` | draft | `[DraftApi]` | L107 | 54 |
 | `ZMQ_RADIO` | draft | `[DraftApi]` | L107 | 42 |
 | `ZMQ_DISH` | draft | `[DraftApi]` | L107 | 42 |
 | `ZMQ_GATHER` | draft | `[DraftApi]` | L107 | - |
@@ -531,6 +531,41 @@ calls of L107 included (`tools/check_api_coverage.py --complete-draft`).
 | `sockopt::only_first_subscribe` | draft | `[DraftSubscriptions]` | L126 | - |
 | `ZMQ_XSUB_VERBOSE_UNSUBSCRIBE` | draft | `[DraftSubscriptions]` | L126 | - |
 | `ZMQ_TOPICS_COUNT` | draft | `[DraftSubscriptions]` | L126 | - |
+| `zmq_poller_new` | draft | `[DraftPoller]` | L127 | 54 |
+| `zmq_poller_destroy` | draft | `[DraftPoller]` | L127 | 54 |
+| `zmq_poller_size` | draft | `[DraftPoller]` | L127 | 54 |
+| `zmq_poller_add` | draft | `[DraftPoller]` | L127 | 54 |
+| `zmq_poller_modify` | draft | `[DraftPoller]` | L127 | 54 |
+| `zmq_poller_remove` | draft | `[DraftPoller]` | L127 | 54 |
+| `zmq_poller_wait` | draft | `[DraftPoller]` | L127 | 54 |
+| `zmq_poller_wait_all` | draft | `[DraftPoller]` | L127 | 54 |
+| `zmq_poller_fd` | draft | `[DraftPoller]` | L127 | 54 |
+| `zmq_poller_add_fd` | draft | `[DraftPoller]` | L127 | 54 |
+| `zmq_poller_modify_fd` | draft | `[DraftPoller]` | L127 | 54 |
+| `zmq_poller_remove_fd` | draft | `[DraftPoller]` | L127 | 54 |
+| `zmq_poller_event_t` | draft | `[DraftPoller]` | L127 | 54 |
+| `zmq_ppoll` | draft | `[DraftPoller]` | L127 | 54 |
+| `zmq_msg_init_buffer` | draft | `[DraftPoller]` | L127 | 54 |
+| `poller_t` | draft | `[DraftPoller]` | L127 | - |
+| `poller_t::add` | draft | `[DraftPoller]` | L127 | - |
+| `poller_t::modify` | draft | `[DraftPoller]` | L127 | - |
+| `poller_t::remove` | draft | `[DraftPoller]` | L127 | - |
+| `poller_t::wait_all` | draft | `[DraftPoller]` | L127 | - |
+| `poller_t::size` | draft | `[DraftPoller]` | L127 | - |
+| `poller_event` | draft | `[DraftPoller]` | L127 | - |
+| `event_flags` | draft | `[DraftPoller]` | L127 | - |
+| `event_flags::none` | draft | `[DraftPoller]` | L127 | - |
+| `event_flags::pollin` | draft | `[DraftPoller]` | L127 | - |
+| `event_flags::pollout` | draft | `[DraftPoller]` | L127 | - |
+| `event_flags::pollerr` | draft | `[DraftPoller]` | L127 | - |
+| `event_flags::pollpri` | draft | `[DraftPoller]` | L127 | - |
+| `active_poller_t` | draft | `[DraftPoller]` | L127 | - |
+| `active_poller_t::add` | draft | `[DraftPoller]` | L127 | - |
+| `active_poller_t::modify` | draft | `[DraftPoller]` | L127 | - |
+| `active_poller_t::remove` | draft | `[DraftPoller]` | L127 | - |
+| `active_poller_t::wait` | draft | `[DraftPoller]` | L127 | - |
+| `active_poller_t::empty` | draft | `[DraftPoller]` | L127 | - |
+| `active_poller_t::size` | draft | `[DraftPoller]` | L127 | - |
 
 ## Deprecated names
 
