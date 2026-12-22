@@ -467,6 +467,9 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
         ${PROJECT_NAME}_common_lib
         ${PROJECT_NAME}_modules
     )
+
+    # the queue probe of the broker needs the draft API, a stable build has none
+    target_sources(${PROJECT_NAME}_jobq_lib PRIVATE apps/jobq/src/QueueProbeStable.cpp)
 endif()
 
 # function to create an example executable from examples/NAME.cpp and extra libraries
