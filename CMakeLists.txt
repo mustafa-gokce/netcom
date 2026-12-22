@@ -1120,6 +1120,16 @@ if (NETCOM_BUILD_TESTS)
         )
     endif()
 
+    # the secure WebSocket tests are built only in the TLS test build, they read the certificates of the build
+    if (NETCOM_HAVE_WSS)
+        target_sources(${PROJECT_NAME}_test PRIVATE
+            tests/test_DraftSecureWebSocket.cpp
+        )
+        target_compile_definitions(${PROJECT_NAME}_test PRIVATE
+            NETCOM_TEST_CERT_DIRECTORY="${NETCOM_TEST_CERT_DIRECTORY}"
+        )
+    endif()
+
     # the PGM tests are built only in the PGM test build
     if (NETCOM_HAVE_PGM)
         target_sources(${PROJECT_NAME}_test PRIVATE
