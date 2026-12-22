@@ -738,6 +738,12 @@ if (NETCOM_BUILD_BINARIES)
     add_program(arena_replay arena ${PROJECT_NAME}_arena_lib)
 endif()
 
+# create the programs of the draft API, only in the draft API build
+if (NETCOM_BUILD_BINARIES AND LET_USE_DRAFT_API)
+    # create arena LAN feed program executable of the draft API
+    add_program(arena_lanfeed arena ${PROJECT_NAME}_arena_lib)
+endif()
+
 # function to create a fuzz executable from fuzz/fuzz_SOURCE.cpp and extra sources
 function(add_fuzzer NAME SOURCE)
     # create the executable of the fuzzer
