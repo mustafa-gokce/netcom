@@ -59,6 +59,12 @@ public:
 
 public:
     /*
+     * Replace the access policy, the next request is decided by the new one (added in L092).
+     */
+    void reloadAccessPolicy(const AccessPolicy::AccessPolicy &accessPolicy);
+
+public:
+    /*
      * Get the number of allowed requests.
      */
     [[nodiscard]] uint64_t getAllowedCount() const;

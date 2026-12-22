@@ -185,6 +185,19 @@ ZapHandler::~ZapHandler()
     this->stop();
 }
 
+void ZapHandler::reloadAccessPolicy(const AccessPolicy::AccessPolicy &accessPolicy)
+{
+    // replace the table under the lock, the next request is decided by the new one
+    {
+        const std::lock_guard<std::mutex> locker(this->accessPolicyMutex);
+        this->accessPolicy = accessPolicy;
+    }
+
+    // notify the user
+    const std::string reloadedDebugMessage = "Reloaded the access policy of the ZAP handler";
+    Utils::logDebug(reloadedDebugMessage);
+}
+
 uint64_t ZapHandler::getAllowedCount() const
 {
     // expose the number of allowed requests
@@ -274,7 +287,7 @@ void ZapHandler::onReceivedMessage([[maybe_unused]] const size_t socketIndex,
         return;
     }
 
-    // decide under the lock and no socket call runs under the lock
+    // decide under the lock, a reload waits for the decision and no socket call runs under the lock
     std::string userId;
     AccessPolicy::ZapStatusType zapStatusType = AccessPolicy::ZapStatusType::UNKNOWN;
     {
