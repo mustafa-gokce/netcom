@@ -220,6 +220,23 @@ int main(int argc, char *argv[])
     Utils::printLine("message of mallory arrived: " + std::string(text.empty() ? "no" : "yes"));
     succeeded = text.empty() && succeeded;
 
+    // the allow list changes while the handler runs, alice is revoked and her next connection is refused
+    Utils::printLine("== a revoked key");
+    AccessPolicy::AccessPolicy revokedPolicy = accessPolicy;
+    revokedPolicy.removeCurveKey(domain, aliceKeys.publicKey);
+    zapHandler.reloadAccessPolicy(revokedPolicy);
+    Socket::Socket secondAliceSocket(context, Definitions::SocketType::PUSH, "alice again");
+    succeeded = connectAndSend(secondAliceSocket,
+                               getClientOptions(aliceKeys, serverKeys.publicKey),
+                               endpoint,
+                               "hello again")
+                && succeeded;
+    succeeded = waitForRefusals(monitor, monitorHandler, 2) && succeeded;
+    receiveText(serverSocket, std::chrono::milliseconds::zero(), text, userId);
+    Utils::printLine("message of the revoked alice arrived: "
+                     + std::string(text.empty() ? "no" : "yes"));
+    succeeded = text.empty() && succeeded;
+
     // PLAIN is served by the same handler, the password is checked against its hash
     Utils::printLine("== PLAIN with the same handler");
     SocketOptions::SocketOptions plainServerOptions;
@@ -248,9 +265,9 @@ int main(int argc, char *argv[])
     Utils::printLine("server received: " + text + " (User-Id " + userId + ")");
     succeeded = text == bobText && userId == "bob" && succeeded;
 
-    // the handler counted what it decided: alice and bob were allowed, mallory denied
+    // the handler counted what it decided: alice and bob were allowed, mallory and the revoked alice denied
     static constexpr uint64_t expectedAllowedCount = 2;
-    static constexpr uint64_t expectedDeniedCount = 1;
+    static constexpr uint64_t expectedDeniedCount = 2;
     Utils::printLine("== counters of the handler");
     Utils::printLine("allowed " + std::to_string(zapHandler.getAllowedCount()) + ", denied "
                      + std::to_string(zapHandler.getDeniedCount()));
