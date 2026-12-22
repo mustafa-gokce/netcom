@@ -535,6 +535,7 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
         apps/arena/include/Room.h apps/arena/src/Room.cpp
         apps/arena/include/RoomSimulation.h apps/arena/src/RoomSimulation.cpp
         apps/arena/include/RoomServer.h apps/arena/src/RoomServer.cpp
+        apps/arena/include/SpectatorProxy.h apps/arena/src/SpectatorProxy.cpp
         apps/arena/include/ArenaView.h apps/arena/src/ArenaView.cpp
         apps/arena/include/PlayerClient.h apps/arena/src/PlayerClient.cpp
         apps/arena/include/BotClient.h apps/arena/src/BotClient.cpp
