@@ -19,6 +19,10 @@ namespace {
 [[nodiscard]] bool getZmqSocketType(const Definitions::SocketType socketType,
                                     zmq::socket_type &zmqSocketType)
 {
+    // values of the draft sockets of udp in zmq.h, whose stable build hides them
+    static constexpr int radioSocketType = 14;
+    static constexpr int dishSocketType = 15;
+    static constexpr int datagramSocketType = 18;
     switch (socketType) {
     case Definitions::SocketType::PAIR: {
         zmqSocketType = zmq::socket_type::pair;
@@ -68,6 +72,18 @@ namespace {
         zmqSocketType = zmq::socket_type::stream;
         break;
     }
+    case Definitions::SocketType::RADIO: {
+        zmqSocketType = static_cast<zmq::socket_type>(radioSocketType);
+        break;
+    }
+    case Definitions::SocketType::DISH: {
+        zmqSocketType = static_cast<zmq::socket_type>(dishSocketType);
+        break;
+    }
+    case Definitions::SocketType::DGRAM: {
+        zmqSocketType = static_cast<zmq::socket_type>(datagramSocketType);
+        break;
+    }
     case Definitions::SocketType::UNKNOWN:
     default: {
         return false;
@@ -76,6 +92,17 @@ namespace {
 
     // socket type converted successfully
     return true;
+}
+
+/*
+ * Check whether a socket type is one of the draft sockets of udp.
+ */
+[[nodiscard]] bool getDraftSocketType(const Definitions::SocketType socketType)
+{
+    // expose whether the socket type is RADIO, DISH or DGRAM
+    return socketType == Definitions::SocketType::RADIO
+           || socketType == Definitions::SocketType::DISH
+           || socketType == Definitions::SocketType::DGRAM;
 }
 
 /*
@@ -241,6 +268,18 @@ Definitions::SocketStatusType Socket::open(const SocketOptions::SocketOptions &s
         // warn the user
         const std::string warningMessage = "Socket " + this->name
                                            + " can not open with an unknown socket type";
+        Utils::logWarning(warningMessage);
+
+        // do not proceed further
+        return Definitions::SocketStatusType::UNKNOWN;
+    }
+
+    // draft socket type needs the draft API, a stable libzmq 4.3.5 would create it all the same
+    if (getDraftSocketType(this->socketType) && zmq_has("draft") == 0) {
+        // warn the user
+        const std::string warningMessage
+            = "Socket " + this->name
+              + " can not open a draft socket type without the draft API of libzmq";
         Utils::logWarning(warningMessage);
 
         // do not proceed further
@@ -522,6 +561,21 @@ Definitions::SocketStatusType Socket::send(std::vector<zmq::message_t> &frames,
 
         // do not proceed further
         return Definitions::SocketStatusType::TOO_MANY_FRAMES;
+    }
+
+    // body of a datagram must fit the cap, the UDP engine of libzmq 4.3.5 copies a larger one past its buffer
+    if (getDraftSocketType(this->socketType)
+        && frames.back().size() > Settings::MAXIMUM_DATAGRAM_PAYLOAD_SIZE) {
+        // warn the user
+        const std::string warningMessage = "Socket " + this->name
+                                           + " can not send a datagram body of "
+                                           + std::to_string(frames.back().size())
+                                           + " bytes, the maximum datagram payload size is "
+                                           + std::to_string(Settings::MAXIMUM_DATAGRAM_PAYLOAD_SIZE);
+        Utils::logWarning(warningMessage);
+
+        // do not proceed further
+        return Definitions::SocketStatusType::SEND_FAILED;
     }
 
     // send every frame, also after a break-off, so that libzmq ends a broken message at its end
@@ -887,6 +941,39 @@ Definitions::SocketStatusType Socket::applyOptions(const SocketOptions::SocketOp
             this->socket->set(zmq::sockopt::tcp_keepalive_intvl, tcpKeepaliveIntervalPeriodCount);
             this->socket->set(zmq::sockopt::tcp_keepalive_cnt, socketOptions.tcpKeepaliveCount);
         }
+
+        // multicast options only when they differ from the defaults of libzmq
+        if (socketOptions.multicastHops != Settings::MULTICAST_HOPS) {
+            this->socket->set(zmq::sockopt::multicast_hops, socketOptions.multicastHops);
+        }
+        if (socketOptions.rate != Settings::MULTICAST_RATE) {
+            this->socket->set(zmq::sockopt::rate, socketOptions.rate);
+        }
+        if (socketOptions.recoveryInterval != Settings::MULTICAST_RECOVERY_INTERVAL_MSEC) {
+            this->socket->set(zmq::sockopt::recovery_ivl, socketOptions.recoveryInterval);
+        }
+        if (socketOptions.multicastMaximumTpdu != Settings::MULTICAST_MAXIMUM_TPDU) {
+            this->socket->set(zmq::sockopt::multicast_maxtpdu, socketOptions.multicastMaximumTpdu);
+        }
+
+        // type of service and device only when given, a device needs SO_BINDTODEVICE in libzmq
+        if (socketOptions.typeOfService != Settings::TYPE_OF_SERVICE) {
+            this->socket->set(zmq::sockopt::tos, socketOptions.typeOfService);
+        }
+        if (!socketOptions.bindToDevice.empty()) {
+            this->socket->set(zmq::sockopt::bindtodevice, socketOptions.bindToDevice);
+        }
+
+        // an inherited listener, a backlog and a proxy only when given
+        if (socketOptions.useFd != Definitions::NO_FILE_DESCRIPTOR) {
+            this->socket->set(zmq::sockopt::use_fd, socketOptions.useFd);
+        }
+        if (socketOptions.backlog != Settings::LISTEN_BACKLOG) {
+            this->socket->set(zmq::sockopt::backlog, socketOptions.backlog);
+        }
+        if (!socketOptions.socksProxy.empty()) {
+            this->socket->set(zmq::sockopt::socks_proxy, socketOptions.socksProxy);
+        }
     }
 
     // option can not be applied, the socket type does not know it or libzmq refuses the value
@@ -896,6 +983,13 @@ Definitions::SocketStatusType Socket::applyOptions(const SocketOptions::SocketOp
 
         // do not proceed further
         return getFailedStatus(error.num(), Definitions::SocketStatusType::OPTION_FAILED);
+    }
+
+    // draft options through the C API, a stable build refuses them
+    const Definitions::SocketStatusType draftStatusType
+        = SocketOptions::applyDraftOptions(this->socket->handle(), this->name, socketOptions);
+    if (draftStatusType != Definitions::SocketStatusType::OPENED) {
+        return draftStatusType;
     }
 
     // apply the security options

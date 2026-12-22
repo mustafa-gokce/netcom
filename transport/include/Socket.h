@@ -100,6 +100,7 @@ public:
      * A request or reply socket out of its lock step gives WRONG_STATE.
      * A signal in a blocking send gives SEND_FAILED, a peer that leaves inside a message may give it or SENT.
      * The frames of a sent message are empty after the call.
+     * A RADIO or DGRAM body above Settings::MAXIMUM_DATAGRAM_PAYLOAD_SIZE gives SEND_FAILED before libzmq sees it.
      */
     [[nodiscard]] Definitions::SocketStatusType send(std::vector<zmq::message_t> &frames,
                                                      bool nonBlocking);
