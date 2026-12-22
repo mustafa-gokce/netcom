@@ -506,6 +506,8 @@ add_library(${PROJECT_NAME}_message_lib
 
     message/include/MessageJournal.h message/src/MessageJournal.cpp
     message/include/MessageStreamReader.h message/src/MessageStreamReader.cpp
+
+    message/include/RpcMessage.h message/src/RpcMessage.cpp
 )
 target_link_libraries(${PROJECT_NAME}_message_lib PRIVATE
     ${PROJECT_NAME}_settings
