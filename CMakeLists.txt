@@ -854,6 +854,21 @@ if (NETCOM_BUILD_BINARIES)
     add_example(58_msgpack_strict)
 endif()
 
+# create the tuning example executable in every build, on Linux it counts the calls of malloc and realloc through the
+# --wrap option of the GNU linker
+if (NETCOM_BUILD_BINARIES)
+    add_example(59_msgpack_tuning)
+    target_compile_definitions(${PROJECT_NAME}_example_59_msgpack_tuning PRIVATE
+        NETCOM_EXAMPLE_COUNTS_MALLOC=$<PLATFORM_ID:Linux>
+    )
+    if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        target_link_options(${PROJECT_NAME}_example_59_msgpack_tuning PRIVATE
+            -Wl,--wrap=malloc
+            -Wl,--wrap=realloc
+        )
+    endif()
+endif()
+
 # create the WebSocket example executable in the WebSocket and TLS test builds only
 if (NETCOM_BUILD_BINARIES AND NETCOM_HAVE_WS)
     add_example(47_websocket ${PROJECT_NAME}_transport_lib)
