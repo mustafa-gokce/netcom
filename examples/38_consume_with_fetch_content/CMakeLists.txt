@@ -20,7 +20,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# fetch netcom at its tag with the submodules of its libraries, Catch2 is for its own tests
+# fetch netcom at its tag with the submodules of its libraries, Catch2 and SQLite are for its own tests and studies
 include(FetchContent)
 FetchContent_Declare(netcom
     GIT_REPOSITORY ${NETCOM_GIT_REPOSITORY}
