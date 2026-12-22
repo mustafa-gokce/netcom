@@ -478,6 +478,7 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
         apps/fleet/include/FleetSettings.h apps/fleet/src/FleetSettings.cpp
         apps/fleet/include/FleetDefinitions.h apps/fleet/src/FleetDefinitions.cpp
         apps/fleet/include/FleetMessages.h apps/fleet/src/FleetMessages.cpp
+        apps/fleet/include/TopicAccessTable.h apps/fleet/src/TopicAccessTable.cpp
         apps/fleet/include/FirmwareDownloader.h apps/fleet/src/FirmwareDownloader.cpp
     )
     target_link_libraries(${PROJECT_NAME}_fleet_lib PRIVATE
