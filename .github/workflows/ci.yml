@@ -70,6 +70,13 @@ jobs:
             --reporter console
       - name: Capabilities of the linked libraries
         run: build-debug/netcom_test '[Capability]' --order decl --reporter console
+      - name: Handover fault of the pinned libzmq
+        run: |
+          status=0
+          NETCOM_TEST_HANDOVER_FAULT=1 build-debug/netcom_test '[RoomServer][testHandoverFault]' \
+            > handover-fault.log 2>&1 || status=$?
+          cat handover-fault.log
+          test "${status}" -eq 134 && grep -q 'Assertion failed: !it->second.active' handover-fault.log
       - name: Show the help of the programs
         run: |
           count=0
