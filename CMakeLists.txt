@@ -485,6 +485,7 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
         apps/fleet/include/IngestProxy.h apps/fleet/src/IngestProxy.cpp
         apps/fleet/include/DurableIngest.h apps/fleet/src/DurableIngest.cpp
         apps/fleet/include/DeviceRegistry.h apps/fleet/src/DeviceRegistry.cpp
+        apps/fleet/include/RegistryMirror.h apps/fleet/src/RegistryMirror.cpp
         apps/fleet/include/LegacyFrameDecoder.h apps/fleet/src/LegacyFrameDecoder.cpp
         apps/fleet/include/LegacyGateway.h apps/fleet/src/LegacyGateway.cpp
         apps/fleet/include/FleetSecurity.h apps/fleet/src/FleetSecurity.cpp
