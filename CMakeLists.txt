@@ -761,6 +761,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_JobqApplication.cpp
 
         tests/test_FleetDefinitions.cpp
+        tests/test_FleetMessages.cpp
         tests/test_DeviceFleet.cpp
     )
     target_compile_definitions(${PROJECT_NAME}_test PRIVATE
