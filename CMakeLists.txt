@@ -1297,6 +1297,7 @@ if (NETCOM_BUILD_TESTS)
 
         tests/test_FleetDefinitions.cpp
         tests/test_FleetMessages.cpp
+        apps/fleet/c/FleetRecord.c
         tests/test_DeviceFleet.cpp
         tests/test_FirmwareDownloader.cpp
         tests/test_TopicAccessTable.cpp
