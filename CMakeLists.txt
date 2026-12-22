@@ -699,6 +699,8 @@ if (NETCOM_BUILD_TESTS)
         tests/test_ClearingSaga.cpp
         tests/test_ClearingService.cpp
         tests/test_LedgerAdmin.cpp
+
+        tests/test_JobTable.cpp
     )
     target_compile_definitions(${PROJECT_NAME}_test PRIVATE
         NETCOM_TEST_EXPECTED_DRAFT=$<BOOL:${LET_USE_DRAFT_API}>
