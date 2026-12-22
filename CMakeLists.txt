@@ -1213,6 +1213,7 @@ if (NETCOM_BUILD_TESTS)
             tests/test_DraftPoller.cpp
             tests/test_DraftIntrospection.cpp
             tests/test_LanFeed.cpp
+            tests/test_PipeStatsMonitor.cpp
         )
     endif()
 
