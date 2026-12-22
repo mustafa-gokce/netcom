@@ -187,6 +187,18 @@ if (NETCOM_HAVE_PGM)
     set(ENV{PKG_CONFIG_PATH} ${OPENPGM_PREFIX}/lib/pkgconfig)
 endif()
 
+# build NORM and its protolib of the NORM test build and let libzmq find the NORM target without a search
+if (NETCOM_HAVE_NORM)
+    set(NORM_CUSTOM_PROTOLIB_VERSION ./protolib CACHE STRING "Use the protolib submodule of NORM" FORCE)
+    set(CMAKE_POLICY_DEFAULT_CMP0090 NEW)
+    add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/dep/norm)
+    add_library(norm::norm ALIAS norm)
+    file(WRITE ${PROJECT_BINARY_DIR}/modules/Findnorm.cmake
+        "set(norm_FOUND TRUE)\n"
+    )
+    set(WITH_NORM ON)
+endif()
+
 # include libzmq
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/dep/libzmq)
 
@@ -212,6 +224,13 @@ endif()
 # let the consumers of libzmq find the OpenPGM library, pkg-config names it without its directory
 if (NETCOM_HAVE_PGM)
     target_link_directories(libzmq-static INTERFACE $<BUILD_INTERFACE:${OPENPGM_PREFIX}/lib>)
+endif()
+
+# give the object library of libzmq the NORM headers through the NORM target, WITH_NORM links only the libraries
+if (NETCOM_HAVE_NORM AND TARGET objects)
+    target_link_libraries(objects PRIVATE
+        norm
+    )
 endif()
 
 # disable the tests of cppzmq

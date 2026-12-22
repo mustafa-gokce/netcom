@@ -19,3 +19,6 @@
 [submodule "dep/openpgm"]
 	path = dep/openpgm
 	url = https://github.com/steve-o/openpgm.git
+[submodule "dep/norm"]
+	path = dep/norm
+	url = https://github.com/USNavalResearchLaboratory/norm.git
