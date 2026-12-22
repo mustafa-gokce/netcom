@@ -585,6 +585,9 @@ if (NETCOM_BUILD_BINARIES)
 
     # create job client executable
     add_program(jobq_client jobq ${PROJECT_NAME}_jobq_lib)
+
+    # create job monitor executable
+    add_program(jobq_monitor jobq ${PROJECT_NAME}_jobq_lib)
 endif()
 
 # function to create a fuzz executable from fuzz/fuzz_SOURCE.cpp and extra sources
