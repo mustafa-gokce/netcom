@@ -13,3 +13,6 @@
 [submodule "dep/Catch2"]
 	path = dep/Catch2
 	url = https://github.com/catchorg/Catch2.git
+[submodule "dep/sqlite-amalgamation"]
+	path = dep/sqlite-amalgamation
+	url = https://github.com/rhuijben/sqlite-amalgamation.git

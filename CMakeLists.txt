@@ -37,7 +37,7 @@ endif()
 option(NETCOM_BUILD_BINARIES "Build the binaries in the project" ${NETCOM_IS_MAIN_PROJECT})
 option(NETCOM_BUILD_TESTS    "Build the tests in the project"    ${NETCOM_IS_MAIN_PROJECT})
 
-# set project name, C is the language of libsodium
+# set project name, C is the language of libsodium and SQLite
 project(${PROJECT_NAME} LANGUAGES C CXX)
 
 # get build number
@@ -175,6 +175,26 @@ add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/dep/msgpack-c)
 
 # create the build include directory that msgpack-c lists, so the missing include directory warning passes
 file(MAKE_DIRECTORY ${PROJECT_BINARY_DIR}/dep/msgpack-c/include)
+
+# create SQLite library of the ledger from the amalgamation
+if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
+    add_library(${PROJECT_NAME}_sqlite_lib
+        ${CMAKE_CURRENT_SOURCE_DIR}/dep/sqlite-amalgamation/sqlite3.c
+    )
+    target_compile_definitions(${PROJECT_NAME}_sqlite_lib PRIVATE
+        SQLITE_THREADSAFE=1
+        SQLITE_DQS=0
+        SQLITE_DEFAULT_FOREIGN_KEYS=1
+        SQLITE_OMIT_LOAD_EXTENSION=1
+        $<$<PLATFORM_ID:Windows>:_WIN32_WINNT=0x0A00>
+    )
+    target_include_directories(${PROJECT_NAME}_sqlite_lib SYSTEM INTERFACE
+        ${CMAKE_CURRENT_SOURCE_DIR}/dep/sqlite-amalgamation
+    )
+    target_link_libraries(${PROJECT_NAME}_sqlite_lib PRIVATE
+        Threads::Threads
+    )
+endif()
 
 # disable file prefix check
 set(CATCH_ENABLE_REPRODUCIBLE_BUILD OFF)
@@ -401,6 +421,7 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
         ${PROJECT_NAME}_settings
         ${PROJECT_NAME}_common_lib
         ${PROJECT_NAME}_modules
+        ${PROJECT_NAME}_sqlite_lib
     )
 endif()
 
@@ -607,6 +628,7 @@ if (NETCOM_BUILD_TESTS)
         ${PROJECT_NAME}_ledger_lib
         ${PROJECT_NAME}_common_lib
         ${PROJECT_NAME}_modules
+        ${PROJECT_NAME}_sqlite_lib
         Catch2::Catch2
     )
 endif()
