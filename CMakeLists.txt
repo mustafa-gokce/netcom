@@ -617,6 +617,9 @@ if (NETCOM_BUILD_BINARIES)
 
     # create fleet ingest proxy executable of the telemetry case study
     add_program(fleet_proxy fleet ${PROJECT_NAME}_fleet_lib)
+
+    # create fleet cache, registry and mirror executable of the telemetry case study
+    add_program(fleet_cache fleet ${PROJECT_NAME}_fleet_lib)
 endif()
 
 # function to create a fuzz executable from fuzz/fuzz_SOURCE.cpp and extra sources
