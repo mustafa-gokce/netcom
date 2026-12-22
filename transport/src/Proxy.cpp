@@ -155,6 +155,7 @@ Proxy::Proxy(Context::Context &context,
     , endpointMutex()
     , frontendEndpoint()
     , backendEndpoint()
+    , captureEndpoint()
     , paused(false)
 {}
 
@@ -264,6 +265,13 @@ std::string Proxy::getBackendEndpoint() const
     return this->backendEndpoint;
 }
 
+std::string Proxy::getCaptureEndpoint() const
+{
+    // expose the endpoint under the lock
+    const std::lock_guard<std::mutex> locker(this->endpointMutex);
+    return this->captureEndpoint;
+}
+
 bool Proxy::openSockets([[maybe_unused]] Reactor::Reactor &reactor)
 {
     // frontend and backend must open and bind
@@ -295,6 +303,9 @@ bool Proxy::openSockets([[maybe_unused]] Reactor::Reactor &reactor)
         const std::lock_guard<std::mutex> locker(this->endpointMutex);
         this->frontendEndpoint = this->frontendSocket.getLastEndpoint();
         this->backendEndpoint = this->backendSocket.getLastEndpoint();
+        this->captureEndpoint = this->proxyConfiguration.captureEndpoint.empty()
+                                    ? std::string()
+                                    : this->captureSocket.getLastEndpoint();
     }
 
     // sockets opened successfully
@@ -320,6 +331,7 @@ void Proxy::closeSockets()
     const std::lock_guard<std::mutex> locker(this->endpointMutex);
     this->frontendEndpoint.clear();
     this->backendEndpoint.clear();
+    this->captureEndpoint.clear();
 }
 
 void Proxy::runLoop([[maybe_unused]] Reactor::Reactor &reactor)

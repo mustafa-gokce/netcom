@@ -142,6 +142,11 @@ public:
      */
     [[nodiscard]] std::string getBackendEndpoint() const;
 
+    /*
+     * Get the bound endpoint of the capture with the port of the system, empty before the start and without a capture.
+     */
+    [[nodiscard]] std::string getCaptureEndpoint() const;
+
 protected:
     /*
      * Open and bind the frontend, backend, capture and control sockets in the thread of the proxy.
@@ -186,6 +191,7 @@ private:
     mutable std::mutex endpointMutex;            // lock of the bound endpoints
     std::string frontendEndpoint;                // bound endpoint of the frontend
     std::string backendEndpoint;                 // bound endpoint of the backend
+    std::string captureEndpoint;                 // bound endpoint of the capture, empty without one
     std::atomic<bool> paused;                    // proxy is paused
 };
 
