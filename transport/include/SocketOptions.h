@@ -22,6 +22,8 @@ namespace netcom::SocketOptions {
  * The messages in the buffers of the connection are lost with it.
  * libzmq 4.3.5 aborts the reader if it reads on before a message arrives on its next connection.
  * A path that blocks instead of dropping turns the heartbeats off and the TCP keepalive on.
+ * NOTE: libzmq 4.3.5 aborts the process when a socket is closed between two attempts at a SOCKS proxy that fails.
+ * Socket sets a multicast or a draft option only when it differs from its default.
  */
 struct SocketOptions
 {
@@ -43,6 +45,10 @@ struct SocketOptions
     std::vector<uint8_t> xpubWelcomeMessage; // message sent to every new connection, empty for none
     bool conflate = false;                   // keep only the newest one-frame message of a peer
     bool invertMatching = false;             // deliver the messages that match no subscription
+    bool xpubManualLastValue
+        = false; // manual XPUB that sends the next message to the last subscriber, draft API
+    bool onlyFirstSubscribe = false;     // read only a first frame as a subscription, draft API
+    bool xsubVerboseUnsubscribe = false; // pass every cancel of an XSUB upstream, draft API
 
     std::chrono::milliseconds heartbeatPeriod
         = Settings::HEARTBEAT_PERIOD_MSEC; // period of the ZMTP heartbeats, zero for none
@@ -76,7 +82,42 @@ struct SocketOptions
     std::string plainUserName;              // user name of a PLAIN client
     std::string plainPassword;              // password of a PLAIN client, never logged
     std::string zapDomain;                  // ZAP domain of a server socket, empty for none
+
+    int multicastHops = Settings::MULTICAST_HOPS; // TTL of a multicast datagram, 1 stays on its link
+    bool multicastLoop
+        = Settings::MULTICAST_LOOP; // datagrams of udp reach this host, draft API, NORM always loops
+    int rate = Settings::MULTICAST_RATE; // kilobits per second of pgm, epgm and fixed NORM, ZMQ_RATE
+    int recoveryInterval
+        = Settings::MULTICAST_RECOVERY_INTERVAL_MSEC; // PGM window that repairs a NAK, ZMQ_RECOVERY_IVL
+    int multicastMaximumTpdu
+        = Settings::MULTICAST_MAXIMUM_TPDU; // largest PGM packet, ZMQ_MULTICAST_MAXTPDU
+
+    int typeOfService = Settings::TYPE_OF_SERVICE; // IP type of service byte of the packets, ZMQ_TOS
+    std::string bindToDevice;                      // device of the connections, empty for any
+    int priority = Settings::SOCKET_PRIORITY;      // SO_PRIORITY of the connections, draft API
+
+    int useFd = Definitions::NO_FILE_DESCRIPTOR; // listening descriptor that a bind adopts, ZMQ_USE_FD
+    int backlog = Settings::LISTEN_BACKLOG;      // connections that wait for an accept, ZMQ_BACKLOG
+    std::string socksProxy;    // HOST:PORT of a SOCKS5 proxy of the connects, ZMQ_SOCKS_PROXY
+    std::string socksUserName; // user name of RFC 1929 for the proxy, draft API
+    std::string socksPassword; // password of RFC 1929 for the proxy, draft API, never logged
+
+    int routerNotify = 0;                   // ZMQ_NOTIFY_* mask of a ROUTER, draft API
+    int reconnectStop = 0;                  // ZMQ_RECONNECT_STOP_* mask, draft API
+    std::vector<uint8_t> helloMessage;      // sent on every new connection, draft API
+    std::vector<uint8_t> disconnectMessage; // read when an accepted peer leaves, draft API
+    std::vector<uint8_t> hiccupMessage;     // read when a connected peer is lost, draft API
 };
+
+/*
+ * Apply the options of the draft API of libzmq to the handle of an open socket.
+ * A draft API build sets every draft option that differs from its default, the log names the field that fails.
+ * A stable build refuses a draft option that differs from its default, it can not set it.
+ * Get OPENED when every option applied, OPTION_FAILED with a warning otherwise.
+ */
+[[nodiscard]] Definitions::SocketStatusType applyDraftOptions(void *socketHandle,
+                                                              const std::string &socketName,
+                                                              const SocketOptions &socketOptions);
 
 } // namespace netcom::SocketOptions
 
