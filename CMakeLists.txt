@@ -948,6 +948,7 @@ if (NETCOM_BUILD_TESTS)
         target_sources(${PROJECT_NAME}_test PRIVATE
             tests/test_DraftApi.cpp
             tests/test_DraftMulticast.cpp
+            tests/test_DraftDgram.cpp
         )
     endif()
 endif()
