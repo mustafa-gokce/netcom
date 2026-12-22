@@ -918,6 +918,13 @@ if (NETCOM_BUILD_TESTS)
         ${PROJECT_NAME}_sqlite_lib
         Catch2::Catch2
     )
+
+    # the draft API tests are built only in the draft API build
+    if (LET_USE_DRAFT_API)
+        target_sources(${PROJECT_NAME}_test PRIVATE
+            tests/test_DraftApi.cpp
+        )
+    endif()
 endif()
 
 # copy the golden files of the tests next to the test executable
