@@ -732,6 +732,11 @@ if (NETCOM_BUILD_BINARIES AND NETCOM_HAVE_NORM)
     add_example(46_norm_feed ${PROJECT_NAME}_transport_lib)
 endif()
 
+# create the WebSocket example executable in the WebSocket and TLS test builds only
+if (NETCOM_BUILD_BINARIES AND NETCOM_HAVE_WS)
+    add_example(47_websocket ${PROJECT_NAME}_transport_lib)
+endif()
+
 # function to create a program executable from apps/FOLDER/programs/netcom_NAME.cpp and extra libraries
 function(add_program NAME FOLDER)
     # create the executable of the program
