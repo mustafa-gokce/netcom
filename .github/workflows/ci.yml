@@ -704,6 +704,67 @@ jobs:
           path: build-coverage/coverage/
           if-no-files-found: ignore
 
+  load:
+    name: load (${{ matrix.study }})
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        study: [ledger, arena, jobq, fleet]
+    env:
+      CC: gcc
+      CXX: g++
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Find the study
+        id: study
+        run: |
+          if [ -d "apps/${{ matrix.study }}" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skipped: apps/${{ matrix.study }} does not exist yet"
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install tools
+        if: steps.study.outputs.present == 'true'
+        run: sudo apt-get update && sudo apt-get install -y ninja-build ccache
+      - name: Key the compiler cache by the dependency pins
+        id: dependencies
+        if: steps.study.outputs.present == 'true'
+        run: |
+          echo "CCACHE_DIR=$GITHUB_WORKSPACE/.ccache" >> "$GITHUB_ENV"
+          echo "pins=$(git ls-tree HEAD dep/ | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - name: Restore the compiler cache
+        if: steps.study.outputs.present == 'true'
+        uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: ccache-load-${{ steps.dependencies.outputs.pins }}
+      - name: Build Release
+        if: steps.study.outputs.present == 'true'
+        run: |
+          cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-release
+      - name: Load run at the full size
+        if: steps.study.outputs.present == 'true'
+        run: tools/run_load_test.sh ${{ matrix.study }} --size full --build-dir build-release
+      - name: Soak run with the resident memory sampled
+        if: steps.study.outputs.present == 'true' && (matrix.study == 'jobq' || matrix.study == 'fleet')
+        run: tools/run_load_test.sh ${{ matrix.study }} --size soak --build-dir build-release
+      - name: Archive the load reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: netcom-load-${{ matrix.study }}-${{ github.run_number }}
+          path: build-release/load_*.txt
+          if-no-files-found: ignore
+
   history:
     name: history (${{ matrix.platform }}, ${{ matrix.tag }})
     if: github.event_name == 'workflow_dispatch' && inputs.history-tags != ''
