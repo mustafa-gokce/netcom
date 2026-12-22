@@ -960,6 +960,7 @@ if (NETCOM_BUILD_TESTS)
             tests/test_DraftApi.cpp
             tests/test_DraftMulticast.cpp
             tests/test_DraftDgram.cpp
+            tests/test_LanFeed.cpp
         )
     endif()
 endif()
