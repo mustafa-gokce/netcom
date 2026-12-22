@@ -453,6 +453,7 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
         apps/jobq/include/JobqMessages.h apps/jobq/src/JobqMessages.cpp
         apps/jobq/include/JobTable.h apps/jobq/src/JobTable.cpp
         apps/jobq/include/BrokerJournal.h apps/jobq/src/BrokerJournal.cpp
+        apps/jobq/include/BrokerSecurity.h apps/jobq/src/BrokerSecurity.cpp
         apps/jobq/include/BrokerPair.h apps/jobq/src/BrokerPair.cpp
     )
     target_link_libraries(${PROJECT_NAME}_jobq_lib PRIVATE
