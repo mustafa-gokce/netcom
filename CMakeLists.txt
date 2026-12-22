@@ -875,6 +875,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_SnapshotBuilder.cpp
         tests/test_Room.cpp
         tests/test_RoomServer.cpp
+        tests/test_ArenaView.cpp
     )
     target_compile_definitions(${PROJECT_NAME}_test PRIVATE
         NETCOM_TEST_EXPECTED_DRAFT=$<BOOL:${LET_USE_DRAFT_API}>
