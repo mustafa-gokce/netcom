@@ -512,6 +512,7 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
         apps/fleet/include/LegacyGateway.h apps/fleet/src/LegacyGateway.cpp
         apps/fleet/include/FleetSecurity.h apps/fleet/src/FleetSecurity.cpp
         apps/fleet/include/RolloutPlan.h apps/fleet/src/RolloutPlan.cpp
+        apps/fleet/include/RolloutServer.h apps/fleet/src/RolloutServer.cpp
     )
     target_link_libraries(${PROJECT_NAME}_fleet_lib PRIVATE
         ${PROJECT_NAME}_settings
