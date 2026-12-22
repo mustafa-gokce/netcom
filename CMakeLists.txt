@@ -356,6 +356,7 @@ if (LET_USE_DRAFT_API)
         transport/src/SocketOptionsDraft.cpp
     )
 else()
+    target_sources(${PROJECT_NAME}_transport_lib PRIVATE transport/src/SocketOptionsStable.cpp)
 endif()
 
 # create security library
