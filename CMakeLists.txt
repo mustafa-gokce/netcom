@@ -182,6 +182,23 @@ if (NETCOM_HAVE_WS)
     set(WITH_NSS OFF)
 endif()
 
+# build libzmq with the secure WebSocket transport of the TLS test build, libzmq leaves it out when GnuTLS is missing
+if (NETCOM_HAVE_WSS)
+    set(WITH_TLS ON)
+endif()
+
+# write the throw-away certificates of the wss tests and of example 48 into the build directory of the TLS test build
+if (NETCOM_HAVE_WSS)
+    set(NETCOM_TEST_CERT_DIRECTORY ${PROJECT_BINARY_DIR}/test-certs)
+    execute_process(
+        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tools/make_test_certs.sh --out-dir ${NETCOM_TEST_CERT_DIRECTORY}
+        RESULT_VARIABLE NETCOM_TEST_CERT_RESULT
+    )
+    if (NOT NETCOM_TEST_CERT_RESULT EQUAL 0)
+        message(FATAL_ERROR "tools/make_test_certs.sh failed, the TLS test build needs openssl")
+    endif()
+endif()
+
 # build libzmq with the OpenPGM that tools/build_openpgm.sh installed into the build directory of the PGM test build
 if (NETCOM_HAVE_PGM)
     set(OPENPGM_PREFIX ${PROJECT_BINARY_DIR}/openpgm)
