@@ -605,6 +605,9 @@ if (NETCOM_BUILD_BINARIES)
 
     # create job monitor executable
     add_program(jobq_monitor jobq ${PROJECT_NAME}_jobq_lib)
+
+    # create fleet devices simulator executable of the telemetry case study
+    add_program(fleet_devices fleet ${PROJECT_NAME}_fleet_lib)
 endif()
 
 # function to create a fuzz executable from fuzz/fuzz_SOURCE.cpp and extra sources
