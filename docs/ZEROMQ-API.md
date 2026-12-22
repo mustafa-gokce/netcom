@@ -414,7 +414,7 @@ calls of L107 included (`tools/check_api_coverage.py --complete-draft`).
 | `ZMQ_EVENT_HANDSHAKE_SUCCEEDED` | stable | `[ApiMonitor]` | L027 | 19 |
 | `ZMQ_EVENT_LISTENING` | stable | `[ApiMonitor]` | L027 | 19 |
 | `ZMQ_EVENT_MONITOR_STOPPED` | stable | `[ApiMonitor]` | L027 | 19 |
-| `ZMQ_PROTOCOL_ERROR_WS_UNSPECIFIED` | stable | `[ApiMonitor]` | L027 | 19 |
+| `ZMQ_PROTOCOL_ERROR_WS_UNSPECIFIED` | stable | `[ApiMonitor]`, `[TransportWebSocket]` | L027 | 19 |
 | `ZMQ_PROTOCOL_ERROR_ZMTP_CRYPTOGRAPHIC` | stable | `[ApiMonitor]` | L027 | 19 |
 | `ZMQ_PROTOCOL_ERROR_ZMTP_INVALID_METADATA` | stable | `[ApiMonitor]` | L027 | 19 |
 | `ZMQ_PROTOCOL_ERROR_ZMTP_INVALID_SEQUENCE` | stable | `[ApiMonitor]` | L027 | 19 |
