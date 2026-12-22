@@ -968,6 +968,11 @@ if (NETCOM_BUILD_BINARIES)
     add_example(61_msgpack_zbuffer ${PROJECT_NAME}_compression_lib ${PROJECT_NAME}_zlib_lib)
 endif()
 
+# create the msgpack-rpc example executable in every build
+if (NETCOM_BUILD_BINARIES)
+    add_example(62_msgpack_rpc)
+endif()
+
 # create the streaming parser example executable in every build, on Linux it follows the bytes of malloc, realloc and
 # free through the --wrap option of the GNU linker
 if (NETCOM_BUILD_BINARIES)
