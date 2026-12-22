@@ -7,6 +7,8 @@
 
 #include <catch2/catch_all.hpp>
 
+#include "../core/include/Definitions.h"
+#include "../core/include/Utils.h"
 #include "../security/include/Crypto.h"
 
 using namespace netcom;
@@ -18,7 +20,8 @@ public:
      * Crypto test fixture.
      */
     TestCrypto()
-        : sequenceKey(sequenceKeySize, 0)
+        : message({'H', 'i', ' ', 'T', 'h', 'e', 'r', 'e'})
+        , sequenceKey(Definitions::AUTHENTICATION_KEY_SIZE, 0)
     {
         // the tests need libsodium
         REQUIRE(Crypto::initialize());
@@ -27,6 +30,30 @@ public:
         std::iota(this->sequenceKey.begin(), this->sequenceKey.end(), static_cast<uint8_t>(0));
     }
     ~TestCrypto() = default;
+
+    /*
+     * Get the bytes of a text.
+     */
+    [[nodiscard]] static std::vector<uint8_t> getBytes(const std::string &text)
+    {
+        // expose the characters as bytes
+        return std::vector<uint8_t>(text.begin(), text.end());
+    }
+
+    /*
+     * Get the upper case hex text of bytes without separators.
+     */
+    [[nodiscard]] static std::string getHex(const std::vector<uint8_t> &bytes)
+    {
+        // every byte gives two digits
+        std::string bytesAsHexText;
+        std::for_each(bytes.cbegin(), bytes.cend(), [&bytesAsHexText](const uint8_t byte) {
+            bytesAsHexText += Utils::getHexText(byte, 2);
+        });
+
+        // expose the text
+        return bytesAsHexText;
+    }
 
     /*
      * Get the hash of a password, computed once because hashing is slow on purpose.
@@ -52,8 +79,8 @@ public:
 
 protected:
     static constexpr size_t hashBufferSize = 128; // size of the buffer of a password hash text
-    static constexpr size_t sequenceKeySize = 32; // size of the key whose bytes count from 0
 
+    std::vector<uint8_t> message;     // data of RFC 4231 test case 1
     std::vector<uint8_t> sequenceKey; // key whose bytes count from 0
 };
 
@@ -214,4 +241,232 @@ TEST_CASE_METHOD(TestCrypto, "Equal compares whole sequences", "[Crypto][testEqu
         changedBytes.at(index) ^= 0x80;
         REQUIRE_FALSE(Crypto::getEqual(bytes, changedBytes));
     }
+}
+
+TEST_CASE_METHOD(TestCrypto, "Hash matches the BLAKE2b vectors", "[Crypto][testHashVectors]")
+{
+    // hash of no bytes with and without a data pointer
+    std::vector<uint8_t> hash;
+    REQUIRE(Crypto::getHash(nullptr, 0, hash));
+    REQUIRE(getHex(hash) == "0E5751C026E543B2E8AB2EB06099DAA1D1E5DF47778F7787FAAB45CDF12FE3A8");
+    const std::vector<uint8_t> empty;
+    REQUIRE(Crypto::getHash(empty.data(), empty.size(), hash));
+    REQUIRE(getHex(hash) == "0E5751C026E543B2E8AB2EB06099DAA1D1E5DF47778F7787FAAB45CDF12FE3A8");
+
+    // hash of "abc"
+    const std::vector<uint8_t> abc = getBytes("abc");
+    REQUIRE(Crypto::getHash(abc.data(), abc.size(), hash));
+    REQUIRE(hash.size() == Definitions::HASH_SIZE);
+    REQUIRE(getHex(hash) == "BDDD813C634239723171EF3FEE98579B94964E3BB1CB3E427262C8C068D52319");
+}
+
+TEST_CASE_METHOD(TestCrypto, "Hash changes with every bit", "[Crypto][testHashBitFlips]")
+{
+    // hash 64 bytes that count from 0
+    std::vector<uint8_t> bytes(64);
+    std::iota(bytes.begin(), bytes.end(), static_cast<uint8_t>(0));
+    std::vector<uint8_t> hash;
+    REQUIRE(Crypto::getHash(bytes.data(), bytes.size(), hash));
+
+    // hashing again gives the same hash
+    std::vector<uint8_t> secondHash;
+    REQUIRE(Crypto::getHash(bytes.data(), bytes.size(), secondHash));
+    REQUIRE((secondHash == hash));
+
+    // a flipped bit in every byte gives another hash
+    for (size_t index = 0; index < bytes.size(); ++index) {
+        CAPTURE(index);
+        std::vector<uint8_t> changedBytes = bytes;
+        changedBytes.at(index) ^= 0x10;
+        std::vector<uint8_t> changedHash;
+        REQUIRE(Crypto::getHash(changedBytes.data(), changedBytes.size(), changedHash));
+        REQUIRE_FALSE((changedHash == hash));
+    }
+
+    // one byte less and one byte more give other hashes
+    std::vector<uint8_t> shortHash;
+    REQUIRE(Crypto::getHash(bytes.data(), bytes.size() - 1, shortHash));
+    REQUIRE_FALSE((shortHash == hash));
+    std::vector<uint8_t> moreBytes = bytes;
+    moreBytes.push_back(0);
+    std::vector<uint8_t> longHash;
+    REQUIRE(Crypto::getHash(moreBytes.data(), moreBytes.size(), longHash));
+    REQUIRE_FALSE((longHash == hash));
+}
+
+TEST_CASE_METHOD(TestCrypto, "Hash handles large input", "[Crypto][testHashLarge]")
+{
+    // one mebibyte hashed at once equals the hash of the same bytes again
+    const std::vector<uint8_t> bytes(1024 * 1024, 0xA5);
+    std::vector<uint8_t> first;
+    std::vector<uint8_t> second;
+    REQUIRE(Crypto::getHash(bytes.data(), bytes.size(), first));
+    REQUIRE(Crypto::getHash(bytes.data(), bytes.size(), second));
+    REQUIRE((first == second));
+    REQUIRE(first.size() == Definitions::HASH_SIZE);
+}
+
+TEST_CASE_METHOD(TestCrypto, "Hash refuses missing bytes", "[Crypto][testHashRefusals]")
+{
+    // announced bytes without a pointer
+    std::vector<uint8_t> hash = {1, 2, 3};
+    REQUIRE_FALSE(Crypto::getHash(nullptr, 10, hash));
+
+    // the output stays as it was
+    REQUIRE(hash == std::vector<uint8_t>({1, 2, 3}));
+}
+
+TEST_CASE_METHOD(TestCrypto,
+                 "Authenticator matches the HMAC-SHA-512-256 vectors",
+                 "[Crypto][testAuthenticatorVectors]")
+{
+    // RFC 4231 test case 1 (HMAC pads its key of 20 bytes of 0x0B with zeros like this key)
+    static constexpr size_t testKeySize = 20;
+    std::vector<uint8_t> key(testKeySize, 0x0B);
+    key.resize(Definitions::AUTHENTICATION_KEY_SIZE, 0);
+    std::vector<uint8_t> authenticator;
+    REQUIRE(Crypto::getAuthenticator(message.data(), message.size(), key, authenticator));
+    REQUIRE(authenticator.size() == Definitions::AUTHENTICATOR_SIZE);
+    REQUIRE(getHex(authenticator)
+            == "87AA7CDEA5EF619D4FF0B4241A1D6CB02379F4E2CE4EC2787AD0B30545E17CDE");
+
+    // authenticator of no bytes under the key 0 to 31
+    REQUIRE(Crypto::getAuthenticator(nullptr, 0, sequenceKey, authenticator));
+    REQUIRE(getHex(authenticator)
+            == "B04A70F45E9529968060F0026344D5F4DA59F1C3CE228245F6BB088D7B8AA9FC");
+}
+
+TEST_CASE_METHOD(TestCrypto,
+                 "Authenticator verifies and refuses every changed bit",
+                 "[Crypto][testAuthenticatorBitFlips]")
+{
+    // authenticate the message
+    std::vector<uint8_t> authenticator;
+    REQUIRE(Crypto::getAuthenticator(message.data(), message.size(), sequenceKey, authenticator));
+    REQUIRE(
+        Crypto::getAuthenticatorValid(message.data(), message.size(), sequenceKey, authenticator));
+
+    // every bit of the authenticator matters
+    for (size_t index = 0; index < authenticator.size(); ++index) {
+        for (uint8_t bit = 1; bit != 0; bit = static_cast<uint8_t>(bit << 1)) {
+            CAPTURE(index, bit);
+            std::vector<uint8_t> changedAuthenticator = authenticator;
+            changedAuthenticator.at(index) ^= bit;
+            REQUIRE_FALSE(Crypto::getAuthenticatorValid(message.data(),
+                                                        message.size(),
+                                                        sequenceKey,
+                                                        changedAuthenticator));
+        }
+    }
+
+    // a bit of every byte of the data matters
+    for (size_t index = 0; index < message.size(); ++index) {
+        CAPTURE(index);
+        std::vector<uint8_t> changedMessage = message;
+        changedMessage.at(index) ^= 0x01;
+        REQUIRE_FALSE(Crypto::getAuthenticatorValid(changedMessage.data(),
+                                                    changedMessage.size(),
+                                                    sequenceKey,
+                                                    authenticator));
+    }
+
+    // a bit of every byte of the key matters
+    for (size_t index = 0; index < sequenceKey.size(); ++index) {
+        CAPTURE(index);
+        std::vector<uint8_t> changedKey = sequenceKey;
+        changedKey.at(index) ^= 0x01;
+        REQUIRE_FALSE(Crypto::getAuthenticatorValid(message.data(),
+                                                    message.size(),
+                                                    changedKey,
+                                                    authenticator));
+    }
+
+    // a shorter and a longer data
+    REQUIRE_FALSE(Crypto::getAuthenticatorValid(message.data(),
+                                                message.size() - 1,
+                                                sequenceKey,
+                                                authenticator));
+    std::vector<uint8_t> longMessage = message;
+    longMessage.push_back(0);
+    REQUIRE_FALSE(Crypto::getAuthenticatorValid(longMessage.data(),
+                                                longMessage.size(),
+                                                sequenceKey,
+                                                authenticator));
+}
+
+TEST_CASE_METHOD(TestCrypto,
+                 "Authenticator refuses keys and sizes",
+                 "[Crypto][testAuthenticatorRefusals]")
+{
+    // keys of the wrong size make no authenticator (the output stays as it was)
+    std::vector<uint8_t> authenticator = {4, 5, 6};
+    const std::vector<size_t> keySizes = {0, 1, 31, 33, 64};
+    std::for_each(keySizes.cbegin(), keySizes.cend(), [this, &authenticator](const size_t keySize) {
+        CAPTURE(keySize);
+        const std::vector<uint8_t> key(keySize, 0x42);
+        REQUIRE_FALSE(Crypto::getAuthenticator(message.data(), message.size(), key, authenticator));
+    });
+    REQUIRE(authenticator == std::vector<uint8_t>({4, 5, 6}));
+
+    // announced bytes without a pointer
+    REQUIRE_FALSE(Crypto::getAuthenticator(nullptr, 5, sequenceKey, authenticator));
+
+    // verification refuses keys and authenticators of the wrong size
+    std::vector<uint8_t> goodAuthenticator;
+    REQUIRE(
+        Crypto::getAuthenticator(message.data(), message.size(), sequenceKey, goodAuthenticator));
+    std::for_each(keySizes.cbegin(),
+                  keySizes.cend(),
+                  [this, &goodAuthenticator](const size_t keySize) {
+                      CAPTURE(keySize);
+                      const std::vector<uint8_t> key(keySize, 0x42);
+                      REQUIRE_FALSE(Crypto::getAuthenticatorValid(message.data(),
+                                                                  message.size(),
+                                                                  key,
+                                                                  goodAuthenticator));
+                  });
+    REQUIRE_FALSE(Crypto::getAuthenticatorValid(message.data(),
+                                                message.size(),
+                                                sequenceKey,
+                                                std::vector<uint8_t>()));
+    REQUIRE_FALSE(Crypto::getAuthenticatorValid(message.data(),
+                                                message.size(),
+                                                sequenceKey,
+                                                std::vector<uint8_t>(goodAuthenticator.begin(),
+                                                                     goodAuthenticator.end() - 1)));
+    std::vector<uint8_t> longAuthenticator = goodAuthenticator;
+    longAuthenticator.push_back(0);
+    REQUIRE_FALSE(Crypto::getAuthenticatorValid(message.data(),
+                                                message.size(),
+                                                sequenceKey,
+                                                longAuthenticator));
+    REQUIRE_FALSE(Crypto::getAuthenticatorValid(nullptr, 5, sequenceKey, goodAuthenticator));
+}
+
+TEST_CASE_METHOD(TestCrypto,
+                 "Sender and receiver agree on an authenticator under a shared key",
+                 "[Crypto][testSharedKey]")
+{
+    // both sides hold the same random key
+    const std::vector<uint8_t> sharedKey = Crypto::getRandomBytes(
+        Definitions::AUTHENTICATION_KEY_SIZE);
+    const std::vector<uint8_t> anotherKey = Crypto::getRandomBytes(
+        Definitions::AUTHENTICATION_KEY_SIZE);
+    REQUIRE(sharedKey.size() == Definitions::AUTHENTICATION_KEY_SIZE);
+    REQUIRE(anotherKey.size() == Definitions::AUTHENTICATION_KEY_SIZE);
+
+    // the sender authenticates a record
+    const std::vector<uint8_t> record = getBytes("transfer 100 to account 7");
+    std::vector<uint8_t> authenticator;
+    REQUIRE(Crypto::getAuthenticator(record.data(), record.size(), sharedKey, authenticator));
+
+    // the receiver accepts it under the shared key and refuses it under another key
+    REQUIRE(Crypto::getAuthenticatorValid(record.data(), record.size(), sharedKey, authenticator));
+    REQUIRE_FALSE(
+        Crypto::getAuthenticatorValid(record.data(), record.size(), anotherKey, authenticator));
+
+    // the receiver refuses an altered record
+    const std::vector<uint8_t> altered = getBytes("transfer 900 to account 7");
+    REQUIRE_FALSE(
+        Crypto::getAuthenticatorValid(altered.data(), altered.size(), sharedKey, authenticator));
 }
