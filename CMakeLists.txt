@@ -724,6 +724,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_main.cpp
         tests/TestSupport.h tests/TestSupport.cpp
         tests/MockClock.h
+        tests/MockPlayer.h
         tests/test_Capability.cpp
         tests/test_Settings.cpp
         tests/test_Definitions.cpp
