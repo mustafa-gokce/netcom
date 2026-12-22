@@ -457,6 +457,7 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
         apps/jobq/include/BrokerSecurity.h apps/jobq/src/BrokerSecurity.cpp
         apps/jobq/include/BrokerStatistics.h apps/jobq/src/BrokerStatistics.cpp
         apps/jobq/include/BrokerPair.h apps/jobq/src/BrokerPair.cpp
+        apps/jobq/include/Broker.h apps/jobq/src/Broker.cpp
         apps/jobq/include/Worker.h apps/jobq/src/Worker.cpp
         apps/jobq/include/JobClientHandler.h apps/jobq/src/JobClientHandler.cpp
         apps/jobq/include/JobClient.h apps/jobq/src/JobClient.cpp
