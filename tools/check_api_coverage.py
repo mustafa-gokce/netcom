@@ -1,6 +1,7 @@
 """Check that every stable API item of docs/ZEROMQ-API.md and docs/MESSAGEPACK-API.md has a test that exists.
 
     python3 tools/check_api_coverage.py [--source-directory DIRECTORY] [--complete] [--no-symbols]
+    python3 tools/check_api_coverage.py [--source-directory DIRECTORY] [--complete-draft] [--complete-msgpack]
     python3 tools/check_api_coverage.py --list-stable [--source-directory DIRECTORY]
     python3 tools/check_api_coverage.py --self-test
 
@@ -30,10 +31,18 @@ The checks, one failure line each, exit code 1 when there is one:
   - the last component of every item name occurs in the code (comments left out) of the test files that carry the
     tag, or of the example file, so a tag cannot stand for a test that never uses the item (--no-symbols leaves it out)
   - a draft row has a tag that is on a TEST_CASE of tests/test_DraftApi.cpp (the file builds with LET_USE_DRAFT_API)
+    or of another draft test file tests/test_Draft*.cpp (from L111; the draft test files build in the draft API
+    build and in the transport test builds that turn the draft API on)
   - --complete (from v1.0.0, L057): every stable function, type, constant, macro and errno value of
     dep/libzmq/include/zmq.h, and every public class, enum, alias, function, constant, literal and sockopt option of
     dep/cppzmq/zmq.hpp and zmq_addon.hpp has a stable or deprecated row in docs/ZEROMQ-API.md (a row names it as
     written or with the zmq:: prefix, a function with or without its parentheses)
+  - --complete-draft (from L111): every name that zmq.h declares only with ZMQ_BUILD_DRAFT_API has a draft row in
+    docs/ZEROMQ-API.md
+  - --complete-msgpack (from L111): every public adaptor header of dep/msgpack-c/include/msgpack/v1/adaptor (the headers
+    outside detail/ that are no *_decl.hpp) is named by its path in the item of a row of docs/MESSAGEPACK-API.md, and
+    every macro of the families MSGPACK_DEFINE, MSGPACK_BASE, MSGPACK_NVP and MSGPACK_ADD_ENUM and every configuration
+    macro of MSGPACK_CONFIGURATION_MACROS has a row
 The stable names are those a build of GCC in C++17 on Linux without ZMQ_BUILD_DRAFT_API compiles: the conditions of
 the headers are evaluated as its preprocessor does, so a sockopt option behind a draft constant is no stable name.
 --list-stable prints them.
@@ -50,6 +59,18 @@ from collections import namedtuple
 ZEROMQ_DOCUMENT = 'docs/ZEROMQ-API.md'
 MESSAGEPACK_DOCUMENT = 'docs/MESSAGEPACK-API.md'
 DRAFT_TEST_FILE = 'tests/test_DraftApi.cpp'
+
+# every draft test file, test_DraftApi.cpp among them: the prefix rule of the draft rows
+DRAFT_TEST_PATTERN = re.compile(r'^tests/test_Draft\w*\.cpp$')
+
+# the adaptor headers and the macros that --complete-msgpack compares with the rows of docs/MESSAGEPACK-API.md
+MSGPACK_INCLUDE_DIRECTORY = 'dep/msgpack-c/include'
+MSGPACK_ADAPTOR_DIRECTORY = 'msgpack/v1/adaptor'
+MSGPACK_ADAPTOR_PATTERN = re.compile(r'msgpack/v1/adaptor/[\w/]+\.hpp')
+MSGPACK_MACRO_PATTERN = re.compile(r'^\s*#\s*define\s+(MSGPACK_(?:DEFINE|BASE|NVP|ADD_ENUM)\w*)', re.MULTILINE)
+MSGPACK_INTERNAL_MACRO_PATTERN = re.compile(r'_(?:HPP|IMPL|EACH_PROC)$')
+MSGPACK_CONFIGURATION_MACROS = ('MSGPACK_NO_BOOST', 'MSGPACK_DEFAULT_API_VERSION', 'MSGPACK_USE_STD_VARIANT_ADAPTOR',
+                                'MSGPACK_ENDIAN_LITTLE_BYTE', 'MSGPACK_ENDIAN_BIG_BYTE')
 
 # the headers whose stable names --complete compares with the rows
 LIBZMQ_HEADER = 'dep/libzmq/include/zmq.h'
@@ -249,6 +270,18 @@ def uses_symbol(code, symbol):
     return re.search(r'(?<![\w])%s(?![\w])' % re.escape(symbol), code) is not None
 
 
+def get_draft_tags(test_files, tag):
+    """Return (tags, code) of the draft test files tests/test_Draft*.cpp that carry the tag, of every draft test file
+    for the tag None, the tags of every draft test file without code when none carries the tag, None without any."""
+    entries = [entry for path, entry in sorted(test_files.items()) if DRAFT_TEST_PATTERN.match(path)]
+    if not entries:
+        return None
+    carriers = [entry for entry in entries if tag is None or tag in entry[0]]
+    if not carriers:
+        return set().union(*[tags for tags, _ in entries]), ''
+    return set().union(*[tags for tags, _ in carriers]), '\n'.join(code for _, code in carriers)
+
+
 def check_rows(source_directory, rows, allow_example_references, check_symbols):
     """Return the failures of the rows of one document against the tests and the examples."""
     failures = []
@@ -283,14 +316,18 @@ def check_rows(source_directory, rows, allow_example_references, check_symbols):
         holders = []
         if row.status == 'draft':
             tags_of_draft = test_files.get(DRAFT_TEST_FILE)
+            if tags_of_draft is None:
+                tags_of_draft = get_draft_tags(test_files, None)
             if not row.tags:
                 failures.append('%s: draft row %s has no test tag' % (where, label))
             elif tags_of_draft is None:
                 failures.append('%s: draft row %s needs %s, which does not exist' % (where, label, DRAFT_TEST_FILE))
             for tag in row.tags:
+                tags_of_draft = get_draft_tags(test_files, tag)
                 if tags_of_draft is not None and tag not in tags_of_draft[0]:
                     failures.append('%s: draft tag %s of %s is not on a test case of %s' % (
                         where, tag, label, DRAFT_TEST_FILE))
+                    failures[-1] += ' or of another tests/test_Draft*.cpp'
                 elif tags_of_draft is not None:
                     holders.append(tags_of_draft[1])
         else:
@@ -642,6 +679,87 @@ def check_complete(source_directory, rows):
             if name not in covered:
                 failures.append('stable %s %s of %s has no row in %s' % (kind, name, header, ZEROMQ_DOCUMENT))
     return failures
+
+
+def get_draft_names(source_directory):
+    """Return ({name: kind} of the names that zmq.h declares only with ZMQ_BUILD_DRAFT_API, the #if lines that cannot
+    be evaluated), None for the names when the header is missing."""
+    c_text = read_text(os.path.join(source_directory, LIBZMQ_HEADER))
+    if c_text is None:
+        return None, []
+    errors = []
+    stable_names = get_c_names(c_text, dict(BUILD_MACROS), errors)
+    draft_names = get_c_names(c_text, dict(BUILD_MACROS, ZMQ_BUILD_DRAFT_API='1'), errors)
+    return {name: kind for name, kind in draft_names.items() if name not in stable_names}, errors
+
+
+def check_complete_draft(source_directory, rows):
+    """Return the failures of --complete-draft: draft names of zmq.h without a draft row."""
+    draft_names, errors = get_draft_names(source_directory)
+    failures = ['a condition of the headers cannot be evaluated: %s' % error for error in errors]
+    if draft_names is None:
+        return failures + ['%s is missing, --complete-draft needs the pinned submodule' % LIBZMQ_HEADER]
+    covered = set()
+    for row in rows:
+        if row.document == ZEROMQ_DOCUMENT and row.status == 'draft':
+            covered.update(normalize_row_name(name) for name in row.names)
+    for name, kind in sorted(draft_names.items()):
+        if name not in covered:
+            failures.append('draft %s %s of %s has no draft row in %s' % (kind, name, LIBZMQ_HEADER, ZEROMQ_DOCUMENT))
+    return failures
+
+
+def get_msgpack_items(source_directory):
+    """Return (public adaptor headers relative to the include directory, macros of the families), None for both when
+    the adaptor directory of the pinned submodule is missing."""
+    include_directory = os.path.join(source_directory, MSGPACK_INCLUDE_DIRECTORY)
+    adaptor_directory = os.path.join(include_directory, MSGPACK_ADAPTOR_DIRECTORY)
+    if not os.path.isdir(adaptor_directory):
+        return None, None
+    headers = []
+    macros = set(MSGPACK_CONFIGURATION_MACROS)
+    for directory, subdirectories, names in os.walk(include_directory):
+        subdirectories.sort()
+        for name in sorted(names):
+            path = os.path.join(directory, name)
+            relative_path = os.path.relpath(path, include_directory).replace(os.sep, '/')
+            if not name.endswith('.hpp'):
+                continue
+            macros.update(macro for macro in MSGPACK_MACRO_PATTERN.findall(read_text(path) or '')
+                          if MSGPACK_INTERNAL_MACRO_PATTERN.search(macro) is None)
+            inside = relative_path.startswith(MSGPACK_ADAPTOR_DIRECTORY + '/')
+            if inside and '/detail/' not in relative_path and not name.endswith('_decl.hpp'):
+                headers.append(relative_path)
+    return headers, macros
+
+
+def check_complete_msgpack(source_directory, rows):
+    """Return the failures of --complete-msgpack: adaptor headers and macros of msgpack-c without a row."""
+    headers, macros = get_msgpack_items(source_directory)
+    if headers is None:
+        return ['%s/%s is missing, --complete-msgpack needs the pinned submodule' % (MSGPACK_INCLUDE_DIRECTORY,
+                                                                                    MSGPACK_ADAPTOR_DIRECTORY)]
+    covered_headers = set()
+    covered_names = set()
+    for row in rows:
+        if row.document == MESSAGEPACK_DOCUMENT:
+            covered_headers.update(MSGPACK_ADAPTOR_PATTERN.findall(row.items))
+            covered_names.update(row.names)
+    failures = ['adaptor header %s has no row in %s' % (header, MESSAGEPACK_DOCUMENT) for header in headers
+                if header not in covered_headers]
+    failures += ['macro %s has no row in %s' % (macro, MESSAGEPACK_DOCUMENT) for macro in sorted(macros)
+                 if macro not in covered_names]
+    return failures
+
+
+def get_all_rows(source_directory):
+    """Return the rows of both documents, a missing document gives no rows."""
+    rows = []
+    for document in (ZEROMQ_DOCUMENT, MESSAGEPACK_DOCUMENT):
+        text = read_text(os.path.join(source_directory, document))
+        if text is not None:
+            rows += read_rows(document, text)[0]
+    return rows
 
 
 def check(source_directory, complete, check_symbols):
@@ -1065,6 +1183,61 @@ def self_test():
                 'docs/MESSAGEPACK-API.md is missing' == failure for failure in found):
             failures.append('missing files: %r' % found)
 
+    # a draft row may name the tag of any draft test file, its symbol must occur in the file of the tag
+    with tempfile.TemporaryDirectory() as root:
+        make_fixture(root)
+        replace_in_fixture(root, ZEROMQ_DOCUMENT, '| `ZMQ_SERVER` | draft | `[DraftApi]` | L080 | - |\n',
+                           '| `ZMQ_SERVER` | draft | `[DraftApi]` | L080 | - |\n'
+                           '| `ZMQ_RADIO` | draft | `[DraftMulticast]` | L111 | - |\n')
+        _, found = check(root, False, True)
+        if not any('draft tag [DraftMulticast] of ZMQ_RADIO is not on a test case of tests/test_DraftApi.cpp or of '
+                   'another tests/test_Draft*.cpp' in failure for failure in found):
+            failures.append('draft tag of no draft file: %r' % found)
+        path = os.path.join(root, 'tests', 'test_DraftMulticast.cpp')
+        with open(path, 'w', encoding='utf-8') as output:
+            output.write('TEST_CASE("Radio", "[DraftMulticast]")\n{\n    int type = ZMQ_DISH;\n}\n')
+        _, found = check(root, False, True)
+        if found != ['docs/ZEROMQ-API.md:13: ZMQ_RADIO does not occur in the tests or examples of [DraftMulticast]']:
+            failures.append('symbol of a second draft file: %r' % found)
+        replace_in_fixture(root, 'tests/test_DraftMulticast.cpp', 'ZMQ_DISH', 'ZMQ_RADIO')
+        os.remove(os.path.join(root, DRAFT_TEST_FILE))
+        _, found = check(root, False, True)
+        if found != ['docs/ZEROMQ-API.md:12: draft tag [DraftApi] of ZMQ_SERVER is not on a test case of '
+                     'tests/test_DraftApi.cpp or of another tests/test_Draft*.cpp']:
+            failures.append('second draft file alone: %r' % found)
+
+        # --complete-draft lists the draft names of zmq.h without a draft row
+        found = check_complete_draft(root, get_all_rows(root))
+        if found != ['draft %s of dep/libzmq/include/zmq.h has no draft row in docs/ZEROMQ-API.md' % name for name in (
+                'constant ZMQ_ROUTER_NOTIFY', 'function zmq_draft_call', 'type zmq_poller_event_t')]:
+            failures.append('--complete-draft: %r' % found)
+
+        # --complete-msgpack lists the adaptor headers and the macros without a row
+        if check_complete_msgpack(root, get_all_rows(root)) != [
+                'dep/msgpack-c/include/msgpack/v1/adaptor is missing, --complete-msgpack needs the pinned submodule']:
+            failures.append('--complete-msgpack without the submodule')
+        fixture_headers = {'msgpack/v1/adaptor/vector.hpp': '', 'msgpack/v1/adaptor/vector_decl.hpp': '',
+                           'msgpack/v1/adaptor/detail/cpp11_define.hpp': '#define MSGPACK_DEFINE_MAP_IMPL(...)\n',
+                           'msgpack/v1/adaptor/cpp17/byte.hpp': '',
+                           'msgpack/adaptor/define_decl.hpp': '#define MSGPACK_DEFINE(...) x\n'
+                                                              '#define MSGPACK_DEFINE_DECL_HPP\n#  define MSGPACK_NVP(a, b)\n'}
+        for relative_path, header_text in fixture_headers.items():
+            path = os.path.join(root, MSGPACK_INCLUDE_DIRECTORY, relative_path)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, 'w', encoding='utf-8') as output:
+                output.write(header_text)
+        replace_in_fixture(root, MESSAGEPACK_DOCUMENT, '| `msgpack::pack` | stable',
+                           '| `std::vector` (`msgpack/v1/adaptor/vector.hpp`) | deprecated | - | L036 | - |\n'
+                           '| `MSGPACK_NVP(name, value)`, `MSGPACK_NO_BOOST` | deprecated | - | L036 | - |\n'
+                           '| `msgpack::pack` | stable')
+        expected = ['adaptor header msgpack/v1/adaptor/cpp17/byte.hpp has no row in docs/MESSAGEPACK-API.md']
+        expected += ['macro %s has no row in docs/MESSAGEPACK-API.md' % macro for macro in (
+            'MSGPACK_DEFAULT_API_VERSION', 'MSGPACK_DEFINE', 'MSGPACK_ENDIAN_BIG_BYTE', 'MSGPACK_ENDIAN_LITTLE_BYTE',
+            'MSGPACK_USE_STD_VARIANT_ADAPTOR')]
+        found = check_complete_msgpack(root, get_all_rows(root))
+        if found != expected:
+            failures.append('--complete-msgpack: %r' % found)
+
     # notify the user
     for failure in failures:
         print('self-test failed: %s' % failure)
@@ -1081,6 +1254,10 @@ def main():
                         help='root of the repository (default the repository of this tool)')
     parser.add_argument('--complete', action='store_true',
                         help='also fail for a stable item of zmq.h or cppzmq that has no row (from v1.0.0)')
+    parser.add_argument('--complete-draft', action='store_true',
+                        help='also fail for a draft name of zmq.h that has no draft row (from L143)')
+    parser.add_argument('--complete-msgpack', action='store_true',
+                        help='also fail for an adaptor header or a macro of msgpack-c that has no row (from L143)')
     parser.add_argument('--no-symbols', action='store_true',
                         help='do not check that the tests of a tag use the item names')
     parser.add_argument('--list-stable', action='store_true',
@@ -1102,6 +1279,10 @@ def main():
             print('a condition of the headers cannot be evaluated: %s' % error)
         return 1 if errors else 0
     lines, failures = check(source_directory, arguments.complete, not arguments.no_symbols)
+    if arguments.complete_draft:
+        failures += check_complete_draft(source_directory, get_all_rows(source_directory))
+    if arguments.complete_msgpack:
+        failures += check_complete_msgpack(source_directory, get_all_rows(source_directory))
 
     # notify the user
     for line in lines:
