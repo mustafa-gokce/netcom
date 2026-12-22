@@ -459,3 +459,13 @@ netcom's own `RpcMessage` speaks msgpack-rpc (github.com/msgpack-rpc/msgpack-rpc
 | `RpcMessage::getErrorBytes` (a status of netcom as `[status, text]`) | stable | `[RpcMessage]` | L140 | 62 |
 | `RpcMessage::RpcStreamReader` (whole messages from a TCP byte stream, a refusal ends the stream) | stable | `[RpcStreamReader]` | L140 | 62 |
 | `MessageWriter::writeObject` (a decoded object written whole within the limits) | stable | `[writeObject]` | L140 | - |
+
+## MessagePack in production
+
+Constructed samples of the shapes that production systems put into MessagePack, written by `tools/msgpack_reference.py --production` into `tests/test_data/production/` from the documented layouts and never captured from a running system (L142): a Fluentd Forward message with EventTime (extension 0), a SignalR invocation, Tarantool tuples with a decimal (extension 1) and a UUID (extension 2) and a Salt job. `tests/test_ProductionSamples.cpp` puts netcom on the three choices of the specification for an unknown extension type, see `docs/PROTOCOL.md` section 2.3.
+
+| Item | Status | Test tag | Lecture | Example |
+|------|--------|----------|---------|---------|
+| unknown extension type rejected by a typed reader (the fleet decoder, the money of the ledger) | stable | `[ProductionSamples]` | L142 | - |
+| unknown extension type kept as opaque type and bytes (`MessageReader`, `MessageInspector`) | stable | `[ProductionSamples]` | L142 | - |
+| unknown extension type forwarded untouched in the body of an envelope | stable | `[ProductionSamples]` | L142 | - |
