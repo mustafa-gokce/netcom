@@ -611,6 +611,12 @@ if (NETCOM_BUILD_BINARIES)
     add_example(41_zero_copy_decode)
 endif()
 
+# create draft API example executable, only in the draft API build
+if (NETCOM_BUILD_BINARIES AND LET_USE_DRAFT_API)
+    # create RADIO and DISH example executable with the arena library
+    add_example(42_draft_radio_dish ${PROJECT_NAME}_arena_lib)
+endif()
+
 # function to create a program executable from apps/FOLDER/programs/netcom_NAME.cpp and extra libraries
 function(add_program NAME FOLDER)
     # create the executable of the program
