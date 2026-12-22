@@ -6,7 +6,7 @@
 # Measure the line coverage of the library with Clang source-based coverage and check it against the floors.
 #
 # The coverage flags reach CMake from outside through CMAKE_CXX_FLAGS, CXX selects the Clang compiler.
-# The tests, every example and every end to end script (called with the build
+# The tests, every example and every end to end script (tests/e2e/<study>_<scenario>_test.sh, called with the build
 # directory) run with a profile file per process, llvm-profdata merges them and llvm-cov reports the own sources
 # without dep/, tests/, fuzz/ and examples/. The HTML report lands in the coverage directory of the build.
 # The floors are the rows of the "Coverage floors" table in docs/OVERVIEW.md, written as | core | 90 % |; each library
