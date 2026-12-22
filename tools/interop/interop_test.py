@@ -20,6 +20,9 @@ and writes the same bytes:
                         layouts and before 1970, an unknown extension type, non-ASCII strings
     python surprises    tuple becomes list, float 32 becomes float 64, strict_map_key, the decoder limits, duplicate
                         map keys and integers above 64 bits; each case passes when Python behaves as described
+    python features     the options that a Python peer of netcom needs: timestamp= and datetime=True, use_single_float,
+                        object_pairs_hook, default=, and the header routing of Unpacker with read_array_header,
+                        read_map_header and skip
     journal             files of netcom_example_29_message_journal read by pip msgpack and binascii.crc32, and files of
                         pip msgpack read and continued by the example, a torn tail included
     zeromq REQ/REP      a pyzmq REQ socket asks the ControlServer of netcom_example_33_heartbeat_control
@@ -31,6 +34,7 @@ failed, 1 when one did or the pip packages are missing.
 
 import argparse
 import binascii
+import datetime
 import math
 import os
 import queue
@@ -72,6 +76,9 @@ TORN_SIZE = 7
 STATISTICS_COMMAND = 2
 UNSUPPORTED_MESSAGE_TYPE = 9
 UNKNOWN_MESSAGE_TYPE = 0x7FFF
+
+# netcom's money, the extension type 1: the amount in minor units as a big-endian int64 and the currency code
+MONEY_EXTENSION_TYPE = 1
 
 # seconds that a program may take to start, to answer and to end
 START_TIMEOUT = 10
@@ -265,8 +272,8 @@ def get_matrix_values(reference):
                    -1, -32, -33, -128, -129, -32768, -32769, -(1 << 31), -(1 << 31) - 1, -(1 << 63)):
         values.append(('integer %d' % number, number))
 
-    # floats, NaN and infinities are compared by their bits
-    for number in (1.5, 0.1, -0.0, float('nan'), float('inf'), float('-inf'), sys.float_info.max):
+    # floats, NaN and infinities are compared by their bits, a whole float must stay a float
+    for number in (1.5, 21.0, 0.1, -0.0, float('nan'), float('inf'), float('-inf'), sys.float_info.max):
         values.append(('float %r' % number, number))
 
     # nil, bool and empty containers
@@ -372,6 +379,86 @@ def check_python_surprises(results, reference):
             results.check('surprise %d is refused' % number, False, 'it was written')
         except OverflowError:
             results.check('surprise %d is refused' % number, True)
+
+
+class Money:
+    """An amount of money of a Python program, written by default= as netcom's money extension."""
+
+    def __init__(self, amount, currency):
+        self.amount = amount
+        self.currency = currency
+
+
+def write_money(value):
+    """Write a Money as the extension 1 of netcom, the default= of packb; any other type is refused."""
+    if isinstance(value, Money):
+        return msgpack.ExtType(MONEY_EXTENSION_TYPE, value.amount.to_bytes(8, 'big', signed=True) +
+                               value.currency.encode('ascii'))
+    raise TypeError('can not write %r' % (value,))
+
+
+def check_python_features(results, reference):
+    """Use the options of pip msgpack that a Python peer of netcom needs, against the bytes of the reference."""
+
+    # timestamp=2 reads the nanoseconds as an int, timestamp=3 a datetime of microseconds in UTC
+    data = reference.encode(reference.Timestamp(1700000000, 123456789))
+    nanoseconds = msgpack.unpackb(data, timestamp=2)
+    results.check('feature timestamp=2 reads the nanoseconds', nanoseconds == 1700000000123456789,
+                  'read %r' % nanoseconds)
+    moment = msgpack.unpackb(data, timestamp=3)
+    expected = datetime.datetime(2023, 11, 14, 22, 13, 20, 123456, tzinfo=datetime.timezone.utc)
+    results.check('feature timestamp=3 reads a datetime without the last 789 nanoseconds', moment == expected,
+                  'read %r' % (moment,))
+
+    # datetime=True writes an aware datetime as the timestamp extension and refuses a naive one
+    written = msgpack.packb(expected, datetime=True)
+    results.check('feature datetime=True writes the timestamp extension',
+                  written == reference.encode(reference.Timestamp(1700000000, 123456000)),
+                  'wrote %s' % reference.get_hex_text(written))
+    try:
+        msgpack.packb(expected.replace(tzinfo=None), datetime=True)
+        results.check('feature datetime=True refuses a naive datetime', False, 'it was written')
+    except ValueError:
+        results.check('feature datetime=True refuses a naive datetime', True)
+
+    # use_single_float writes the float 32 of a C++ float
+    written = msgpack.packb(0.1, use_single_float=True)
+    results.check('feature use_single_float writes float 32', written == reference.encode(reference.Float32(0.1)),
+                  'wrote %s' % reference.get_hex_text(written))
+
+    # object_pairs_hook sees every pair, the duplicate key that a dict hides as well
+    pairs = msgpack.unpackb(reference.encode(reference.Map([('a', 1), ('a', 2)])), object_pairs_hook=list)
+    results.check('feature object_pairs_hook sees the duplicate key', pairs == [('a', 1), ('a', 2)],
+                  'read %r' % (pairs,))
+
+    # default= writes a class of the program as netcom's money extension
+    written = msgpack.packb([Money(1250, 'EUR')], default=write_money)
+    results.check('feature default= writes money as extension 1',
+                  written == reference.encode([reference.Ext(MONEY_EXTENSION_TYPE, bytes.fromhex('00000000000004e2') +
+                                                             b'EUR')]),
+                  'wrote %s' % reference.get_hex_text(written))
+
+    # header routing: read the type of every envelope, skip the fields that the route does not need
+    for specification in reference.get_envelope_specifications():
+        unpacker = msgpack.Unpacker()
+        unpacker.feed(read_file(os.path.join(PROTOCOL_DIRECTORY, 'envelope-v1-%s.msgpack' % specification.name)))
+        fields = unpacker.read_array_header()
+        version = unpacker.unpack()
+        message_type = unpacker.unpack()
+        unpacker.skip()
+        unpacker.skip()
+        body = unpacker.unpack()
+        expected = (5, reference.ENVELOPE_VERSION, specification.message_type, specification.body)
+        results.check('feature read_array_header and skip route envelope %s' % specification.name,
+                      (fields, version, message_type, body) == expected, 'read %r' % ((fields, version, message_type),))
+
+    # read_map_header reads the size of a map and leaves its pairs to the caller
+    unpacker = msgpack.Unpacker(raw=False)
+    unpacker.feed(reference.encode({'sensor': 3, 'value': 2.5}))
+    size = unpacker.read_map_header()
+    first = (unpacker.unpack(), unpacker.unpack())
+    results.check('feature read_map_header reads the pairs one by one', (size, first) == (2, ('sensor', 3)),
+                  'read %r' % ((size, first),))
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -638,6 +725,7 @@ def main():
     check_golden_protocol(results, msgpack_reference)
     check_value_matrix(results, msgpack_reference)
     check_python_surprises(results, msgpack_reference)
+    check_python_features(results, msgpack_reference)
     check_journal(results, build_directory, msgpack_reference)
     check_control(results, build_directory, msgpack_reference)
     check_zeromq_others(results, build_directory)
