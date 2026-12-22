@@ -881,6 +881,30 @@ jobs:
         if: matrix.transport == 'pgm'
         run: tests/e2e/fleet_floor_test.sh build-pgm --panels 50 --seconds 30
 
+  gssapi:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Install the Kerberos tools without starting their services
+        run: |
+          printf '#!/bin/sh\nexit 101\n' | sudo tee /usr/sbin/policy-rc.d > /dev/null
+          sudo chmod +x /usr/sbin/policy-rc.d
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y krb5-kdc krb5-admin-server libkrb5-dev \
+            autoconf automake libtool pkg-config
+          sudo rm -f /usr/sbin/policy-rc.d
+      - name: GSSAPI test of libzmq against its own throw-away realm
+        run: |
+          if [ ! -e tools/run_gssapi_test.sh ]; then
+            echo "skipped: tools/run_gssapi_test.sh does not exist yet"
+            exit 0
+          fi
+          tools/run_gssapi_test.sh --build-dir build-gssapi
+
   perf:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
