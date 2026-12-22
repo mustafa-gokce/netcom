@@ -499,6 +499,8 @@ jobs:
         run: tests/e2e/fleet_lvc_draft_test.sh build-draft-api
       - name: Test the LAN spectator feed of the arena end to end without loss
         run: tests/e2e/arena_lanfeed_test.sh build-draft-api
+      - name: Show the queue depth per worker of the job broker end to end
+        run: tests/e2e/jobq_queue_depth_test.sh build-draft-api
 
   websocket:
     runs-on: ubuntu-24.04
