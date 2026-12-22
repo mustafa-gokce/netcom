@@ -730,6 +730,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_Pitfalls.cpp
         tests/test_TokenAuthority.cpp
         tests/test_ShardMap.cpp
+        tests/test_LastValueCache.cpp
 
         tests/test_CommandLine.cpp
         tests/test_TextTable.cpp
