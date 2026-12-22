@@ -851,6 +851,7 @@ endif()
 if (NETCOM_BUILD_BINARIES)
     add_example(56_msgpack_versions)
     add_example(57_msgpack_adaptor_catalogue)
+    add_example(58_msgpack_strict)
 endif()
 
 # create the WebSocket example executable in the WebSocket and TLS test builds only
