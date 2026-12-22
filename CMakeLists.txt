@@ -1001,6 +1001,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_ApiTransport.cpp
         tests/test_ApiOptions.cpp
         tests/test_ApiTcpExtras.cpp
+        tests/test_ApiContextTuning.cpp
         tests/test_ApiMultipart.cpp
         tests/test_ApiRequestReply.cpp
         tests/test_ApiDealerRouter.cpp
