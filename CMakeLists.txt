@@ -1074,6 +1074,13 @@ if (NETCOM_BUILD_TESTS)
         NETCOM_TEST_EXPECTED_VMCI=$<BOOL:${NETCOM_HAVE_VMCI}>
     )
 
+    # the WebSocket tests are built only in the WebSocket and TLS test builds
+    if (NETCOM_HAVE_WS)
+        target_sources(${PROJECT_NAME}_test PRIVATE
+            tests/test_TransportWebSocket.cpp
+        )
+    endif()
+
     # the PGM tests are built only in the PGM test build
     if (NETCOM_HAVE_PGM)
         target_sources(${PROJECT_NAME}_test PRIVATE
