@@ -1185,6 +1185,7 @@ if (NETCOM_BUILD_TESTS)
             tests/test_DraftTuning.cpp
             tests/test_DraftPresence.cpp
             tests/test_DraftSubscriptions.cpp
+            tests/test_ManualLastValueCache.cpp
             tests/test_LanFeed.cpp
         )
     endif()
