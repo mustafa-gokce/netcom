@@ -586,25 +586,25 @@ calls of L107 included (`tools/check_api_coverage.py --complete-draft`).
 | `ZMQ_CONNECT_RID` | deprecated | `[ApiOptions]` | L016 | - |
 | `ZMQ_DELAY_ATTACH_ON_CONNECT` | deprecated | `[ApiOptions]` | L013 | - |
 | `ZMQ_FAIL_UNROUTABLE` | deprecated | `[ApiOptions]` | L016 | - |
-| `ZMQ_FORWARDER` | deprecated | - | L131 | - |
+| `ZMQ_FORWARDER` | deprecated | `[ApiDeprecated]` | L131 | 55 |
 | `ZMQ_IDENTITY` | deprecated | `[ApiOptions]` | L016 | - |
 | `ZMQ_IPC_FILTER_GID` | deprecated | `[ApiOptions]` | L013 | - |
 | `ZMQ_IPC_FILTER_PID` | deprecated | `[ApiOptions]`, `[ApiTcpExtras]` | L013 | - |
 | `ZMQ_IPC_FILTER_UID` | deprecated | `[ApiOptions]`, `[ApiTcpExtras]` | L013 | - |
 | `ZMQ_IPV4ONLY` | deprecated | `[ApiOptions]`, `[ApiTcpExtras]` | L013 | - |
 | `ZMQ_NOBLOCK` | deprecated | `[ApiOptions]` | L013 | - |
-| `ZMQ_QUEUE` | deprecated | - | L131 | - |
+| `ZMQ_QUEUE` | deprecated | `[ApiDeprecated]` | L131 | 55 |
 | `ZMQ_ROUTER_BEHAVIOR` | deprecated | `[ApiOptions]` | L016 | - |
-| `ZMQ_SRCFD` | deprecated | - | L131 | - |
-| `ZMQ_STREAMER` | deprecated | - | L131 | - |
+| `ZMQ_SRCFD` | deprecated | `[ApiDeprecated]` | L131 | 55 |
+| `ZMQ_STREAMER` | deprecated | `[ApiDeprecated]` | L131 | 55 |
 | `ZMQ_TCP_ACCEPT_FILTER` | deprecated | `[ApiOptions]`, `[ApiTcpExtras]` | L054 | - |
 | `ZMQ_XREP` | deprecated | `[ApiOptions]` | L016 | - |
 | `ZMQ_XREQ` | deprecated | `[ApiOptions]` | L016 | - |
-| `zmq_ctx_destroy` | deprecated | - | L131 | - |
-| `zmq_device` | deprecated | - | L131 | - |
-| `zmq_init` | deprecated | - | L131 | - |
-| `zmq_recviov` | deprecated | - | L131 | - |
-| `zmq_recvmsg` | deprecated | - | L131 | - |
-| `zmq_sendiov` | deprecated | - | L131 | - |
-| `zmq_sendmsg` | deprecated | - | L131 | - |
-| `zmq_term` | deprecated | - | L131 | - |
+| `zmq_ctx_destroy` | deprecated | `[ApiDeprecated]` | L131 | 55 |
+| `zmq_device` | deprecated | `[ApiDeprecated]` | L131 | 55 |
+| `zmq_init` | deprecated | `[ApiDeprecated]` | L131 | 55 |
+| `zmq_recviov` | deprecated | `[ApiDeprecated]` | L131 | 55 |
+| `zmq_recvmsg` | deprecated | `[ApiDeprecated]` | L131 | 55 |
+| `zmq_sendiov` | deprecated | `[ApiDeprecated]` | L131 | 55 |
+| `zmq_sendmsg` | deprecated | `[ApiDeprecated]` | L131 | 55 |
+| `zmq_term` | deprecated | `[ApiDeprecated]` | L131 | 55 |
