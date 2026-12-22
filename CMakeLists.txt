@@ -507,6 +507,7 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
         apps/fleet/include/AlertRules.h apps/fleet/src/AlertRules.cpp
         apps/fleet/include/Alerter.h apps/fleet/src/Alerter.cpp
         apps/fleet/include/Dashboard.h apps/fleet/src/Dashboard.cpp
+        apps/fleet/include/DashboardApplication.h apps/fleet/src/DashboardApplication.cpp
         apps/fleet/include/LegacyFrameDecoder.h apps/fleet/src/LegacyFrameDecoder.cpp
         apps/fleet/include/LegacyGateway.h apps/fleet/src/LegacyGateway.cpp
         apps/fleet/include/FleetSecurity.h apps/fleet/src/FleetSecurity.cpp
