@@ -11,6 +11,7 @@
 # failed, the hash verified on every updated device, and a halted wave when the failure limit is forced.
 # The forced halt is a second rollout through the slow profile with a short wave timeout, its devices go silent.
 # It enrols and revokes a device with netcom_fleet_admin first, the allow-list must follow.
+# Then the enrolled device in C publishes through a proxy with keys to an alerter whose rules fire on every sensor.
 # Every check prints one line "invariant,fleet,NAME,ok|FAILED,DETAIL", the same lines as the .ps1 twin.
 # Every case runs before the exit code is set, 0 means that every check passed.
 #
@@ -63,9 +64,11 @@ readonly BUILD_DIRECTORY
 readonly DEVICES="${BUILD_DIRECTORY}/netcom_fleet_devices"
 readonly PROXY="${BUILD_DIRECTORY}/netcom_fleet_proxy"
 readonly ADMIN="${BUILD_DIRECTORY}/netcom_fleet_admin"
+readonly ALERTER="${BUILD_DIRECTORY}/netcom_fleet_alerter"
+readonly CDEVICE="${BUILD_DIRECTORY}/netcom_fleet_cdevice"
 readonly CLI="${BUILD_DIRECTORY}/netcom_cli"
 readonly RELAY="${SOURCE_DIRECTORY}/tools/hostile_relay.py"
-for program in "${DEVICES}" "${PROXY}" "${ADMIN}" "${CLI}"; do
+for program in "${DEVICES}" "${PROXY}" "${ADMIN}" "${ALERTER}" "${CDEVICE}" "${CLI}"; do
     if [[ ! -x "${program}" ]]; then
         echo "${program} is not built" >&2
         exit 1
@@ -78,6 +81,8 @@ readonly IMAGE_SIZE=$((4 * 1024 * 1024))
 readonly PLAN="canary:site1,waves:site2..site2"
 readonly SITE_COUNT=2
 readonly HALT_WAVE_TIMEOUT_SECONDS=15
+readonly CDEVICE_SAMPLE_COUNT=20
+readonly CDEVICE_SENSOR_COUNT=4
 readonly LOOPBACK="127.0.0.1"
 readonly WAVE_PATTERN='^(canary|wave [0-9]+): devices ([0-9]+), updated ([0-9]+), resumed ([0-9]+), failed ([0-9]+), bytes ([0-9]+), time ([0-9.]+) s(, timed out)?(, halted)?$'
 failed_count=0
@@ -250,6 +255,34 @@ fi
 second_revoke_exit=0
 "${ADMIN}" revoke site1.dev0042 --keys "${key_directory}" --allow-list "${allow_list}" > /dev/null 2>&1 || second_revoke_exit=$?
 
+# the device in C with its enrolled key, a proxy with keys and an alerter whose limits every value is above
+"${CLI}" keygen --directory "${key_directory}" --name alerter > /dev/null
+echo "consumer alerter alerter $(sed -n 1p "${key_directory}/alerter.key") \"\"" >> "${allow_list}"
+"${ADMIN}" enrol site9.dev0001 --keys "${key_directory}" --allow-list "${allow_list}" > /dev/null
+printf 'threshold site9 %s above -20 -10\n' temp hum pres volt > "${WORK_DIRECTORY}/cdevice-rules.txt"
+secure_ingest="$(pick_port)"
+secure_alerter="$(pick_port)"
+start_program secure-proxy "${PROXY}" --mode metrics --ingest "tcp://${LOOPBACK}:${secure_ingest}" \
+    --public "tcp://${LOOPBACK}:*" --alerter "tcp://${LOOPBACK}:${secure_alerter}" --capture "" --durable-input "" \
+    --durable-output "" --keys "${key_directory}" --allow-list "${allow_list}" --control "tcp://${LOOPBACK}:*"
+secure_proxy_pid=${LAST_PID}
+secure_proxy_control="$(started_endpoint secure-proxy ControlServer)" || { echo "the secured proxy did not start" >&2; exit 1; }
+start_program cdevice-alerter "${ALERTER}" --rules "${WORK_DIRECTORY}/cdevice-rules.txt" \
+    --feed "tcp://${LOOPBACK}:${secure_alerter}" --keys "${key_directory}" --control "tcp://${LOOPBACK}:*"
+alerter_pid=${LAST_PID}
+alerter_control="$(started_endpoint cdevice-alerter ControlServer)" || { echo "the alerter did not start" >&2; exit 1; }
+cdevice_exit=0
+timeout 60 "${CDEVICE}" --name site9.dev0001 --live "tcp://${LOOPBACK}:${secure_ingest}" --keys "${key_directory}" \
+    --rate 10 --count "${CDEVICE_SAMPLE_COUNT}" > "${WORK_DIRECTORY}/cdevice.out" 2> "${WORK_DIRECTORY}/cdevice.err" || cdevice_exit=$?
+wrong_name_exit=0
+"${CDEVICE}" --name c-device-1 > /dev/null 2>&1 || wrong_name_exit=$?
+sleep 0.5
+stop_program "${alerter_control}" "${alerter_pid}"
+stop_program "${secure_proxy_control}" "${secure_proxy_pid}"
+cdevice_summary="$(grep '^summary ' "${WORK_DIRECTORY}/cdevice.out")" || true
+cdevice_topics="$(sed -n -E 's/^ALERT (site9\.dev0001\.(temp|hum|pres|volt)) .*$/\1/p' "${WORK_DIRECTORY}/cdevice-alerter.out" | sort -u | wc -l | tr -d ' ')"
+cdevice_gaps="$(sed -n -E 's/^gaps: ([0-9]+)$/\1/p' "${WORK_DIRECTORY}/cdevice-alerter.out")" || true
+
 # the proxy carries the samples of the devices and the announcements of the rollouts
 proxy_ingest="$(pick_port)"
 proxy_public="$(pick_port)"
@@ -289,6 +322,13 @@ if [[ "${keygen_exit}" == "0" && "${enrol_exit}" == "0" && "${enrolled}" == "yes
     passed="yes"
 fi
 invariant "enrol and revoke" "${passed}" "enrol_exit=${enrol_exit} enrolled=${enrolled} secret_printed=${secret_printed} revoke_exit=${revoke_exit} revoked=${revoked} second_revoke_exit=${second_revoke_exit}"
+
+passed="no"
+if [[ "${cdevice_exit}" == "0" && "${cdevice_topics}" == "${CDEVICE_SENSOR_COUNT}" && "${cdevice_gaps}" == "0" && "${wrong_name_exit}" == "64" \
+      && "${cdevice_summary}" == "summary device=site9.dev0001 sent=$((CDEVICE_SAMPLE_COUNT * CDEVICE_SENSOR_COUNT)) refused=0" ]]; then
+    passed="yes"
+fi
+invariant "device in C with keys" "${passed}" "exit=${cdevice_exit} topics=${cdevice_topics} gaps=${cdevice_gaps} wrong_name_exit=${wrong_name_exit} ${cdevice_summary}"
 
 passed="no"
 if [[ "${flaky_exit}" == "0" && "${flaky_waves}" == "2" ]] && grep -q -x "rollout complete" "${WORK_DIRECTORY}/flaky-admin.out"; then
