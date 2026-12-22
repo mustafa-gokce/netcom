@@ -427,6 +427,7 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
         apps/ledger/include/LedgerAccess.h apps/ledger/src/LedgerAccess.cpp
         apps/ledger/include/AuditPublisher.h apps/ledger/src/AuditPublisher.cpp
         apps/ledger/include/ClearingSaga.h apps/ledger/src/ClearingSaga.cpp
+        apps/ledger/include/LedgerAdmin.h apps/ledger/src/LedgerAdmin.cpp
     )
     target_link_libraries(${PROJECT_NAME}_ledger_lib PRIVATE
         ${PROJECT_NAME}_settings
