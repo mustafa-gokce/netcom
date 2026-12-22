@@ -316,6 +316,45 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
     )
 endif()
 
+# build zlib from its submodule, a project that fetches netcom without dep/zlib goes without it
+if (NETCOM_IS_MAIN_PROJECT OR EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/dep/zlib/zlib.h)
+    # check the headers and the functions that zlib reads from its build, as the build file of its repository does
+    include(CheckIncludeFile)
+    include(CheckSymbolExists)
+    check_include_file(unistd.h ZLIB_HAVE_UNISTD_H)
+    check_include_file(stdarg.h ZLIB_HAVE_STDARG_H)
+    check_symbol_exists(fseeko stdio.h ZLIB_HAVE_FSEEKO)
+
+    # create zlib library of the compression from its sources, the headers of zlib read the same definitions
+    add_library(${PROJECT_NAME}_zlib_lib
+        ${CMAKE_CURRENT_SOURCE_DIR}/dep/zlib/adler32.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/dep/zlib/compress.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/dep/zlib/crc32.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/dep/zlib/deflate.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/dep/zlib/gzclose.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/dep/zlib/gzlib.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/dep/zlib/gzread.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/dep/zlib/gzwrite.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/dep/zlib/infback.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/dep/zlib/inffast.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/dep/zlib/inflate.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/dep/zlib/inftrees.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/dep/zlib/trees.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/dep/zlib/uncompr.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/dep/zlib/zutil.c
+    )
+    target_compile_definitions(${PROJECT_NAME}_zlib_lib PRIVATE
+        $<$<NOT:$<BOOL:${ZLIB_HAVE_FSEEKO}>>:NO_FSEEKO>
+    )
+    target_compile_definitions(${PROJECT_NAME}_zlib_lib PUBLIC
+        $<$<BOOL:${ZLIB_HAVE_UNISTD_H}>:HAVE_UNISTD_H=1>
+        $<$<BOOL:${ZLIB_HAVE_STDARG_H}>:HAVE_STDARG_H=1>
+    )
+    target_include_directories(${PROJECT_NAME}_zlib_lib SYSTEM INTERFACE
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/dep/zlib>
+    )
+endif()
+
 # disable file prefix check
 set(CATCH_ENABLE_REPRODUCIBLE_BUILD OFF)
 
@@ -1247,6 +1286,7 @@ if (NETCOM_BUILD_TESTS)
         ${PROJECT_NAME}_arena_lib
         ${PROJECT_NAME}_common_lib
         ${PROJECT_NAME}_modules
+        ${PROJECT_NAME}_zlib_lib
         ${PROJECT_NAME}_sqlite_lib
         Catch2::Catch2
     )
