@@ -792,6 +792,15 @@ if (NETCOM_BUILD_BINARIES AND NETCOM_HAVE_NORM)
     add_example(46_norm_feed ${PROJECT_NAME}_transport_lib)
 endif()
 
+# create the multi-homed and the inherited sockets example executables in every build, their priority and SOCKS login
+# steps follow the draft API of the build
+if (NETCOM_BUILD_BINARIES)
+    add_example(50_multi_homed ${PROJECT_NAME}_transport_lib)
+    target_compile_definitions(${PROJECT_NAME}_example_50_multi_homed PRIVATE
+        NETCOM_EXAMPLE_LINUX_OPTIONS=$<PLATFORM_ID:Linux>
+    )
+endif()
+
 # create the WebSocket example executable in the WebSocket and TLS test builds only
 if (NETCOM_BUILD_BINARIES AND NETCOM_HAVE_WS)
     add_example(47_websocket ${PROJECT_NAME}_transport_lib)
