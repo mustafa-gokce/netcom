@@ -6,7 +6,7 @@ Without files every C++ file of the own source directories is checked, together 
 The consumer projects in examples/ are checked with their CMakeLists.txt, the build directories inside them are skipped.
 The include graph follows the layering of the library (rule L-1.2): core uses the standard library only, message adds
 MessagePack, transport adds message and ZeroMQ, security uses core, transport, ZeroMQ and libsodium, patterns uses
-every library module and apps/common the library; tests, examples and fuzz
+every library module, apps/common the library and apps/<study> the library with apps/common; tests, examples and fuzz
 use all.
 try and catch stand only in the boundary files of the library (R-258), platform macros only in the platform sources of
 apps/common (R-259), and tools/analysis/style_exceptions.txt lists the teaching exceptions of the examples (R-260).
@@ -47,7 +47,7 @@ BOUNDARY_SOURCES = r'^(transport/src/Socket\.cpp|message/src/MessageReader\.cpp|
 PLATFORM_SOURCES = r'^apps/common/src/(posix|windows)/'
 
 # shared test helpers that the architecture asks for
-SHARED_TEST_HEADERS = ('MockClock.h', 'TestSupport.h')
+SHARED_TEST_HEADERS = ('MockClock.h', 'MockPlayer.h', 'TestSupport.h')
 
 # teaching exceptions of the examples, lines of path, rule and reason
 STYLE_EXCEPTIONS_FILE = 'tools/analysis/style_exceptions.txt'
@@ -61,6 +61,7 @@ INCLUDE_GRAPH = (
     ('security/', ('core', 'transport', 'security'), ('zeromq', 'sodium')),
     ('patterns/', ('core', 'message', 'transport', 'security', 'patterns'), ('zeromq', 'messagepack')),
     ('apps/common/', LIBRARY_MODULES + ('apps/common',), ('zeromq', 'messagepack', 'sodium')),
+    ('apps/ledger/', LIBRARY_MODULES + ('apps/common', 'apps/ledger'), ('zeromq', 'messagepack', 'sodium', 'sqlite')),
 )
 
 # headers of the dependencies by the wrapper target that brings them
@@ -68,6 +69,7 @@ DEPENDENCY_HEADERS = (
     ('zeromq', re.compile(r'^(zmq\.h|zmq\.hpp|zmq_addon\.hpp)$')),
     ('messagepack', re.compile(r'^msgpack(\.hpp|/)')),
     ('sodium', re.compile(r'^sodium(\.h|/)')),
+    ('sqlite', re.compile(r'^sqlite3\.h$')),
 )
 
 # characters of an identifier or a number
@@ -197,7 +199,8 @@ CMAKE_RULES = (
     ('R-206', 'per-case test discovery', r'catch_discover_tests', None),
     ('R-012', 'include directory', r'include_directories',
      r'^CMakeLists\.txt:\s*target_include_directories\(\$\{PROJECT_NAME\}_(settings INTERFACE|'
-     r'\$\{NAME\} SYSTEM INTERFACE)$'),
+     r'zlib_lib SYSTEM INTERFACE|msgpack_c_lib SYSTEM PUBLIC|'
+     r'(\$\{NAME\}|sqlite_lib) SYSTEM INTERFACE)$'),
     ('R-183', 'Catch2 main instead of the own runner', r'Catch2WithMain', None),
     ('R-210', 'forced build type', r'set\(CMAKE_BUILD_TYPE', None),
 )
