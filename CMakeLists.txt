@@ -1102,6 +1102,10 @@ if (NETCOM_BUILD_TESTS)
     if (NETCOM_HAVE_WS)
         target_sources(${PROJECT_NAME}_test PRIVATE
             tests/test_TransportWebSocket.cpp
+            tests/test_WebRelay.cpp
+        )
+        target_compile_definitions(${PROJECT_NAME}_test PRIVATE
+            NETCOM_TEST_EXPECTED_CONNECTION_LIMIT=$<NOT:$<PLATFORM_ID:Windows>>
         )
     endif()
 
