@@ -528,6 +528,7 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
         apps/arena/include/World.h apps/arena/src/World.cpp
         apps/arena/include/TickClock.h apps/arena/src/TickClock.cpp
         apps/arena/include/InputQueue.h apps/arena/src/InputQueue.cpp
+        apps/arena/include/InterestFilter.h apps/arena/src/InterestFilter.cpp
     )
     target_link_libraries(${PROJECT_NAME}_arena_lib PRIVATE
         ${PROJECT_NAME}_settings
