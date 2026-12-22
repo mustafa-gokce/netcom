@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -56,6 +57,8 @@ enum class OptionType : uint8_t {
     TIMEOUT = 7,   // wait of ping and control for each answer
     LIMIT = 8,     // publications after which listen ends
     SECONDS = 9,   // run time after which listen ends
+    DELAY = 10,    // pause of listen after every publication
+    CSV = 11,      // file of the counts of listen
     ENVELOPE = 12, // file of dump is an envelope
 };
 
@@ -84,6 +87,9 @@ struct ListenOptions
     std::string prefix;      // topic prefix of a subscriber, empty for every topic
     uint64_t limitCount = 0; // publications after which the listener ends, zero for no limit
     uint64_t seconds = 0;    // run time after which the listener ends, zero for no limit
+    std::chrono::milliseconds delay
+        = std::chrono::milliseconds::zero(); // pause after every publication
+    std::string csvPath;                     // file for the counts per second, empty for none
 };
 
 /*
@@ -201,9 +207,14 @@ private:
     void addEnvelopeLines(const std::string &prefix, const Envelope::Envelope &envelope);
 
     /*
-     * Count one received publication or message and print it.
+     * Count one received publication or message at the second of the run and print it.
      */
     void addReceived(const std::string &topic, const Envelope::Envelope &envelope);
+
+    /*
+     * Write the counts per second of the listener to the file.
+     */
+    [[nodiscard]] bool writeCsv(const std::string &path) const;
 
 private:
     Context::Context &context;            // reference to context
@@ -211,7 +222,10 @@ private:
     std::vector<std::string> outputLines; // lines that the commands printed
     uint64_t receivedCount;               // publications and messages that the listener received
     uint64_t missedCount;                 // publications that the listener missed
-    std::chrono::milliseconds listenStartTime; // steady time at which the listener started
+    std::chrono::milliseconds delay;      // pause of the listener after every publication
+    std::chrono::milliseconds listenStartTime;      // steady time at which the listener started
+    std::map<uint64_t, uint64_t> receivedPerSecond; // received count of every second of the listener
+    std::map<uint64_t, uint64_t> missedPerSecond;   // missed count of every second of the listener
 };
 
 } // namespace netcom::CliApplication

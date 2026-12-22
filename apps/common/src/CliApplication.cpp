@@ -29,6 +29,7 @@
 #include "../../../transport/include/Capability.h"
 #include "../../../transport/include/Poller.h"
 #include "../../../transport/include/Socket.h"
+#include "../../../transport/include/SocketOptions.h"
 #include "../include/CommonSettings.h"
 #include "../include/TextTable.h"
 
@@ -109,6 +110,22 @@ namespace {
 }
 
 /*
+ * Get the count of a second, zero for a second without a count.
+ */
+[[nodiscard]] uint64_t getCountWithSecond(const std::map<uint64_t, uint64_t> &counts,
+                                          const uint64_t second)
+{
+    // the second must have a count
+    const std::map<uint64_t, uint64_t>::const_iterator iterator = counts.find(second);
+    if (iterator == counts.cend()) {
+        return 0;
+    }
+
+    // expose the count
+    return iterator->second;
+}
+
+/*
  * Get the socket type that a text of the command line names, the text may be in lower case.
  */
 [[nodiscard]] Definitions::SocketType getSocketTypeWithText(const std::string &typeText)
@@ -154,6 +171,17 @@ void printMisuse(const std::string &reason)
 {
     // name the reason, the caller ends with the exit code of a wrong command line
     Utils::printErrorLine("netcom_cli: " + reason);
+}
+
+/*
+ * Get the second of a run at which a steady time lies.
+ */
+[[nodiscard]] uint64_t getRunSecond(const std::chrono::milliseconds startTime,
+                                    const std::chrono::milliseconds currentTime)
+{
+    // whole seconds since the start
+    return static_cast<uint64_t>(
+        std::chrono::duration_cast<std::chrono::seconds>(currentTime - startTime).count());
 }
 
 } // namespace
@@ -245,6 +273,12 @@ std::string_view fromOptionType(const OptionType optionType)
     case OptionType::SECONDS: {
         return {"--seconds"};
     }
+    case OptionType::DELAY: {
+        return {"--delay"};
+    }
+    case OptionType::CSV: {
+        return {"--csv"};
+    }
     case OptionType::ENVELOPE: {
         return {"--envelope"};
     }
@@ -283,6 +317,12 @@ OptionType toOptionType(const std::string_view optionType)
     }
     if (optionType == std::string_view("--seconds")) {
         return OptionType::SECONDS;
+    }
+    if (optionType == std::string_view("--delay")) {
+        return OptionType::DELAY;
+    }
+    if (optionType == std::string_view("--csv")) {
+        return OptionType::CSV;
     }
     if (optionType == std::string_view("--envelope")) {
         return OptionType::ENVELOPE;
@@ -353,6 +393,7 @@ void addOptions(CommandLine::CommandLine &commandLine)
     // options of listen
     static constexpr uint64_t maximumLimitCount = 1000000;
     static constexpr uint64_t maximumSeconds = 86400;
+    static constexpr uint64_t maximumDelay = 10000;
     commandLine
         .addNumberOption(fromOptionType(OptionType::LIMIT),
                          "N",
@@ -366,6 +407,16 @@ void addOptions(CommandLine::CommandLine &commandLine)
                                 0,
                                 0,
                                 maximumSeconds);
+    commandLine.addNumberOption(fromOptionType(OptionType::DELAY),
+                                "MSEC",
+                                "pause of listen after every publication, a slow consumer",
+                                0,
+                                0,
+                                maximumDelay);
+    commandLine.addTextOption(fromOptionType(OptionType::CSV),
+                              "FILE",
+                              "file that listen writes with the counts of every second",
+                              "");
 
     // option of dump
     commandLine.addFlag(fromOptionType(OptionType::ENVELOPE),
@@ -393,7 +444,10 @@ CliApplication::CliApplication(Context::Context &context, const Clock::Clock &cl
     , outputLines()
     , receivedCount(0)
     , missedCount(0)
+    , delay(std::chrono::milliseconds::zero())
     , listenStartTime(std::chrono::milliseconds::zero())
+    , receivedPerSecond()
+    , missedPerSecond()
 {}
 
 CliApplication::~CliApplication() {}
@@ -488,6 +542,9 @@ int CliApplication::run(const CommandLine::CommandLine &commandLine)
                                    : std::string();
         listenOptions.limitCount = commandLine.getNumber(fromOptionType(OptionType::LIMIT));
         listenOptions.seconds = commandLine.getNumber(fromOptionType(OptionType::SECONDS));
+        listenOptions.delay = std::chrono::milliseconds(
+            commandLine.getNumber(fromOptionType(OptionType::DELAY)));
+        listenOptions.csvPath = commandLine.getText(fromOptionType(OptionType::CSV));
         return this->runListen(listenOptions);
     }
     case CommandType::DUMP: {
@@ -802,13 +859,29 @@ int CliApplication::runListen(const ListenOptions &listenOptions)
     // start counting
     this->receivedCount = 0;
     this->missedCount = 0;
+    this->receivedPerSecond.clear();
+    this->missedPerSecond.clear();
+    this->delay = listenOptions.delay;
+
+    // the file of the counts must be writable before the listener runs
+    if (!listenOptions.csvPath.empty() && !this->writeCsv(listenOptions.csvPath)) {
+        return CommonSettings::FAILED_EXIT_CODE;
+    }
+
+    // a slow listener has no heartbeats of its own, it stalls on purpose (see the note of SocketOptions)
+    SocketOptions::SocketOptions listenSocketOptions;
+    if (listenOptions.delay.count() > 0) {
+        listenSocketOptions.heartbeatPeriod = std::chrono::milliseconds(0);
+        listenSocketOptions.tcpKeepalive = true;
+    }
 
     // a subscriber connects and a puller binds
     Subscriber::Subscriber subscriber(this->context, *this, "cli subscriber", false);
     Socket::Socket pullSocket(this->context, Definitions::SocketType::PULL, "cli puller");
     Socket::Socket *socket = &pullSocket;
     if (subscribing) {
-        if (subscriber.open(listenOptions.endpoint) != Definitions::SocketStatusType::CONNECTED
+        if (subscriber.open(listenOptions.endpoint, listenSocketOptions)
+                != Definitions::SocketStatusType::CONNECTED
             || subscriber.subscribe(listenOptions.prefix) != Definitions::SocketStatusType::OPENED) {
             const std::string warningMessage = "The endpoint " + listenOptions.endpoint
                                                + " can not be connected";
@@ -819,7 +892,7 @@ int CliApplication::runListen(const ListenOptions &listenOptions)
         this->addOutputLine(std::string(CommonSettings::STARTED_PREFIX) + "Subscriber on "
                             + listenOptions.endpoint);
     } else {
-        if (pullSocket.open() != Definitions::SocketStatusType::OPENED
+        if (pullSocket.open(listenSocketOptions) != Definitions::SocketStatusType::OPENED
             || pullSocket.bind(listenOptions.endpoint) != Definitions::SocketStatusType::BOUND) {
             const std::string warningMessage = "The endpoint " + listenOptions.endpoint
                                                + " can not be bound";
@@ -830,15 +903,19 @@ int CliApplication::runListen(const ListenOptions &listenOptions)
                             + pullSocket.getLastEndpoint());
     }
 
-    // receive until the limit, the time or a stop
+    // receive until the limit, the time or a stop, checked before every message, so a slow listener stops too
     Poller::Poller poller;
     const size_t socketIndex = poller.add(*socket, Poller::PollEventType::READABLE);
     this->listenStartTime = this->clock.getTime();
     const std::chrono::milliseconds listenTime = std::chrono::seconds(listenOptions.seconds);
-    while (Utils::getRunning()
-           && (listenOptions.limitCount == 0 || this->receivedCount < listenOptions.limitCount)
-           && (listenOptions.seconds == 0
-               || this->clock.getTime() - this->listenStartTime < listenTime)) {
+    const auto getListening = [this, &listenOptions, listenTime]() {
+        // no stop, the limit and the time not reached
+        return Utils::getRunning()
+               && (listenOptions.limitCount == 0 || this->receivedCount < listenOptions.limitCount)
+               && (listenOptions.seconds == 0
+                   || this->clock.getTime() - this->listenStartTime < listenTime);
+    };
+    while (getListening()) {
         // wait for a message for one poll period
         [[maybe_unused]] const Poller::PollStatusType pollStatusType = poller.poll(
             Settings::POLL_PERIOD_MSEC);
@@ -848,7 +925,8 @@ int CliApplication::runListen(const ListenOptions &listenOptions)
 
         // hand the waiting messages over
         std::vector<zmq::message_t> frames;
-        while (socket->receive(frames, true) == Definitions::SocketStatusType::RECEIVED) {
+        while (getListening()
+               && socket->receive(frames, true) == Definitions::SocketStatusType::RECEIVED) {
             if (subscribing) {
                 [[maybe_unused]] const Definitions::MessageStatusType messageStatusType
                     = subscriber.onReceivedMessage(frames);
@@ -874,9 +952,12 @@ int CliApplication::runListen(const ListenOptions &listenOptions)
         }
     }
 
-    // print the summary
+    // print the summary and write the counts of every second
     this->addOutputLine("received " + std::to_string(this->receivedCount) + ", missed "
                         + std::to_string(this->missedCount));
+    if (!listenOptions.csvPath.empty() && !this->writeCsv(listenOptions.csvPath)) {
+        return CommonSettings::FAILED_EXIT_CODE;
+    }
 
     // command succeeded
     return CommonSettings::SUCCEEDED_EXIT_CODE;
@@ -940,9 +1021,11 @@ void CliApplication::onReceivedGap(const std::string &topic,
                                    const uint64_t firstMissing,
                                    const uint64_t lastMissing)
 {
-    // count the missing publications
+    // count the missing publications at the second of the run
+    const uint64_t second = getRunSecond(this->listenStartTime, this->clock.getTime());
     const uint64_t missingCount = lastMissing - firstMissing + 1;
     this->missedCount += missingCount;
+    this->missedPerSecond[second] += missingCount;
 
     // print the gap
     this->addOutputLine("gap topic=" + topic + " first=" + std::to_string(firstMissing)
@@ -976,11 +1059,16 @@ void CliApplication::addOutputLine(const std::string &line)
 
 void CliApplication::addEnvelopeLines(const std::string &prefix, const Envelope::Envelope &envelope)
 {
-    // print the fields of the envelope
+    // print the fields of the envelope, a type of a case study by its number
+    static constexpr size_t messageTypeDigitCount = 4;
+    const Definitions::MessageType messageType = Definitions::toMessageType(
+        envelope.getMessageType());
+    const std::string messageTypeText
+        = messageType == Definitions::MessageType::UNKNOWN && envelope.getMessageType() != 0
+              ? "0x" + Utils::getHexText(envelope.getMessageType(), messageTypeDigitCount)
+              : std::string(Definitions::getMessageTypeText(messageType));
     this->addOutputLine(prefix + "version=" + std::to_string(envelope.getVersion()) + " type="
-                        + std::string(Definitions::getMessageTypeText(
-                            Definitions::toMessageType(envelope.getMessageType())))
-                        + " request=" + std::to_string(envelope.getRequestId())
+                        + messageTypeText + " request=" + std::to_string(envelope.getRequestId())
                         + " sent=" + std::to_string(envelope.getSentTime().count())
                         + " bytes=" + std::to_string(envelope.getBody().size()));
 
@@ -1004,11 +1092,60 @@ void CliApplication::addEnvelopeLines(const std::string &prefix, const Envelope:
 
 void CliApplication::addReceived(const std::string &topic, const Envelope::Envelope &envelope)
 {
-    // count the publication
+    // count the publication at the second of the run
+    const uint64_t second = getRunSecond(this->listenStartTime, this->clock.getTime());
     ++this->receivedCount;
+    ++this->receivedPerSecond[second];
 
     // print the publication with its topic
     this->addEnvelopeLines(topic.empty() ? std::string() : "topic=" + topic + " ", envelope);
+
+    // a slow consumer pauses after every publication or message
+    if (this->delay > std::chrono::milliseconds::zero()) {
+        std::this_thread::sleep_for(this->delay);
+    }
+}
+
+bool CliApplication::writeCsv(const std::string &path) const
+{
+    // open the file in binary mode, so its lines end with the same byte on every platform
+    std::ofstream stream(path, std::ios::out | std::ios::binary | std::ios::trunc);
+    if (!stream.is_open()) {
+        const std::string warningMessage = "The file " + path + " can not be written";
+        Utils::logWarning(warningMessage);
+        return false;
+    }
+
+    // write one line per second from the first to the last second that counted something
+    stream << "second,received,missed\n";
+    uint64_t lastSecond = 0;
+    if (!this->receivedPerSecond.empty()) {
+        lastSecond = this->receivedPerSecond.crbegin()->first;
+    }
+    if (!this->missedPerSecond.empty()) {
+        lastSecond = std::max(lastSecond, this->missedPerSecond.crbegin()->first);
+    }
+    const bool counted = !this->receivedPerSecond.empty() || !this->missedPerSecond.empty();
+    for (uint64_t second = 0; counted && second <= lastSecond; ++second) {
+        const std::string line = std::to_string(second) + ","
+                                 + std::to_string(
+                                     getCountWithSecond(this->receivedPerSecond, second))
+                                 + ","
+                                 + std::to_string(getCountWithSecond(this->missedPerSecond, second))
+                                 + "\n";
+        stream << line;
+    }
+
+    // every buffered byte must reach the file
+    stream.close();
+    if (stream.fail()) {
+        const std::string warningMessage = "The file " + path + " can not be written";
+        Utils::logWarning(warningMessage);
+        return false;
+    }
+
+    // file written successfully
+    return true;
 }
 
 } // namespace netcom::CliApplication
