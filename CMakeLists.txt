@@ -561,6 +561,13 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
         ${PROJECT_NAME}_common_lib
         ${PROJECT_NAME}_modules
     )
+
+    # the LAN feed and its viewer exist in the draft API build only, RADIO and DISH are draft sockets
+    if (LET_USE_DRAFT_API)
+        target_sources(${PROJECT_NAME}_arena_lib PRIVATE
+            apps/arena/include/LanFeed.h apps/arena/src/LanFeed.cpp
+        )
+    endif()
 endif()
 
 # function to create an example executable from examples/NAME.cpp and extra libraries
