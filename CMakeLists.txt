@@ -652,6 +652,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_IdempotencyTable.cpp
         tests/test_LedgerAccess.cpp
         tests/test_LedgerWorker.cpp
+        tests/test_LedgerAuthorisation.cpp
         tests/test_LedgerServer.cpp
         tests/test_ResponseCollector.cpp
         tests/test_LedgerClient.cpp
