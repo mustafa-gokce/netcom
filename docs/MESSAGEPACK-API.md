@@ -248,10 +248,10 @@ The idioms of the lectures L036 and L037. The library writes its codecs by hand,
 | `std::unordered_map` | stable | example 26 | L036 | 26 |
 | `std::unordered_set` | stable | example 26 | L036 | 26 |
 | `std::unordered_multimap` | stable | example 26 | L036 | 26 |
-| `std::wstring` | deprecated | - | L036 | - |
+| `std::wstring` | stable | `[ApiMessagePackCatalogue]` | L133 | 57 |
 | `std::span` | deprecated | - | L036 | - |
-| `msgpack::type::array_ref` | deprecated | - | L036 | - |
-| `msgpack::type::tuple` | deprecated | - | L036 | - |
+| `msgpack::type::array_ref` | stable | `[ApiMessagePackCatalogue]` | L133 | 57 |
+| `msgpack::type::tuple` | stable | `[ApiMessagePackCatalogue]` | L133 | 57 |
 | `msgpack::type::variant` | deprecated | - | L036 | - |
 | `msgpack::adaptor::convert` | stable | example 27 | L037 | 27 |
 | `msgpack::adaptor::as` | stable | example 27 | L037 | 27 |
@@ -262,7 +262,7 @@ The idioms of the lectures L036 and L037. The library writes its codecs by hand,
 | the Boost adaptors of msgpack-c (boost::optional, boost::string_ref, boost::string_view, fusion and the Boost variant) | deprecated | - | L037 | - |
 | `msgpack::x3_parse` | deprecated | - | L037 | - |
 | `MSGPACK_USE_BOOST` | deprecated | - | L037 | - |
-| `msgpack::type::define_map` | deprecated | - | L037 | - |
+| `msgpack::type::define_map` | stable | `[ApiMessagePackCatalogue]` | L133 | 57 |
 
 ## API versions and legacy names
 
@@ -287,3 +287,85 @@ What the API versions of msgpack-c hold and the names of older releases, tested 
 | `MSGPACK_DISABLE_LEGACY_NIL` | deprecated | - | L132 | - |
 | `MSGPACK_DISABLE_LEGACY_CONVERT` | deprecated | - | L132 | - |
 | a whole double packed as float 64 (7.0.0), as an integer by 4.1.2 up to 6.1.1 | stable | `[ApiMessagePackVersions]` | L132 | 56 |
+
+## The adaptor catalogue
+
+Every adaptor header of `include/msgpack/v1/adaptor` of msgpack-c cpp-9.0.0 with the lecture that shows it, and the adaptors that L036 did not run (L133). `tests/test_ApiMessagePackCatalogue.cpp` compares the bytes of each with the golden files of `tests/test_data/catalogue/`, which `tools/msgpack_reference.py --catalogue` writes from a table of the C++ value and the MessagePack value; example 57 prints one line per adaptor with its bytes. The wire of netcom uses none of the L133 adaptors: the bytes of a `std::wstring` depend on the platform, the define classes and the base macros tie the bytes to a struct, and the codecs of netcom are written by hand with `MessageWriter` and `MessageReader`.
+
+| Item | Status | Test tag | Lecture | Example |
+|------|--------|----------|---------|---------|
+| `msgpack/v1/adaptor/adaptor_base.hpp,` the templates convert, as, pack, object and object_with_zone | stable | example 27 | L037 | 27 |
+| `msgpack/v1/adaptor/array_ref.hpp` | stable | `[ApiMessagePackCatalogue]` | L133 | 57 |
+| `msgpack/v1/adaptor/bool.hpp` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack/v1/adaptor/carray.hpp` | stable | `[ApiMessagePackCatalogue]` | L133 | 57 |
+| `msgpack/v1/adaptor/char_ptr.hpp` | stable | `[ApiMessagePackCatalogue]` | L133 | 57 |
+| `msgpack/v1/adaptor/complex.hpp` | stable | example 26 | L036 | 26 |
+| `msgpack/v1/adaptor/define.hpp` | stable | `[ApiMessagePackCatalogue]`, example 25 | L133 | 25 |
+| `msgpack/v1/adaptor/deque.hpp` | stable | example 26 | L036 | 26 |
+| `msgpack/v1/adaptor/ext.hpp` | stable | `[ApiMessagePackCatalogue]`, example 26 | L133 | 57 |
+| `msgpack/v1/adaptor/fixint.hpp` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack/v1/adaptor/float.hpp` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack/v1/adaptor/int.hpp` | stable | `[ApiMessagePackPack]` | L033 | 22 |
+| `msgpack/v1/adaptor/list.hpp` | stable | example 26 | L036 | 26 |
+| `msgpack/v1/adaptor/map.hpp` | stable | `[ApiMessagePackCatalogue]`, example 26 | L133 | 57 |
+| `msgpack/v1/adaptor/msgpack_tuple.hpp` | stable | `[ApiMessagePackCatalogue]` | L133 | 57 |
+| `msgpack/v1/adaptor/nil.hpp` | stable | `[ApiMessagePackUnpack]` | L034 | 23 |
+| `msgpack/v1/adaptor/pair.hpp` | stable | example 26 | L036 | 26 |
+| `msgpack/v1/adaptor/raw.hpp` | stable | `[ApiMessagePackCatalogue]` | L133 | 57 |
+| `msgpack/v1/adaptor/set.hpp` | stable | example 26 | L036 | 26 |
+| `msgpack/v1/adaptor/string.hpp` | stable | example 26 | L036 | 26 |
+| `msgpack/v1/adaptor/v4raw.hpp` | stable | `[ApiMessagePackCatalogue]` | L133 | 57 |
+| `msgpack/v1/adaptor/vector.hpp` | stable | example 26 | L036 | 26 |
+| `msgpack/v1/adaptor/vector_bool.hpp` | stable | `[ApiMessagePackCatalogue]` | L133 | 57 |
+| `msgpack/v1/adaptor/vector_char.hpp` | stable | example 26 | L036 | 26 |
+| `msgpack/v1/adaptor/vector_unsigned_char.hpp` | stable | example 26 | L036 | 26 |
+| `msgpack/v1/adaptor/wstring.hpp` | stable | `[ApiMessagePackCatalogue]` | L133 | 57 |
+| `msgpack/v1/adaptor/cpp11/array.hpp` | stable | example 26 | L036 | 26 |
+| `msgpack/v1/adaptor/cpp11/array_char.hpp` | stable | `[ApiMessagePackCatalogue]` | L133 | 57 |
+| `msgpack/v1/adaptor/cpp11/array_unsigned_char.hpp` | stable | `[ApiMessagePackCatalogue]` | L133 | 57 |
+| `msgpack/v1/adaptor/cpp11/chrono.hpp` | stable | example 26 | L036 | 26 |
+| `msgpack/v1/adaptor/cpp11/forward_list.hpp` | stable | example 26 | L036 | 26 |
+| `msgpack/v1/adaptor/cpp11/reference_wrapper.hpp` | stable | example 26 | L036 | 26 |
+| `msgpack/v1/adaptor/cpp11/shared_ptr.hpp` | stable | example 26 | L036 | 26 |
+| `msgpack/v1/adaptor/cpp11/timespec.hpp` | stable | `[ApiMessagePackCatalogue]` | L133 | 57 |
+| `msgpack/v1/adaptor/cpp11/tuple.hpp` | stable | example 26 | L036 | 26 |
+| `msgpack/v1/adaptor/cpp11/unique_ptr.hpp` | stable | example 26 | L036 | 26 |
+| `msgpack/v1/adaptor/cpp11/unordered_map.hpp` | stable | example 26 | L036 | 26 |
+| `msgpack/v1/adaptor/cpp11/unordered_set.hpp` | stable | `[ApiMessagePackCatalogue]`, example 26 | L133 | 57 |
+| `msgpack/v1/adaptor/cpp17/array_byte.hpp` | stable | `[ApiMessagePackCatalogue]` | L133 | 57 |
+| `msgpack/v1/adaptor/cpp17/byte.hpp` | stable | `[ApiMessagePackCatalogue]` | L133 | 57 |
+| `msgpack/v1/adaptor/cpp17/carray_byte.hpp` | stable | `[ApiMessagePackCatalogue]` | L133 | 57 |
+| `msgpack/v1/adaptor/cpp17/optional.hpp` | stable | example 26 | L036 | 26 |
+| `msgpack/v1/adaptor/cpp17/string_view.hpp` | stable | example 26 | L036 | 26 |
+| `msgpack/v1/adaptor/cpp17/variant.hpp` | stable | `[ApiMessagePackCatalogue]`, example 26 | L133 | 57 |
+| `msgpack/v1/adaptor/cpp17/vector_byte.hpp` | stable | example 26 | L036 | 26 |
+| `msgpack/v1/adaptor/cpp20/span.hpp` (C++20, outside the C++17 floor of the course) | deprecated | - | L133 | - |
+| `msgpack/v1/adaptor/tr1/unordered_map.hpp` (the TR1 containers of C++03) | deprecated | - | L133 | - |
+| `msgpack/v1/adaptor/tr1/unordered_set.hpp` (the TR1 containers of C++03) | deprecated | - | L133 | - |
+| `msgpack/v1/adaptor/boost/fusion.hpp` (MSGPACK_USE_BOOST) | deprecated | - | L133 | - |
+| `msgpack/v1/adaptor/boost/msgpack_variant.hpp` (MSGPACK_USE_BOOST) | deprecated | - | L133 | - |
+| `msgpack/v1/adaptor/boost/optional.hpp` (MSGPACK_USE_BOOST) | deprecated | - | L133 | - |
+| `msgpack/v1/adaptor/boost/string_ref.hpp` (MSGPACK_USE_BOOST) | deprecated | - | L133 | - |
+| `msgpack/v1/adaptor/boost/string_view.hpp` (MSGPACK_USE_BOOST) | deprecated | - | L133 | - |
+| `msgpack::type::assoc_vector` | stable | `[ApiMessagePackCatalogue]` | L133 | 57 |
+| `msgpack::type::make_array_ref` | stable | `[ApiMessagePackCatalogue]` | L133 | 57 |
+| `msgpack::type::ext_ref` | stable | `[ApiMessagePackCatalogue]` | L133 | 57 |
+| `msgpack::type::v4raw_ref` | stable | `[ApiMessagePackCatalogue]` | L133 | 57 |
+| `msgpack::type::make_tuple` | stable | `[ApiMessagePackCatalogue]` | L133 | 57 |
+| `msgpack::type::define_array` | stable | `[ApiMessagePackCatalogue]` | L133 | 57 |
+| `msgpack::type::make_define_array` | stable | `[ApiMessagePackCatalogue]` | L133 | 57 |
+| `msgpack::type::make_define_map` | stable | `[ApiMessagePackCatalogue]` | L133 | 57 |
+| `MSGPACK_BASE_ARRAY` | stable | `[ApiMessagePackCatalogue]` | L133 | 57 |
+| `MSGPACK_BASE_MAP` | stable | `[ApiMessagePackCatalogue]` | L133 | - |
+| `MSGPACK_USE_DEFINE_MAP` | stable | `[ApiMessagePackCatalogue]` | L133 | - |
+| `msgpack::adaptor::object` | stable | `[ApiMessagePackCatalogue]` | L133 | - |
+| `msgpack::begin` | stable | `[ApiMessagePackCatalogue]` | L133 | 57 |
+| `msgpack::end` | stable | `[ApiMessagePackCatalogue]` | L133 | 57 |
+| C arrays: int32_t[N] an array, char[N] a str up to the first NUL, uint8_t[N] and std::byte[N] a bin | stable | `[ApiMessagePackCatalogue]` | L133 | 57 |
+| std::array<char, N>, std::array<uint8_t, N> and std::array<std::byte, N> as bin | stable | `[ApiMessagePackCatalogue]` | L133 | 57 |
+| one std::byte as an integer, std::vector<int8_t> as an array, std::vector<bool> one byte per bool | stable | `[ApiMessagePackCatalogue]` | L133 | 57 |
+| `std::unordered_multiset` | stable | `[ApiMessagePackCatalogue]` | L133 | 57 |
+| `timespec` | stable | `[ApiMessagePackCatalogue]` | L133 | 57 |
+| the width of wchar_t in a std::wstring: 4 bytes on Linux, 2 on Windows | stable | `[ApiMessagePackCatalogue]` | L133 | 57 |
+| a std::variant with msgpack::type::nil_t as its empty alternative, std::monostate without an adaptor | stable | `[ApiMessagePackCatalogue]` | L133 | 57 |
+| containers with an allocator of their own | stable | `[ApiMessagePackCatalogue]` | L133 | - |
