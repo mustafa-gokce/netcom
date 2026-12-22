@@ -656,6 +656,9 @@ if (NETCOM_BUILD_BINARIES)
 
     # create fleet administration tool executable of the telemetry case study
     add_program(fleet_admin fleet ${PROJECT_NAME}_fleet_lib)
+
+    # create fleet load driver executable of the telemetry case study
+    add_program(fleet_load fleet ${PROJECT_NAME}_fleet_lib)
 endif()
 
 # function to create a fuzz executable from fuzz/fuzz_SOURCE.cpp and extra sources
