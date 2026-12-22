@@ -14,3 +14,7 @@ examples/27_msgpack_custom_adaptor.cpp R-250 the types of the adaptors (strong i
 examples/27_msgpack_custom_adaptor.cpp R-258 the example catches the type_error of its adaptors to show which input they refuse
 examples/36_benchmarks.cpp R-258 msgpack::unpack outside the MessageReader boundary to measure zone reuse
 examples/38_consume_with_fetch_content/CMakeLists.txt R-207 the consumer project fetches netcom at its release tag with FetchContent to show that way of use; netcom itself keeps every library it compiles from source as a git submodule under dep/
+examples/41_zero_copy_decode.cpp R-258 msgpack::unpack with a reference function decodes a chunk by reference from its message, outside the MessageReader boundary that copies by default
+examples/57_msgpack_adaptor_catalogue.cpp R-084 the example walks an array object with range-for to show the msgpack::begin and end of msgpack-c; the library walks objects with the std algorithms
+examples/58_msgpack_strict.cpp R-021 the own strict adaptor is a specialisation of the template convert of msgpack-c; it marks a reading incomplete instead of throwing, the library reads with MessageReader and a field count
+examples/61_msgpack_zbuffer.cpp R-242 msgpack::zbuffer::reset of msgpack-c restarts the zlib stream in the same memory, it is no reset of a smart pointer
