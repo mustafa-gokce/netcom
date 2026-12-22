@@ -78,6 +78,7 @@ code 64. The runners check both answers of every example.
 | 36_benchmarks | L055 |  | Benchmarks | Latency, throughput and codec cost with small default sizes, allocations counted | [guide](36_benchmarks.md), [source](36_benchmarks.cpp) |
 | 40_job_pipeline | L072 |  | Job Pipeline | A PUSH and PULL job farm with a streamer and a kill signal, the makespan of round robin with skewed jobs and a slow worker | [guide](40_job_pipeline.md), [source](40_job_pipeline.cpp) |
 | 41_zero_copy_decode | L079 |  | Zero-Copy Decode | Chunks of a large result under a credit window, bodies sent without a copy and decoded by reference from their message | [guide](41_zero_copy_decode.md), [source](41_zero_copy_decode.cpp) |
+| 42_draft_radio_dish | L107 |  | Draft RADIO and DISH | Room snapshots over udp:// in RADIO and DISH groups, a datagram over the cap refused; built only with the draft API | [guide](42_draft_radio_dish.md), [source](42_draft_radio_dish.cpp) |
 
 ## Building the examples
 1. Open a terminal, on Windows PowerShell 7 with MinGW and Ninja on the path as README.md shows in the section "Building the project".
