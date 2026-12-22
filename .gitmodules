@@ -16,3 +16,6 @@
 [submodule "dep/sqlite-amalgamation"]
 	path = dep/sqlite-amalgamation
 	url = https://github.com/rhuijben/sqlite-amalgamation.git
+[submodule "dep/openpgm"]
+	path = dep/openpgm
+	url = https://github.com/steve-o/openpgm.git
