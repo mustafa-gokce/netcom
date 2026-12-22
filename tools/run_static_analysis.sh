@@ -13,7 +13,7 @@
 # it also leaves out the NewDelete and Malloc paths of the analyzer, which cannot follow the zone and the counted buffer
 # of msgpack-c (the sanitizer job runs every example under AddressSanitizer), and the string concatenation check,
 # because the output lines of the examples are built with + for reading.
-# The sources of the libraries, of the examples and of the fuzz targets are analysed, a directory that
+# The sources of the libraries, of the studies, of the examples and of the fuzz targets are analysed, a directory that
 # does not exist yet is left out.
 # The gates need clang-format 18, cppcheck 2.22 and clang-tidy 18, tools/analysis/install_cppcheck.sh builds cppcheck.
 # Every gate runs, the exit code is 1 when one of them has a finding.
