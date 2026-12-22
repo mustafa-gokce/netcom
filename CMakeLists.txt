@@ -480,6 +480,7 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
         apps/fleet/include/FleetMessages.h apps/fleet/src/FleetMessages.cpp
         apps/fleet/include/TopicAccessTable.h apps/fleet/src/TopicAccessTable.cpp
         apps/fleet/include/FirmwareDownloader.h apps/fleet/src/FirmwareDownloader.cpp
+        apps/fleet/include/DeviceFleet.h apps/fleet/src/DeviceFleet.cpp
         apps/fleet/include/IngestProxy.h apps/fleet/src/IngestProxy.cpp
         apps/fleet/include/DurableIngest.h apps/fleet/src/DurableIngest.cpp
     )
