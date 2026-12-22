@@ -383,6 +383,7 @@ add_library(${PROJECT_NAME}_patterns_lib
     patterns/include/ControlClient.h patterns/src/ControlClient.cpp
 
     patterns/include/ShardMap.h patterns/src/ShardMap.cpp
+    patterns/include/LastValueCache.h patterns/src/LastValueCache.cpp
 )
 target_link_libraries(${PROJECT_NAME}_patterns_lib PRIVATE
     ${PROJECT_NAME}_settings
