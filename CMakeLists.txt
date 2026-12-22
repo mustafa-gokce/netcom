@@ -528,6 +528,7 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
         apps/common/include/TextTable.h apps/common/src/TextTable.cpp
         apps/common/include/TerminalSequence.h apps/common/src/TerminalSequence.cpp
         apps/common/include/Terminal.h
+        apps/common/include/ListeningSocket.h
         apps/common/include/AcceptedConnection.h
         apps/common/include/ProgramRunner.h apps/common/src/ProgramRunner.cpp
         apps/common/include/CliApplication.h apps/common/src/CliApplication.cpp
@@ -537,6 +538,7 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
     if (WIN32)
         target_sources(${PROJECT_NAME}_common_lib PRIVATE
             apps/common/src/windows/Terminal.cpp
+            apps/common/src/windows/ListeningSocket.cpp
             apps/common/src/windows/AcceptedConnection.cpp
         )
         target_link_libraries(${PROJECT_NAME}_common_lib PRIVATE
@@ -545,6 +547,7 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
     else()
         target_sources(${PROJECT_NAME}_common_lib PRIVATE
             apps/common/src/posix/Terminal.cpp
+            apps/common/src/posix/ListeningSocket.cpp
             apps/common/src/posix/AcceptedConnection.cpp
         )
     endif()
