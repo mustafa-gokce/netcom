@@ -7,6 +7,9 @@
     python3 tools/msgpack_reference.py --encode JSON [--binary]
     python3 tools/msgpack_reference.py --first-byte-table
     python3 tools/msgpack_reference.py --golden DIRECTORY [--protocol DIRECTORY] [--corpus DIRECTORY]
+    python3 tools/msgpack_reference.py --fleet DIRECTORY
+    python3 tools/msgpack_reference.py --catalogue DIRECTORY
+    python3 tools/msgpack_reference.py --production DIRECTORY
     python3 tools/msgpack_reference.py --repository DIRECTORY
     python3 tools/msgpack_reference.py --list
 
@@ -21,8 +24,15 @@ byte strings typed from the specification, never against its own encoder alone.
     --golden DIRECTORY    write one file per format family and boundary (tests/test_data/format/*.msgpack)
     --protocol DIRECTORY  write the released envelopes (tests/test_data/protocol/envelope-v1-*.msgpack)
     --corpus DIRECTORY    write the seed corpus of the fuzz targets, one subdirectory per target (fuzz/corpus/<target>/)
-    --repository DIRECTORY  the three of them below the root of a repository (tests/test_data/format, tests/test_data/protocol, fuzz/corpus);
-                          every file is written only when its bytes changed
+    --fleet DIRECTORY     write the bodies of the fleet messages of case study 3 (tests/test_data/fleet/*.msgpack)
+    --catalogue DIRECTORY write the bytes that every adaptor of msgpack-c gives its sample value, from a table of the
+                          C++ value and the MessagePack value of each (tests/test_data/catalogue/*.msgpack, L133)
+    --production DIRECTORY write messages in the shapes that Fluentd, SignalR, Tarantool and Salt use, constructed from
+                          their documented layouts and never captured from a running system, with a README.md that
+                          says so (tests/test_data/production/*.msgpack, L142)
+    --repository DIRECTORY  the six of them below the root of a repository (tests/test_data/format,
+                          tests/test_data/protocol, fuzz/corpus, tests/test_data/fleet, tests/test_data/catalogue,
+                          tests/test_data/production); every file is written only when its bytes changed
 
 Python values and their MessagePack types: None nil, bool, int (the shortest form; Wide(value, marker) gives another
 width), float (float 64; Float32 gives float 32), str, bytes bin, list array, dict or Map map (Map keeps duplicate keys
@@ -53,12 +63,14 @@ CRC-32/ISO-HDLC (binascii.crc32, the CRC32 of core/) of the MessagePack bytes of
 
 import argparse
 import binascii
+import hashlib
 import json
 import math
 import os
 import struct
 import sys
 import tempfile
+import textwrap
 from collections import namedtuple
 
 # largest value of the limits that stand for none, as in the C++ settings
@@ -903,6 +915,239 @@ def write_corpus(directory):
         print('%s: %d files, %d written' % (os.path.join(directory, target), len(files), changed))
 
 
+# ---------------------------------------------------------------------------------------------------------------------
+# fleet messages
+
+# number types of the fleet columns (apps/fleet/include/FleetDefinitions.h)
+FLOAT32 = 1
+FLOAT64 = 2
+INT16 = 3
+INT32 = 4
+
+# number type and scale of every sensor kind: temp, hum, pres, volt, energy, vib, batt, rssi
+SENSOR_ENCODINGS = {
+    1: (INT16, 100.0), 2: (INT16, 100.0), 3: (FLOAT32, 1.0), 4: (INT16, 1000.0),
+    5: (FLOAT64, 1.0), 6: (FLOAT32, 1.0), 7: (INT16, 10.0), 8: (INT16, 1.0),
+}
+
+# little-endian element formats and integer ranges of the column number types
+COLUMN_FORMATS = {FLOAT32: '<f', FLOAT64: '<d', INT16: '<h', INT32: '<i'}
+INTEGER_RANGES = {INT16: (-(1 << 15), (1 << 15) - 1), INT32: (-(1 << 31), (1 << 31) - 1)}
+
+# the example fleet: one device, its batch and the image of a small rollout
+FLEET_DEVICE = 'site1.dev0001'
+FLEET_TIME = 1700000000123
+FLEET_SAMPLES = [
+    (1, FLEET_TIME, 21.5, 0), (2, FLEET_TIME, 45.25, 0), (3, FLEET_TIME, 1013.25, 0), (4, FLEET_TIME, 12.034, 0),
+    (1, FLEET_TIME + 500, 21.55, 0), (2, FLEET_TIME + 500, 45.3, 1), (3, FLEET_TIME + 500, 1013.2, 0),
+    (4, FLEET_TIME + 500, 12.03, 2),
+]
+FLEET_IMAGE = bytes((index * 7) % 256 for index in range(100))
+FLEET_CHUNK_SIZE = 64
+
+
+def get_fleet_timestamp(milliseconds):
+    """Return the timestamp of wall milliseconds: whole seconds and a rest that is never negative."""
+    seconds, rest = divmod(milliseconds, 1000)
+    return Timestamp(seconds, rest * 1000000)
+
+
+def get_scaled_value(value, scale, number_type):
+    """Return the scaled integer of a value, rounded half away from zero as std::round, or None outside its type."""
+    scaled = value * scale
+    rounded = math.floor(abs(scaled) + 0.5) * (1 if scaled >= 0 else -1)
+    minimum, maximum = INTEGER_RANGES[number_type]
+    return rounded if minimum <= rounded <= maximum else None
+
+
+def encode_fleet_sample(sample):
+    """Return the array of a sample: kind, timestamp, scaled int or float 64, quality."""
+    kind, milliseconds, value, quality = sample
+    number_type, scale = SENSOR_ENCODINGS[kind]
+    encoded_value = get_scaled_value(value, scale, number_type) if number_type in INTEGER_RANGES else value
+    return [kind, get_fleet_timestamp(milliseconds), encoded_value, quality]
+
+
+def encode_fleet_column(kind, samples, number_type):
+    """Return one column: kind, number type, base timestamp, u32 deltas, values and qualities as bin."""
+    column_type = number_type or SENSOR_ENCODINGS[kind][0]
+    scale = SENSOR_ENCODINGS[kind][1]
+    base_time = samples[0][1]
+    deltas = b''.join(struct.pack('<I', sample[1] - base_time) for sample in samples)
+    if column_type in INTEGER_RANGES:
+        values = b''.join(struct.pack(COLUMN_FORMATS[column_type], get_scaled_value(sample[2], scale, column_type))
+                          for sample in samples)
+    else:
+        values = b''.join(struct.pack(COLUMN_FORMATS[column_type], sample[2]) for sample in samples)
+    qualities = bytes(sample[3] for sample in samples)
+    return [kind, column_type, get_fleet_timestamp(base_time), deltas, values, qualities]
+
+
+def encode_fleet_columns(samples, number_type):
+    """Return the columns of a batch, one per sensor kind in the order of the kinds."""
+    kinds = sorted(set(sample[0] for sample in samples))
+    return [encode_fleet_column(kind, [sample for sample in samples if sample[0] == kind], number_type)
+            for kind in kinds]
+
+
+def get_fleet_entries():
+    """Return the golden files of tests/test_data/fleet as (file name, bytes), the bodies of the fleet messages."""
+    registry_entry = [FLEET_DEVICE, 42, 1, '1.0.0', 2, 10000, get_fleet_timestamp(FLEET_TIME)]
+    image_hash = hashlib.blake2b(FLEET_IMAGE, digest_size=32).digest()
+    chunk_count = (len(FLEET_IMAGE) + FLEET_CHUNK_SIZE - 1) // FLEET_CHUNK_SIZE
+    messages = [
+        ('sample-int', encode_fleet_sample(FLEET_SAMPLES[0])),
+        ('sample-float', encode_fleet_sample(FLEET_SAMPLES[2])),
+        ('row-batch', [FLEET_DEVICE, 7, [encode_fleet_sample(sample) for sample in FLEET_SAMPLES]]),
+        ('column-batch-auto', [FLEET_DEVICE, 7, encode_fleet_columns(FLEET_SAMPLES, 0)]),
+        ('column-batch-float32', [FLEET_DEVICE, 7, encode_fleet_columns(FLEET_SAMPLES, FLOAT32)]),
+        ('column-batch-float64', [FLEET_DEVICE, 7, encode_fleet_columns(FLEET_SAMPLES, FLOAT64)]),
+        ('column-batch-int16', [FLEET_DEVICE, 7, encode_fleet_columns(FLEET_SAMPLES, INT16)]),
+        ('column-batch-int32', [FLEET_DEVICE, 7, encode_fleet_columns(FLEET_SAMPLES, INT32)]),
+        ('presence-update', [FLEET_DEVICE, 1, '1.0.0', 2, 10000]),
+        ('registry-update', registry_entry),
+        ('registry-heartbeat', [42, 1000]),
+        ('snapshot-request', ['site1.', 'site1.dev0001', 256]),
+        ('snapshot-response', [42, [registry_entry], True]),
+        ('device-command-request', [FLEET_DEVICE, 1, 10]),
+        ('device-command-response', [FLEET_DEVICE, 1, True, 10]),
+        ('manifest', [3, '1.1.0', len(FLEET_IMAGE), FLEET_CHUNK_SIZE, chunk_count, image_hash]),
+        ('chunk-request', [3, FLEET_DEVICE, 1, 1]),
+        ('chunk', [3, 1, FLEET_IMAGE[FLEET_CHUNK_SIZE:]]),
+        ('rollout-status', [3, FLEET_DEVICE, 4, '1.0.0', 1, 0, '']),
+    ]
+    return [('%s.msgpack' % name, encode(value)) for name, value in messages]
+
+
+def write_fleet(directory):
+    """Write tests/test_data/fleet and print a summary."""
+    files = dict(get_fleet_entries())
+    changed = write_files(directory, files)
+    print('%s: %d files, %d written' % (directory, len(files), changed))
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# adaptor catalogue
+
+# the sample of every adaptor of msgpack-c that L133 shows: file name, C++ value, MessagePack value
+CATALOGUE = [
+    ('carray_int', 'int32_t[3] {1, 2, 3}', [1, 2, 3]),
+    ('carray_char', 'char[4] "abc"', 'abc'),
+    ('carray_char_short', 'char[8] "ab", a str up to the first NUL', 'ab'),
+    ('carray_unsigned_char', 'unsigned char[2] {1, 2}', b'\x01\x02'),
+    ('carray_byte', 'std::byte[3] {1, 2, 255}', b'\x01\x02\xff'),
+    ('char_pointer', 'const char * "hi"', 'hi'),
+    ('array_char', 'std::array<char, 2> {a, b}', b'ab'),
+    ('array_unsigned_char', 'std::array<unsigned char, 2> {5, 6}', b'\x05\x06'),
+    ('array_byte', 'std::array<std::byte, 2> {7, 8}', b'\x07\x08'),
+    ('byte', 'std::byte 200, an integer', 200),
+    ('vector_int8', 'std::vector<int8_t> {1, -1}, an array', [1, -1]),
+    ('vector_bool', 'std::vector<bool> {true, false}, one byte per bool', [True, False]),
+    ('assoc_vector', 'msgpack::type::assoc_vector of b 2 then a 1, packed in insertion order', Map([('b', 2), ('a', 1)])),
+    ('array_ref', 'msgpack::type::make_array_ref of std::vector<int32_t> {1, 2}', [1, 2]),
+    ('ext_ref', 'msgpack::type::ext_ref of type 5 and "ab"', Ext(5, b'ab')),
+    ('raw_ref', 'msgpack::type::raw_ref "ab", a bin', b'ab'),
+    ('v4raw_ref', 'msgpack::type::v4raw_ref "ab", the old raw as fixstr bytes', 'ab'),
+    ('type_tuple', 'msgpack::type::tuple<int32_t, std::string> (1, "a")', [1, 'a']),
+    ('define_array', 'msgpack::type::make_define_array of 1 and "a"', [1, 'a']),
+    ('define_map', 'msgpack::type::make_define_map of "x" 1 and "y" 2', Map([('x', 1), ('y', 2)])),
+    ('wstring_ab', 'std::wstring L"ab", an array of integers', [0x61, 0x62]),
+    ('wstring_emoji_wchar4', 'std::wstring of U+1F600 with a wchar_t of 4 bytes (Linux)', [0x1F600]),
+    ('wstring_emoji_wchar2', 'std::wstring of U+1F600 with a wchar_t of 2 bytes (Windows, UTF-16)', [0xD83D, 0xDE00]),
+    ('unordered_multiset', 'std::unordered_multiset<int32_t> {7}', [7]),
+    ('timespec', 'timespec {1577836800, 0}', Timestamp(1577836800, 0)),
+    ('variant_nil', 'std::variant<msgpack::type::nil_t, int32_t> holding nil_t', [0, None]),
+    ('base_array', 'a struct of MSGPACK_BASE_ARRAY of a base {1} and the field 2', [[1], 2]),
+    ('base_map', 'a struct of MSGPACK_BASE_MAP of a base {a: 1} named Base and the field b 2',
+     Map([('Base', Map([('a', 1)])), ('b', 2)])),
+]
+
+
+def get_catalogue_entries():
+    """Return the golden files of tests/test_data/catalogue as (file name, bytes)."""
+    return [('%s.msgpack' % name, encode(value)) for name, _, value in CATALOGUE]
+
+
+def write_catalogue(directory):
+    """Write tests/test_data/catalogue and print a summary."""
+    files = dict(get_catalogue_entries())
+    changed = write_files(directory, files)
+    print('%s: %d files, %d written' % (directory, len(files), changed))
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# production samples
+
+# extension types of other registries: the EventTime of Fluentd, the decimal and the UUID of Tarantool
+FLUENTD_EVENT_TIME_TYPE = 0
+TARANTOOL_DECIMAL_TYPE = 1
+TARANTOOL_UUID_TYPE = 2
+
+# the example UUID of RFC 9562 (and RFC 4122 before it), f81d4fae-7dec-11d0-a765-00a0c91e6bf6
+PRODUCTION_UUID = bytes.fromhex('f81d4fae7dec11d0a76500a0c91e6bf6')
+
+# message type of a SignalR invocation in the MessagePack hub protocol
+SIGNALR_INVOCATION = 1
+
+
+def get_event_time(seconds, nanoseconds):
+    """Return the EventTime of Fluentd: the extension 0 of 8 bytes, seconds and nanoseconds as big-endian uint32."""
+    return Ext(FLUENTD_EVENT_TIME_TYPE, struct.pack('>II', seconds, nanoseconds))
+
+
+def get_tarantool_decimal(text):
+    """Return the decimal extension 1 of Tarantool: the scale, then packed BCD digits and the sign nibble C or D."""
+    negative = text.startswith('-')
+    digits = text.lstrip('-')
+    scale = len(digits) - digits.index('.') - 1 if '.' in digits else 0
+    nibbles = [int(digit) for digit in digits.replace('.', '')] + [0x0D if negative else 0x0C]
+    if len(nibbles) % 2:
+        nibbles.insert(0, 0)
+    packed = bytes((nibbles[index] << 4) | nibbles[index + 1] for index in range(0, len(nibbles), 2))
+    return Ext(TARANTOOL_DECIMAL_TYPE, encode(scale) + packed)
+
+
+# every sample: file stem, the layout it follows, its value
+PRODUCTION = [
+    ('fluentd_forward', 'Fluentd Forward Protocol v1, Forward mode [tag, entries, option] with EventTime entries and '
+     'the chunk option that asks for an ack',
+     ['ledger.audit', [[get_event_time(1700000000, 123456789), {'user': 'alice', 'action': 'login'}],
+                       [get_event_time(1700000001, 0), {'user': 'alice', 'action': 'transfer', 'amount': 1250}]],
+      {'chunk': 'AAECAwQFBgcICQoLDA0ODw==', 'size': 2}]),
+    ('signalr_invocation', 'ASP.NET Core SignalR MessagePack hub protocol, Invocation [1, headers, invocation id, '
+     'target, arguments, stream ids], without the VarInt length that frames it on the wire',
+     [SIGNALR_INVOCATION, {}, '1', 'SendMessage', ['alice', 'hello'], []]),
+    ('tarantool_decimal', 'Tarantool, a tuple [id, name, price] with the price 12.34 as MP_DECIMAL, extension 1',
+     [1, 'coffee', get_tarantool_decimal('12.34')]),
+    ('tarantool_uuid', 'Tarantool, a tuple [id, uuid] with MP_UUID, extension 2 of 16 bytes',
+     [1, Ext(TARANTOOL_UUID_TYPE, PRODUCTION_UUID)]),
+    ('salt_job', 'Salt, the publication of a job from the master to its minions over ZeroMQ, its load in the clear '
+     'form; a master encrypts the load with AES',
+     {'enc': 'clear', 'load': {'fun': 'test.ping', 'arg': [], 'tgt': 'web*', 'tgt_type': 'glob',
+                               'jid': '20261221120000123456', 'ret': '', 'user': 'root'}}),
+]
+
+
+def get_production_entries():
+    """Return the files of tests/test_data/production as (file name, bytes), the README.md that labels them first."""
+    lines = ['# Production samples', '',
+             'Constructed by `tools/msgpack_reference.py --production` from the documented layout of each project, '
+             'never captured',
+             'from a running system. They show the shapes that production systems put into MessagePack (L142).', '']
+    for name, layout, _ in PRODUCTION:
+        lines.extend(textwrap.wrap('- `%s.msgpack`: %s.' % (name, layout), width=120, subsequent_indent='  '))
+    entries = [('README.md', ('\n'.join(lines) + '\n').encode('utf-8'))]
+    entries.extend(('%s.msgpack' % name, encode(value)) for name, _, value in PRODUCTION)
+    return entries
+
+
+def write_production(directory):
+    """Write tests/test_data/production and print a summary."""
+    files = dict(get_production_entries())
+    changed = write_files(directory, files)
+    print('%s: %d files, %d written' % (directory, len(files), changed))
+
+
 def print_list():
     """Print every golden file with its size and the start of its bytes, a rejected one with its error kind."""
     for entry in get_format_entries():
@@ -914,6 +1159,15 @@ def print_list():
                                                   ' ..' if len(data) > 10 else ''))
     for target, files in sorted(get_corpus().items()):
         print('corpus/%s: %d seeds' % (target, len(files)))
+    for name, data in get_fleet_entries():
+        print('fleet/%-48s %6d bytes  %s%s' % (name, len(data), get_hex_text(data[:10]),
+                                               ' ..' if len(data) > 10 else ''))
+    for name, data in get_catalogue_entries():
+        print('catalogue/%-44s %6d bytes  %s%s' % (name, len(data), get_hex_text(data[:10]),
+                                                   ' ..' if len(data) > 10 else ''))
+    for name, data in get_production_entries()[1:]:
+        print('production/%-43s %6d bytes  %s%s' % (name, len(data), get_hex_text(data[:10]),
+                                                    ' ..' if len(data) > 10 else ''))
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -1199,6 +1453,91 @@ def check_dump(failures):
         failures.append('first byte table: %d lines' % len(table))
 
 
+def check_fleet(failures):
+    """Check the fleet bodies against bytes typed by hand and their shapes."""
+    entries = dict(get_fleet_entries())
+
+    # temperature 21.5 is the int16 2150 (cd 08 66) after the 64 bit timestamp of 1700000000.123
+    expected = '94' + '01' + 'd7ff' + '1d5353006553f100' + 'cd0866' + '00'
+    if entries['sample-int.msgpack'].hex() != expected:
+        failures.append('fleet sample-int bytes %s' % entries['sample-int.msgpack'].hex())
+
+    # pressure stays a float 64 in a row, a float32 column stores its four little-endian bytes
+    if not entries['sample-float.msgpack'].hex().startswith('94' + '03' + 'd7ff' + '1d5353006553f100' + 'cb'):
+        failures.append('fleet sample-float bytes %s' % entries['sample-float.msgpack'].hex())
+    columns = decode(entries['column-batch-float32.msgpack'])[2]
+    if columns[2][4] != struct.pack('<ff', 1013.25, 1013.2):
+        failures.append('fleet float32 column %s' % columns[2][4].hex())
+    if decode(entries['column-batch-int16.msgpack'])[2][0][4] != struct.pack('<hh', 2150, 2155):
+        failures.append('fleet int16 column')
+    if columns[0][3] != struct.pack('<II', 0, 500):
+        failures.append('fleet time deltas')
+
+    # half away from zero as std::round, a value outside the type does not fit
+    if get_scaled_value(-0.5, 1.0, INT16) != -1 or get_scaled_value(2.5, 1.0, INT16) != 3:
+        failures.append('fleet rounding')
+    if get_scaled_value(327.68, 100.0, INT16) is not None:
+        failures.append('fleet int16 range')
+
+    # every body is one array of its field count
+    field_counts = {
+        'sample-int': 4, 'row-batch': 3, 'column-batch-auto': 3, 'presence-update': 5, 'registry-update': 7,
+        'registry-heartbeat': 2, 'snapshot-request': 3, 'snapshot-response': 3, 'device-command-request': 3,
+        'device-command-response': 4, 'manifest': 6, 'chunk-request': 4, 'chunk': 3, 'rollout-status': 7,
+    }
+    for name, count in field_counts.items():
+        value = decode(entries[name + '.msgpack'])
+        if not isinstance(value, list) or len(value) != count:
+            failures.append('fleet %s is not an array of %d' % (name, count))
+
+
+def check_catalogue(failures):
+    """Check the catalogue against the bytes that msgpack-c 9.0.0 gave each adaptor."""
+    expected = {
+        'carray_int': '93 01 02 03', 'carray_char': 'a3 61 62 63', 'carray_char_short': 'a2 61 62',
+        'carray_unsigned_char': 'c4 02 01 02', 'carray_byte': 'c4 03 01 02 ff', 'char_pointer': 'a2 68 69',
+        'array_char': 'c4 02 61 62', 'array_unsigned_char': 'c4 02 05 06', 'array_byte': 'c4 02 07 08',
+        'byte': 'cc c8', 'vector_int8': '92 01 ff', 'vector_bool': '92 c3 c2', 'assoc_vector': '82 a1 62 02 a1 61 01',
+        'array_ref': '92 01 02', 'ext_ref': 'd5 05 61 62', 'raw_ref': 'c4 02 61 62', 'v4raw_ref': 'a2 61 62',
+        'type_tuple': '92 01 a1 61', 'define_array': '92 01 a1 61', 'define_map': '82 a1 78 01 a1 79 02',
+        'wstring_ab': '92 61 62', 'wstring_emoji_wchar4': '91 ce 00 01 f6 00',
+        'wstring_emoji_wchar2': '92 cd d8 3d cd de 00', 'unordered_multiset': '91 07',
+        'timespec': 'd6 ff 5e 0b e1 00', 'variant_nil': '92 00 c0', 'base_array': '92 91 01 02',
+        'base_map': '82 a4 42 61 73 65 81 a1 61 01 a1 62 02',
+    }
+    entries = dict(get_catalogue_entries())
+    if len(entries) != len(CATALOGUE):
+        failures.append('catalogue has a duplicate name')
+    for name, data in entries.items():
+        if data != bytes.fromhex(expected.get(name[:-len('.msgpack')], '').replace(' ', '')):
+            failures.append('catalogue %s bytes %s' % (name, data.hex()))
+
+
+def check_production(failures):
+    """Check the production samples against bytes typed from the documented layouts."""
+    entries = dict(get_production_entries())
+
+    # EventTime is a fixext 8 of type 0, the decimal 12.34 the scale 2 and the BCD 01 23 4C, the UUID a fixext 16
+    forward = entries['fluentd_forward.msgpack'].hex()
+    if 'd700' + '6553f100' + '075bcd15' not in forward:
+        failures.append('production EventTime bytes %s' % forward)
+    if not entries['tarantool_decimal.msgpack'].hex().endswith('d601' + '02' + '01234c'):
+        failures.append('production decimal bytes %s' % entries['tarantool_decimal.msgpack'].hex())
+    if get_tarantool_decimal('-1.5').data != bytes.fromhex('01015d'):
+        failures.append('production negative decimal %s' % get_tarantool_decimal('-1.5').data.hex())
+    if entries['tarantool_uuid.msgpack'].hex() != '92' + '01' + 'd802' + PRODUCTION_UUID.hex():
+        failures.append('production uuid bytes %s' % entries['tarantool_uuid.msgpack'].hex())
+
+    # a SignalR invocation starts with its message type, every sample decodes and the README labels them
+    if not entries['signalr_invocation.msgpack'].hex().startswith('96' + '01' + '80' + 'a131' + 'ab'):
+        failures.append('production signalr bytes %s' % entries['signalr_invocation.msgpack'].hex())
+    for name, _, value in PRODUCTION:
+        if not same(decode(entries[name + '.msgpack']), value):
+            failures.append('production %s does not decode to its value' % name)
+    if b'never captured' not in entries['README.md']:
+        failures.append('production README.md does not say that the samples are constructed')
+
+
 def self_test():
     """Check the encoder and decoder against the specification, return the exit code."""
     failures = []
@@ -1208,6 +1547,9 @@ def self_test():
     check_golden(failures)
     check_files(failures)
     check_dump(failures)
+    check_fleet(failures)
+    check_catalogue(failures)
+    check_production(failures)
 
     # notify the user
     for failure in failures:
@@ -1249,8 +1591,13 @@ def parse_arguments():
     parser.add_argument('--golden', metavar='DIRECTORY', help='write the golden files of the format families')
     parser.add_argument('--protocol', metavar='DIRECTORY', help='write the released envelopes')
     parser.add_argument('--corpus', metavar='DIRECTORY', help='write the seed corpus of the fuzz targets')
+    parser.add_argument('--fleet', metavar='DIRECTORY', help='write the bodies of the fleet messages')
+    parser.add_argument('--catalogue', metavar='DIRECTORY', help='write the bytes of every adaptor sample')
+    parser.add_argument('--production', metavar='DIRECTORY',
+                        help='write the constructed samples of Fluentd, SignalR, Tarantool and Salt')
     parser.add_argument('--repository', metavar='DIRECTORY',
-                        help='write golden files, envelopes and corpus below the root of a repository')
+                        help='write golden files, envelopes, corpus, fleet bodies, the adaptor catalogue and the '
+                             'production samples below the root of a repository')
     parser.add_argument('--list', action='store_true', help='list the golden files and the corpus')
     for name in ('size', 'depth', 'nodes', 'array', 'map', 'str', 'bin', 'ext'):
         parser.add_argument('--max-%s' % name, type=int, default=NO_LIMIT,
@@ -1306,11 +1653,23 @@ def run_modes(parser, arguments):
     if arguments.corpus is not None:
         handled = True
         write_corpus(arguments.corpus)
+    if arguments.fleet is not None:
+        handled = True
+        write_fleet(arguments.fleet)
+    if arguments.catalogue is not None:
+        handled = True
+        write_catalogue(arguments.catalogue)
+    if arguments.production is not None:
+        handled = True
+        write_production(arguments.production)
     if arguments.repository is not None:
         handled = True
         write_golden(os.path.join(arguments.repository, 'tests', 'test_data', 'format'))
         write_protocol(os.path.join(arguments.repository, 'tests', 'test_data', 'protocol'))
         write_corpus(os.path.join(arguments.repository, 'fuzz', 'corpus'))
+        write_fleet(os.path.join(arguments.repository, 'tests', 'test_data', 'fleet'))
+        write_catalogue(os.path.join(arguments.repository, 'tests', 'test_data', 'catalogue'))
+        write_production(os.path.join(arguments.repository, 'tests', 'test_data', 'production'))
 
     # nothing to do
     if not handled:
