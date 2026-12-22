@@ -700,6 +700,7 @@ if (NETCOM_BUILD_TESTS)
         tests/test_ClearingService.cpp
         tests/test_LedgerAdmin.cpp
 
+        tests/test_JobqDefinitions.cpp
         tests/test_JobTable.cpp
     )
     target_compile_definitions(${PROJECT_NAME}_test PRIVATE
