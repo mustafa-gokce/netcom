@@ -375,7 +375,7 @@ target_link_libraries(${PROJECT_NAME}_modules INTERFACE
     ${PROJECT_NAME}_patterns_lib
 )
 
-# create the common library
+# create the common library and the libraries of the case studies
 if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
     # create common library of the programs, the examples and the tests
     add_library(${PROJECT_NAME}_common_lib
@@ -387,6 +387,16 @@ if (NETCOM_BUILD_BINARIES OR NETCOM_BUILD_TESTS)
     )
     target_link_libraries(${PROJECT_NAME}_common_lib PRIVATE
         ${PROJECT_NAME}_settings
+        ${PROJECT_NAME}_modules
+    )
+
+    # create ledger library of the banking ledger case study, the only library with SQLite
+    add_library(${PROJECT_NAME}_ledger_lib
+        apps/ledger/include/LedgerDefinitions.h apps/ledger/src/LedgerDefinitions.cpp
+    )
+    target_link_libraries(${PROJECT_NAME}_ledger_lib PRIVATE
+        ${PROJECT_NAME}_settings
+        ${PROJECT_NAME}_common_lib
         ${PROJECT_NAME}_modules
     )
 endif()
@@ -587,6 +597,7 @@ if (NETCOM_BUILD_TESTS)
     )
     target_link_libraries(${PROJECT_NAME}_test PRIVATE
         ${PROJECT_NAME}_settings
+        ${PROJECT_NAME}_ledger_lib
         ${PROJECT_NAME}_common_lib
         ${PROJECT_NAME}_modules
         Catch2::Catch2
