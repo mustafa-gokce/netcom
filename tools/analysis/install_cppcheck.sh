@@ -15,7 +15,7 @@ set -euo pipefail
 
 # settings with overridable defaults
 readonly CPPCHECK_VERSION="2.22.0"
-readonly CPPCHECK_REPOSITORY="${CPPCHECK_REPOSITORY:-https://github.com/danmar/cppcheck.git}"
+readonly CPPCHECK_REPOSITORY="${CPPCHECK_REPOSITORY:-https://github.com/mustafa-gokce/cppcheck.git}"
 CPPCHECK_PREFIX="${CPPCHECK_PREFIX:-${HOME}/.local/cppcheck-${CPPCHECK_VERSION}}"
 readonly JOBS="${JOBS:-$(nproc)}"
 
