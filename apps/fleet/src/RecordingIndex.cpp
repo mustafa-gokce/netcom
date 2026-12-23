@@ -5,6 +5,7 @@
 #include <fstream>
 #include <iterator>
 #include <sstream>
+#include <thread>
 
 #include "../../../core/include/Utils.h"
 #include "../include/FleetSettings.h"
@@ -228,20 +229,22 @@ bool RecordingIndex::save() const
         return true;
     }
 
-    // NOTE: a rename over an existing file fails on Windows, so the old index goes first there
-    [[maybe_unused]] const int removeResult = std::remove(indexPath.c_str());
-    if (std::rename(temporaryPath.c_str(), indexPath.c_str()) != 0) {
-        // warn the user
-        const std::string warningMessage = "The index of " + this->directory
-                                           + " stays in its temporary file";
-        Utils::logWarning(warningMessage);
-
-        // do not proceed further
-        return false;
+    // NOTE: the rename of Windows needs the old index gone, and both fail while a reader has it open
+    for (size_t attempt = 1; attempt <= FleetSettings::INDEX_REPLACE_ATTEMPTS; ++attempt) {
+        [[maybe_unused]] const int removeResult = std::remove(indexPath.c_str());
+        if (std::rename(temporaryPath.c_str(), indexPath.c_str()) == 0) {
+            return true;
+        }
+        std::this_thread::sleep_for(FleetSettings::INDEX_REPLACE_DELAY_MSEC);
     }
 
-    // index saved successfully
-    return true;
+    // warn the user
+    const std::string warningMessage = "The index of " + this->directory
+                                       + " stays in its temporary file";
+    Utils::logWarning(warningMessage);
+
+    // the index was not replaced
+    return false;
 }
 
 std::string RecordingIndex::addFile()
