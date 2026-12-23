@@ -95,6 +95,9 @@ constexpr std::chrono::milliseconds RECORDER_FLUSH_PERIOD_MSEC
     = 1000ms; // time between two flushes of the journal
 constexpr std::string_view INDEX_FILE_NAME = "fleet.index";               // name of the index file
 constexpr std::string_view INDEX_TEMPORARY_FILE_NAME = "fleet.index.tmp"; // name of the new index
+constexpr size_t INDEX_REPLACE_ATTEMPTS = 20; // tries to replace the index
+constexpr std::chrono::milliseconds INDEX_REPLACE_DELAY_MSEC
+    = 10ms; // wait for a reader of the index between two tries
 constexpr std::string_view JOURNAL_FILE_PREFIX = "fleet-";   // start of a journal file name
 constexpr std::string_view JOURNAL_FILE_SUFFIX = ".journal"; // end of a journal file name
 constexpr uint32_t MAXIMUM_REPLAY_SPEED = 1000;              // fastest replay factor
