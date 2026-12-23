@@ -101,6 +101,9 @@ BOOST_COMPONENT_PATTERN = re.compile(r'^(?:boost|boost[_-][0-9].*|(?:lib|-l)?boo
 # the names of the dependency files a build leaves beside its object files
 DEPENDENCY_FILE_NAMES = ('depend.make', 'compiler_depend.make')
 
+# account with the forks of the dependencies, a fork keeps the name of its upstream repository
+FORK_OWNER = 'mustafa-gokce'
+
 
 def read_text(source_directory, relative_path):
     """Return the text of a repository file, None when it does not exist."""
@@ -240,7 +243,7 @@ def check_pin(source_directory, pin, gitlinks, strict, lines, failures):
 
 
 def check_gitmodules_urls(source_directory, pins, failures):
-    """Compare the repository of every row with the url of .gitmodules."""
+    """Compare the repository of every row with the url of .gitmodules, which names it or its fork."""
     text = read_text(source_directory, '.gitmodules')
     if text is None:
         return
@@ -248,7 +251,10 @@ def check_gitmodules_urls(source_directory, pins, failures):
     for match in re.finditer(r'path\s*=\s*(\S+)\s*\n\s*url\s*=\s*(\S+)', text):
         urls[match.group(1)] = match.group(2)
     for pin in pins:
-        if pin.path in urls and pin.repository and pin.repository.lower() not in urls[pin.path].lower():
+        if pin.path not in urls or not pin.repository:
+            continue
+        fork = '%s/%s' % (FORK_OWNER, pin.repository.split('/')[-1])
+        if not any(name.lower() in urls[pin.path].lower() for name in (pin.repository, fork)):
             failures.append('%s: .gitmodules url %s does not name %s' % (pin.path, urls[pin.path], pin.repository))
 
 
@@ -595,6 +601,20 @@ def self_test():
         _, found = check(source, False)
         if len(found) != 1 or 'APP_VERSION_MAJOR' not in found[0]:
             failures.append('missing CMakeLists.txt: %r' % found)
+
+    # the url names the upstream repository or its fork, not another repository
+    with tempfile.TemporaryDirectory() as source:
+        for url, expected in (('https://github.com/zeromq/libzmq.git', 0),
+                              ('https://github.com/%s/libzmq.git' % FORK_OWNER, 0),
+                              ('https://github.com/%s/cppzmq.git' % FORK_OWNER, 1),
+                              ('https://github.com/another/libzmq.git', 1)):
+            with open(os.path.join(source, '.gitmodules'), 'w') as handle:
+                handle.write('[submodule "dep/libzmq"]\n\tpath = dep/libzmq\n\turl = %s\n' % url)
+            found = []
+            check_gitmodules_urls(source, [check_submodules.Pin('dep/libzmq', 'zeromq/libzmq', 'v4.3.5', 'v4.3.5',
+                                                                '622fc6d')], found)
+            if len(found) != expected:
+                failures.append('url %s: %r' % (url, found))
 
     # a build without Boost passes, each way Boost can come in fails
     if not (is_boost_path('/usr/include/boost') and is_boost_path('C:/local/boost_1_83_0/include') and

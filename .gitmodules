@@ -1,30 +1,30 @@
 [submodule "dep/libzmq"]
 	path = dep/libzmq
-	url = https://github.com/zeromq/libzmq.git
+	url = https://github.com/mustafa-gokce/libzmq.git
 [submodule "dep/cppzmq"]
 	path = dep/cppzmq
-	url = https://github.com/zeromq/cppzmq.git
+	url = https://github.com/mustafa-gokce/cppzmq.git
 [submodule "dep/msgpack-c"]
 	path = dep/msgpack-c
-	url = https://github.com/msgpack/msgpack-c.git
+	url = https://github.com/mustafa-gokce/msgpack-c.git
 [submodule "dep/libsodium-cmake"]
 	path = dep/libsodium-cmake
-	url = https://github.com/robinlinden/libsodium-cmake.git
+	url = https://github.com/mustafa-gokce/libsodium-cmake.git
 [submodule "dep/Catch2"]
 	path = dep/Catch2
-	url = https://github.com/catchorg/Catch2.git
+	url = https://github.com/mustafa-gokce/Catch2.git
 [submodule "dep/sqlite-amalgamation"]
 	path = dep/sqlite-amalgamation
-	url = https://github.com/rhuijben/sqlite-amalgamation.git
+	url = https://github.com/mustafa-gokce/sqlite-amalgamation.git
 [submodule "dep/zlib"]
 	path = dep/zlib
-	url = https://github.com/madler/zlib.git
+	url = https://github.com/mustafa-gokce/zlib.git
 [submodule "dep/msgpack-c-c"]
 	path = dep/msgpack-c-c
-	url = https://github.com/msgpack/msgpack-c.git
+	url = https://github.com/mustafa-gokce/msgpack-c.git
 [submodule "dep/openpgm"]
 	path = dep/openpgm
-	url = https://github.com/steve-o/openpgm.git
+	url = https://github.com/mustafa-gokce/openpgm.git
 [submodule "dep/norm"]
 	path = dep/norm
-	url = https://github.com/USNavalResearchLaboratory/norm.git
+	url = https://github.com/mustafa-gokce/norm.git

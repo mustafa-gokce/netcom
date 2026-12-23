@@ -3,6 +3,8 @@
 netcom builds every dependency from source, each one a git submodule under `dep/` at a pinned commit.
 The submodules are never modified: netcom configures them from its own `CMakeLists.txt` and keeps every tracked file
 as upstream published it at the commit below. A change of a dependency is a new pin, never a patch inside `dep/`.
+Git fetches them from forks under `github.com/mustafa-gokce`, so that netcom still builds when an upstream repository
+moves; a fork holds the same commits, and the table names the upstream repository.
 
 | Path | Repository | Pin | Commit | Licence | Built as | Modified |
 |------|------------|-----|--------|---------|----------|----------|
