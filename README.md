@@ -1,6 +1,6 @@
 # netcom
 
-Packet Based Networking Library in Plain C++17 with ZeroMQ and MessagePack for Linux and Windows
+Packet Based Networking in C++ with ZeroMQ and MessagePack
 
 ## Building the project
 1. Clone the project with: `git clone https://github.com/mustafa-gokce/netcom.git`
