@@ -98,11 +98,12 @@ wait_for_line() {
     return 1
 }
 
-# get a port that nothing listens on, the restartable programs need an endpoint that stays
+# get a port that nothing listens on, the restartable programs need an endpoint that stays; the range ends below the
+# ports of outgoing connections (32768 and up), which stay taken for a minute after their end without a listener
 get_free_port() {
     local port
     for _ in $(seq 1 50); do
-        port="$(shuf -i 20000-39999 -n 1)"
+        port="$(shuf -i 20000-32767 -n 1)"
         if ! (exec 3<>"/dev/tcp/127.0.0.1/${port}") 2>/dev/null; then
             echo "${port}"
             return 0
@@ -120,6 +121,13 @@ readonly CLEARING_PORT
 readonly SHARD_LIST="0=tcp://127.0.0.1:${SHARD_PORT_0},1=tcp://127.0.0.1:${SHARD_PORT_1}"
 readonly CLEARING_ENDPOINT="tcp://127.0.0.1:${CLEARING_PORT}"
 
+# print the end of the output of a program that did not start, then end the run
+fail_start() {
+    echo "the $1 did not start" >&2
+    tail -n 15 "$2" >&2
+    exit 1
+}
+
 # start a shard in the lab mode, its output goes to a file of its own
 shard_pid_0=""
 shard_pid_1=""
@@ -128,10 +136,11 @@ start_shard() {
     local port="$2"
     "${SERVER}" --insecure --shard "${shard}" --shards 2 --workers 1 \
         --database "${WORK_DIRECTORY}/shard-${shard}.db" \
-        --endpoint "tcp://127.0.0.1:${port}" --control "tcp://127.0.0.1:*" \
+        --endpoint "tcp://127.0.0.1:${port}" --audit-endpoint none --control "tcp://127.0.0.1:*" \
         >> "${WORK_DIRECTORY}/shard-${shard}.log" 2>&1 &
     if [[ "${shard}" == "0" ]]; then shard_pid_0=$!; else shard_pid_1=$!; fi
-    wait_for_line "${WORK_DIRECTORY}/shard-${shard}.log" "^Started LedgerServer on " > /dev/null
+    wait_for_line "${WORK_DIRECTORY}/shard-${shard}.log" "^Started LedgerServer on " > /dev/null \
+        || fail_start "shard ${shard}" "${WORK_DIRECTORY}/shard-${shard}.log"
 }
 
 # start the clearing service, its output goes to a file that a restart appends to
@@ -142,7 +151,8 @@ start_clearing() {
         --journal "${WORK_DIRECTORY}/saga.journal" \
         >> "${WORK_DIRECTORY}/clearing.log" 2>&1 &
     clearing_pid=$!
-    wait_for_line "${WORK_DIRECTORY}/clearing.log" "^Started ClearingService on " > /dev/null
+    wait_for_line "${WORK_DIRECTORY}/clearing.log" "^Started ClearingService on " > /dev/null \
+        || fail_start "clearing service" "${WORK_DIRECTORY}/clearing.log"
 }
 
 # run the client against the two shards and the clearing service, keep its output and expose its exit code
