@@ -176,7 +176,7 @@ TEST_CASE_METHOD(TestRecordingIndex,
         opened = stream.is_open();
         std::this_thread::sleep_for(50ms);
     });
-    const bool readerOpened = TestSupport::waitFor([&opened]() { return opened.load(); });
+    const bool readerOpened = TestSupport::waitFor([&opened]() noexcept { return opened.load(); });
 
     // the save waits for the reader, the new index is there afterwards
     const std::string addedFileName = recordingIndex.addFile();
