@@ -1,3 +1,4 @@
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -6,12 +7,14 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 #include <catch2/catch_all.hpp>
 
 #include "../apps/fleet/include/FleetSettings.h"
 #include "../apps/fleet/include/RecordingIndex.h"
+#include "../tests/TestSupport.h"
 
 using namespace std::chrono_literals;
 using namespace netcom;
@@ -155,6 +158,38 @@ TEST_CASE_METHOD(TestRecordingIndex,
     // saving replaces the index and removes the temporary file
     REQUIRE(bothIndex.save());
     REQUIRE_FALSE(getExists("fleet.index.tmp"));
+}
+
+TEST_CASE_METHOD(TestRecordingIndex,
+                 "A reader that has the index open for a moment does not stop a save",
+                 "[RecordingIndex][testSaveWhileRead]")
+{
+    // the index of one file exists
+    RecordingIndex::RecordingIndex recordingIndex(directory);
+    const std::string fileName = recordingIndex.addFile();
+    REQUIRE(recordingIndex.save());
+
+    // NOTE: an open file is not replaced on Windows, the reader closes it well before the last try
+    std::atomic<bool> opened(false);
+    std::thread reader([&recordingIndex, &opened]() {
+        std::ifstream stream(recordingIndex.getPath("fleet.index"), std::ios::in | std::ios::binary);
+        opened = stream.is_open();
+        std::this_thread::sleep_for(50ms);
+    });
+    const bool readerOpened = TestSupport::waitFor([&opened]() { return opened.load(); });
+
+    // the save waits for the reader, the new index is there afterwards
+    const std::string addedFileName = recordingIndex.addFile();
+    const bool saved = recordingIndex.save();
+    reader.join();
+    REQUIRE(readerOpened);
+    REQUIRE(saved);
+    REQUIRE_FALSE(getExists("fleet.index.tmp"));
+    RecordingIndex::RecordingIndex loadedIndex(directory);
+    REQUIRE(loadedIndex.load());
+    REQUIRE(loadedIndex.getIndexEntries().size() == static_cast<size_t>(2));
+    REQUIRE(loadedIndex.getIndexEntries().at(0).fileName == fileName);
+    REQUIRE(loadedIndex.getIndexEntries().at(1).fileName == addedFileName);
 }
 
 TEST_CASE_METHOD(TestRecordingIndex,
