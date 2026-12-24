@@ -565,6 +565,8 @@ jobs:
           # the quarantine of AddressSanitizer holds freed memory, so the memory grows past the band of a plain build
           MEMORY_BAND_PERCENT: 100
           RSS_BAND_MIB: 1024
+          # the sanitizers make the programs several times slower, and a runner can be slow as well
+          TIMEOUT_SECONDS: 900
         run: |
           shopt -s nullglob
           scripts=(tests/e2e/*_test.sh)
